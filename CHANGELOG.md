@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.40.1
 
 A /reload is enough after updating: this version adds no new files.
 
