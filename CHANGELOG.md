@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.40.1
 
 A /reload is enough after updating: this version adds no new files.
+
+- **Reviewed guide corrections.** Hunter guides flag the confirmed December 4 tuning, including the shared Strider Kick cooldown and Volley cooldown. The older Balance guide flags changed talent names. Method's Hunter alternative is correctly limited to Beast Mastery, the Survival guide credits its current author, and the expanded WoW-Professions Tailoring route no longer has an obsolete beta label. Character relevance and private bookmarks are preserved.
 
 - **No more false "Discord inbox addon is installed but not loaded (missing)" warning.** Officers and sync helpers saw it at login on every PC except the one that runs the Discord bot. The inbox addon only ever exists on the bot's PC, so its absence anywhere else is normal. EPU now warns only when the inbox folder is there but WoW didn't load it (turned off in the AddOns list, out of date and so on), and the Officer page no longer says it's turned off when it simply isn't installed.
 

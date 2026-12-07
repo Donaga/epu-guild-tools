@@ -9,7 +9,8 @@
     "Method early crafting routes are capped at skill 224 where the author describes coverage through 225.",
     "Automatic source health checks do not count as a content review.",
     "Official tuning announced for November 10 requires renewed content checks after it lands.",
-    "2026-11-09: Rechecked source text and official tuning. Corrected focused class-path labels, partial Skinning/Herbalism coverage and Leatherworking beta status. November 10 tuning remains announced, not confirmed live. Nine automated Mobalytics requests returned 403; relevant pages were read through the web tool instead. Icy Veins text remained unchanged despite raw hash changes."
+    "2026-11-09: Rechecked source text and official tuning. Corrected focused class-path labels, partial Skinning/Herbalism coverage and Leatherworking beta status. November 10 tuning remains announced, not confirmed live. Nine automated Mobalytics requests returned 403; relevant pages were read through the web tool instead. Icy Veins text remained unchanged despite raw hash changes.",
+    "2026-12-07: Read official hotfixes through December 4 and the December 4/7 announcement. Hunter changes are confirmed live; other announced December 7 tuning is not yet confirmed in the hotfix log. Added Hunter and Balance cautions, corrected Method Hunter focus and Survival authorship, and replaced the obsolete WoW-Professions Tailoring beta label after reading the expanded live route. Health report: 106 accessible, one Mobalytics Druid 403 (read with the web tool). Hash changes alone did not advance other review dates. Reconfirmed the delayed November tuning landed November 12; Method Herbalism 205+ and Tailoring 225+ remain explicitly untested."
   ],
   "patchSources": [
     "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-november-10/2404092",
@@ -17,7 +18,9 @@
     "https://us.forums.blizzard.com/en/wow/t/dungeon-enemy-xp-increased-november-8/2406595/1",
     "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-13-2026/2403040/1",
     "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-13-2026/2403040/9",
-    "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-20-2026/2403040/1"
+    "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-20-2026/2403040/1",
+    "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-4-2026/2403040/1",
+    "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-december-4-7/2438971"
   ],
   "guides": [
     {
@@ -120,14 +123,14 @@
       "group": "druid-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "DRUID",
       "spec": "Balance",
       "updated": "2026-11-04",
-      "pageHash": "fb6518bdc1ad931b1a40f06a74329e37f518226581e5247350791f6be16177c4",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "pageHash": "226b0e62dcefb2b20b4efae619c8eef4622790338af97d179b247101c6649e9e",
+      "notice": "November 25 Balance talents changed, including Starlight Wrath and Dreamstate. This November 4 guide still uses old names; check live talents before spending points. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "spec-druid-feral",
@@ -189,36 +192,37 @@
       "group": "hunter-leveling",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-09",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "HUNTER",
-      "updated": "2026-11-08",
+      "updated": "2026-12-04",
       "focus": "Beast Mastery",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "notice": "December 4 Hunter tuning is live: Volley cooldown 30s; Strider Kick shares Aimed Shot/Multi-Shot cooldowns; Lone Wolf 15%. Recheck older damage estimates. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour.",
+      "pageHash": "d1e7747973ad4f4f803838cec6bedfb5f90e31192bb0e47c6fb3df686ec3ca7e"
     },
     {
       "id": "method-hunter",
-      "title": "Hunter leveling and talents",
+      "title": "Beast Mastery Hunter leveling alternative",
       "url": "https://www.method.gg/wow-forever/wow-forever-hunter-leveling-guide-and-talents",
       "publisher": "Method",
       "author": "Celz",
-      "summary": "An alternative class-specific explanation of leveling playstyle, talent choices and training priorities.",
+      "summary": "A Beast Mastery leveling alternative with pet management, training milestones and weapon suggestions. The recommendations target this focus rather than every Hunter playstyle.",
       "topics": [
         "leveling",
         "talents"
       ],
       "group": "hunter-leveling",
       "priority": 2,
-      "status": "prelaunch",
-      "reviewed": "2026-11-09",
+      "status": "reviewed",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "HUNTER",
-      "updated": "2026-11-08",
-      "pageHash": "e9e541c92eb4e5ae2e5d9f9c5038cc3c7a1c70f3adf8d923b770f3ae4a940981",
-      "researchNote": "The body still contains pre-release assumptions; compare current in-game tooltips.",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-28",
+      "pageHash": "646ebd1042fc06a759492ec470ecfd00668f59ba56e5d9b5555d1465cea9286c",
+      "notice": "December 4 Hunter tuning is live: Volley cooldown 30s; Strider Kick shares Aimed Shot/Multi-Shot cooldowns; Lone Wolf 15%. Recheck older damage estimates. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour.",
+      "focus": "Beast Mastery"
     },
     {
       "id": "overview-hunter",
@@ -226,19 +230,20 @@
       "url": "https://www.icy-veins.com/wow-forever/hunter-class-overview",
       "publisher": "Icy Veins",
       "author": "Impakt",
-      "summary": "Class identity, available playstyles and class changes. The published overview predates launch; use current tooltips for tuned values.",
+      "summary": "Class identity and available playstyles. This launch-era overview predates later Hunter tuning; use current tooltips for numerical values.",
       "topics": [
         "class"
       ],
       "group": "hunter-overview",
       "priority": 1,
       "status": "prelaunch",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 60,
       "class": "HUNTER",
-      "updated": "2026-10-27",
-      "pageHash": "7a0cae7ad9b964e0fa5939c91981eb0d7d4be7570e23d8583a2602cf63de7dbb"
+      "updated": "2026-11-04",
+      "pageHash": "3b75d3da2ca5a684a96dd804172ad7dc7a743ec8253c9be9fd1c347407e3af46",
+      "notice": "December 4 Hunter tuning is live: Volley cooldown 30s; Strider Kick shares Aimed Shot/Multi-Shot cooldowns; Lone Wolf 15%. Recheck older damage estimates."
     },
     {
       "id": "planner-hunter",
@@ -274,14 +279,14 @@
       "group": "hunter-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "HUNTER",
       "spec": "Beast Mastery",
-      "updated": "2026-11-04",
-      "pageHash": "288fe8e782755f774fee0729137948af6588f13f910f0fbe11ee9ca3d35e45e2",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-16",
+      "pageHash": "761157b4d8426f358e75fb6a574aac634ad717b43eeb53bdefa8537e0a0ea67b",
+      "notice": "December 4 Hunter tuning is live: Volley cooldown 30s; Strider Kick shares Aimed Shot/Multi-Shot cooldowns; Lone Wolf 15%. Recheck older damage estimates. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "spec-hunter-marksmanship",
@@ -297,21 +302,21 @@
       "group": "hunter-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "HUNTER",
       "spec": "Marksmanship",
-      "updated": "2026-11-04",
-      "pageHash": "28b33755d192d7835dfdb713b3afb2b65cdf999f39269b63305a7a6858795285",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-16",
+      "pageHash": "8ca73a4f01146a9a7df108ce7d999e35f9ec1bd46e2d366ba07684df4318f2fc",
+      "notice": "December 4 Hunter tuning is live: Volley cooldown 30s; Strider Kick shares Aimed Shot/Multi-Shot cooldowns; Lone Wolf 15%. Recheck older damage estimates. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "spec-hunter-survival",
       "title": "Survival Hunter leveling",
       "url": "https://www.icy-veins.com/wow-forever/survival-hunter-leveling",
       "publisher": "Icy Veins",
-      "author": "Veramos",
+      "author": "Impakt",
       "summary": "A specialization-specific leveling guide with level-based talent and rotation sections. It appears only when this talent focus matches.",
       "topics": [
         "leveling",
@@ -320,14 +325,14 @@
       "group": "hunter-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "HUNTER",
       "spec": "Survival",
-      "updated": "2026-11-04",
-      "pageHash": "d5efa5586f4901910bc7ae0feb392ab85c40eddccece48c115886d7644985ad8",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-20",
+      "pageHash": "e7b2a527aceffc4853bfc73ab06b17e505c94693510ece270079ceb0f04e9016",
+      "notice": "December 4 Hunter tuning is live: Volley cooldown 30s; Strider Kick shares Aimed Shot/Multi-Shot cooldowns; Lone Wolf 15%. Recheck older damage estimates. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "moba-mage",
@@ -2297,20 +2302,21 @@
       "url": "https://www.wow-professions.com/forever/tailoring-leveling-guide",
       "publisher": "WoW-Professions",
       "author": "WoW-Professions author",
-      "summary": "A clearly beta-derived alternative with recipes and trainers. Check live differences before buying a complete material list.",
+      "summary": "An alternative route through skill 300 with trainer, pattern acquisition and material sections. Buy in stages: skill gains vary, and some late recipes depend on access to another tailor's Loom.",
       "topics": [
         "professions"
       ],
       "group": "tailoring-route",
       "priority": 4,
-      "status": "beta",
-      "reviewed": "2026-11-07",
+      "status": "reviewed",
+      "reviewed": "2026-12-07",
       "minLevel": 1,
       "maxLevel": 60,
       "profession": 197,
-      "pageHash": "8626dc423185fa694248e81ef705da4f3229893d30f494701ac7dad7b8151232",
+      "pageHash": "e22d264d2a036d9855e2a60b7092b5bcf093b363681d7e16991810e3df9600a1",
       "maxSkill": 299,
-      "extra": true
+      "extra": true,
+      "notice": "The current article no longer carries its beta disclaimer. Pattern availability and Loom access matter for the later steps; check the source before buying materials."
     }
   ]
 }
