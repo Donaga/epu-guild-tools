@@ -107,3 +107,28 @@ The UI shows each source's status, publisher date and editorial review date;
 after fourteen days it labels review as due. That label is an age indicator,
 not proof that the guide became wrong. Full guides open through a copyable URL;
 the addon does not execute downloads, apply talents or silently change advice.
+
+## December 7 review
+
+The read-only health report reached 106 of 107 sources. Mobalytics Druid returned
+403 but was readable through the web tool; no dead source was confirmed. The
+97 changed hashes were review signals, not 97 verified editorial changes.
+
+Hunter sources were read against the confirmed December 4 hotfixes: the older
+Survival rotation chains Strider Kick into Multi-Shot, and the class overview
+still gives the old Lone Wolf value. Dated notices warn about these conflicts
+without inventing replacement rotations. Method Hunter now describes a live
+Beast Mastery route and is filtered to that focus. The November 4 Balance route
+still uses old talent names after November 25 changes. WoW-Professions Tailoring
+now describes a full live route, late pattern acquisition and Loom limitations,
+so its obsolete beta label was removed; its stable ID and optional status remain.
+
+The December 4/7 announcement is not evidence that every planned change has
+landed: only Hunter tuning is confirmed in the current hotfix log at review time.
+The delayed November Enhancement changes remain confirmed live November 12.
+Method Herbalism still labels 205+ as speculation and Method Tailoring still
+labels 225+ untested, so their caps remain. Other unverified publisher dates,
+client builds and source hashes were left unchanged.
+
+Sources: [official hotfix log](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-4-2026/2403040/1),
+[tuning announcement](https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-december-4-7/2438971).
