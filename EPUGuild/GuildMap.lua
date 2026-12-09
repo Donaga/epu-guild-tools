@@ -122,7 +122,7 @@ local function Tooltip(self)
   GameTooltip:AddLine("Updated "..math.floor(GetTime()-p.at).."s ago",0.7,0.7,0.7)
   local where=ns.LayerOf(name)
   if where then GameTooltip:AddLine(where=="same" and "Same layer as you" or "On another layer",where=="same" and 0.3 or 1,where=="same" and 0.87 or 0.7,where=="same" and 0.5 or 0.28) end
-  GameTooltip:AddLine("Click to whisper",1,0.82,0)
+  GameTooltip:AddLine("Click to whisper, right-click for more",1,0.82,0)
   GameTooltip:AddLine("Players may be in another layer or phase.",0.7,0.7,0.7)
   GameTooltip:Show()
 end
@@ -135,7 +135,9 @@ local function Icon(size)
   f.dot:SetPoint('CENTER'); f.dot:SetSize(size-2,size-2)
   f:SetScript("OnEnter",Tooltip)
   f:SetScript("OnLeave",function() GameTooltip:Hide() end)
-  f:SetScript("OnClick",function(self)
+  f:RegisterForClicks("LeftButtonUp","RightButtonUp")
+  f:SetScript("OnClick",function(self,button)
+    if button=="RightButton" then return ns.PlayerMenu(nil,self.member) end
     if ChatFrame_SendTell then ChatFrame_SendTell(self.member) end
   end)
   f:Hide()
@@ -355,30 +357,139 @@ ns.On("PLAYER_LOGIN", function()
   if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30, function() pcall(SendStatus) end) end
 end)
 
--- Right-click a guildmate: whisper, invite, waypoint, layer.
-function ns.GuildmateMenu(anchor, name)
-  local items = {}
-  local short = name:match("^(%S+)") or name
-  local r = ns.roster[name] or {}
-  if name ~= ns.me then
-    items[#items + 1] = { label = "Whisper " .. short, value = "whisper" }
-    if r.online then items[#items + 1] = { label = "Invite to group", value = "invite" } end
-    local p = locations[name]
-    if p and GetTime() - p.at < TTL then items[#items + 1] = { label = "Set a waypoint to them", value = "waypoint" } end
-    if ns.LayerOf and ns.LayerOf(name) == "other" then items[#items + 1] = { label = "Ask to join their layer", value = "layer" } end
+-- Is a player online? true, false, or nil when EPU can't tell. Checks the
+-- guild roster, your friends list, then your party or raid. Also returns
+-- their zone when it's known.
+function ns.PlayerOnline(who)
+  if type(who) ~= "string" or who == "" then return nil end
+  local short = ns.Short and ns.Short(who) or who
+  if short == ns.me then return true, GetRealZoneText and GetRealZoneText() or nil end
+  local r = ns.roster and ns.roster[short]
+  if r then return r.online and true or false, r.online and r.zone or nil end
+  if C_FriendList and C_FriendList.GetFriendInfo then
+    local ok, info = pcall(C_FriendList.GetFriendInfo, short)
+    if ok and type(info) == "table" then return info.connected and true or false, info.connected and info.area or nil end
   end
-  items[#items + 1] = { label = "Details", value = "details" }
-  ns.OpenMenu(anchor, items, nil, function(v)
-    if v == "whisper" then if ChatFrame_SendTell then ChatFrame_SendTell(name) end
-    elseif v == "invite" then
-      if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end
-    elseif v == "waypoint" then ns.WaypointTo(name)
-    elseif v == "layer" then
-      if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. name .. " Could you invite me to a group so I can join your layer in "
-        .. (r.zone or "this zone") .. "? I'll accept the world refresh and leave the group after.") end
-    else ns.UI:OpenDetails("member", name) end
+  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  local raid = IsInRaid and IsInRaid()
+  for i = 1, n do
+    local unit = (raid and "raid" or "party") .. i
+    local ok, uname = pcall(UnitName, unit)
+    if ok and type(uname) == "string" and not (issecretvalue and issecretvalue(uname)) and uname == short then
+      local okc, on = pcall(UnitIsConnected, unit)
+      return okc and on and true or false
+    end
+  end
+  return nil
+end
+
+local function IsFriend(short)
+  if not (C_FriendList and C_FriendList.GetFriendInfo) then return false end
+  local ok, info = pcall(C_FriendList.GetFriendInfo, short)
+  return ok and type(info) == "table"
+end
+local function IsIgnoredName(short)
+  local f = C_FriendList and C_FriendList.IsIgnored or IsIgnored
+  if not f then return false end
+  local ok, on = pcall(f, short)
+  return ok and on and true or false
+end
+local function InGroupWith(short)
+  if UnitInParty and pcall(UnitInParty, short) and UnitInParty(short) then return true end
+  if UnitInRaid and pcall(UnitInRaid, short) and UnitInRaid(short) then return true end
+  return false
+end
+
+-- The game's own player menu (Report, Target and the rest of what it offers),
+-- for the few things EPU's menu can't do itself.
+local function GamePlayerMenu(name, online)
+  if FriendsFrame_ShowDropdown and pcall(FriendsFrame_ShowDropdown, name, online ~= false, nil, nil, DEFAULT_CHAT_FRAME) then return true end
+  if SetItemRef then return pcall(SetItemRef, "player:" .. name, "[" .. name .. "]", "RightButton", DEFAULT_CHAT_FRAME) end
+  return false
+end
+
+-- A menu opened from a name in a block of text sits at the mouse.
+local cursorAnchor
+local function CursorAnchor()
+  if not cursorAnchor then
+    cursorAnchor = CreateFrame("Frame", nil, UIParent)
+    cursorAnchor:SetSize(1, 1)
+  end
+  local x, y = 0, 0
+  if GetCursorPosition then x, y = GetCursorPosition() end
+  local s = (UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+  cursorAnchor:ClearAllPoints()
+  cursorAnchor:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (x or 0) / s, (y or 0) / s)
+  return cursorAnchor
+end
+
+-- Right-click a player anywhere in EPU (chat names, guildmates, party,
+-- whisper lists): whether they're online, then the same choices as the
+-- game's chat menu (whisper, invite, add friend, ignore, who), guildmate
+-- extras, and the game's own menu for the rest.
+function ns.PlayerMenuItems(name)
+  local short = ns.Short and ns.Short(name) or name
+  local first = short:match("^(%S+)") or short
+  local online, zone = ns.PlayerOnline(name)
+  local r = ns.roster and ns.roster[short]
+  local items = {}
+  local status = online == true and ("|cff4ade80Online|r" .. (zone and zone ~= "" and ("|cff888888 · " .. zone .. "|r") or ""))
+    or online == false and "|cff888888Offline|r" or "|cff888888Online? Use Who|r"
+  items[#items + 1] = { header = true, label = short, right = status,
+    icon = online == true and "Interface\\COMMON\\Indicator-Green" or online == false and "Interface\\COMMON\\Indicator-Gray" or "Interface\\COMMON\\Indicator-Yellow" }
+  if short ~= ns.me then
+    items[#items + 1] = { label = "Whisper " .. first, value = "whisper", icon = "Interface\\Icons\\INV_Letter_15" }
+    if online ~= false and not InGroupWith(short) then items[#items + 1] = { label = "Invite to group", value = "invite", icon = "Interface\\Icons\\Spell_Holy_PrayerOfSpirit" } end
+    if not IsFriend(short) then items[#items + 1] = { label = "Add friend", value = "friend", icon = "Interface\\Icons\\INV_Misc_GroupNeedMore" } end
+    if IsIgnoredName(short) then items[#items + 1] = { label = "Stop ignoring", value = "unignore", icon = "Interface\\Icons\\Spell_Holy_Silence" }
+    else items[#items + 1] = { label = "Ignore", value = "ignore", icon = "Interface\\Icons\\Spell_Holy_Silence" } end
+    items[#items + 1] = { label = "Who is this?", value = "who", icon = "Interface\\Icons\\INV_Misc_Spyglass_02" }
+    if r then
+      local p = locations[short]
+      if p and GetTime() - p.at < TTL then items[#items + 1] = { label = "Set a waypoint to them", value = "waypoint", icon = "Interface\\Icons\\INV_Misc_Map_01" } end
+      if ns.LayerOf and ns.LayerOf(short) == "other" then items[#items + 1] = { label = "Ask to join their layer", value = "layer", icon = "Interface\\Icons\\Spell_Arcane_PortalDalaran" } end
+    end
+  end
+  if r then items[#items + 1] = { label = "Guildmate details", value = "details", icon = "Interface\\Icons\\INV_Misc_Note_01" } end
+  items[#items + 1] = { label = "Copy name", value = "copy", icon = "Interface\\Icons\\INV_Inscription_Papyrus" }
+  if short ~= ns.me then items[#items + 1] = { label = "More WoW options", value = "wow", right = "Report, Target", icon = "Interface\\Icons\\INV_Misc_QuestionMark" } end
+  return items
+end
+
+function ns.PlayerMenuPick(name, v)
+  local short = ns.Short and ns.Short(name) or name
+  local r = ns.roster and ns.roster[short] or {}
+  if v == "whisper" then if ChatFrame_SendTell then ChatFrame_SendTell(name) end
+  elseif v == "invite" then
+    if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end
+  elseif v == "friend" then
+    if C_FriendList and C_FriendList.AddFriend then C_FriendList.AddFriend(short) elseif AddFriend then AddFriend(short) end
+  elseif v == "ignore" then
+    if C_FriendList and C_FriendList.AddIgnore then C_FriendList.AddIgnore(short) elseif AddIgnore then AddIgnore(short) end
+  elseif v == "unignore" then
+    if C_FriendList and C_FriendList.DelIgnore then C_FriendList.DelIgnore(short) elseif DelIgnore then DelIgnore(short) end
+  elseif v == "who" then
+    local q = 'n-"' .. short .. '"'
+    if C_FriendList and C_FriendList.SendWho then C_FriendList.SendWho(q) elseif SendWho then SendWho(q) end
+  elseif v == "waypoint" then ns.WaypointTo(short)
+  elseif v == "layer" then
+    if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. name .. " Could you invite me to a group so I can join your layer in "
+      .. (r.zone or "this zone") .. "? I'll accept the world refresh and leave the group after.") end
+  elseif v == "details" then ns.UI:OpenDetails("member", short)
+  elseif v == "copy" then if ns.ShowCopy then ns.ShowCopy(short, "Name") end
+  elseif v == "wow" then GamePlayerMenu(name, (ns.PlayerOnline(name)))
+  end
+end
+
+-- anchor: the row or button clicked, or nil to open at the mouse.
+function ns.PlayerMenu(anchor, name)
+  if type(name) ~= "string" or name == "" then return end
+  ns.OpenMenu(anchor or CursorAnchor(), ns.PlayerMenuItems(name), nil, function(v)
+    if v then ns.PlayerMenuPick(name, v) end
   end)
 end
+-- Older name for the same menu: every guildmate list right-clicks into it.
+function ns.GuildmateMenu(anchor, name) return ns.PlayerMenu(anchor, name) end
 function ns.WaypointTo(name)
   local p = locations[name]
   if not p then return ns.Print(name .. " isn't sharing a location right now.") end
@@ -656,8 +767,8 @@ function ns.LogChat(channel, who, msg, out, sys)
       end
     end
   end
-  -- sys: "on" / "off" for a guildmate coming online or going offline; these
-  -- never count as unread
+  -- sys: "on" / "off" for a guildmate coming online or going offline, "fail"
+  -- for a whisper of yours that didn't arrive; these never count as unread
   log[#log + 1] = { t = time(), seq = NextSeq(), who = who, msg = text, out = (out or sys) and true or nil, sys = sys,
     me = channel == "whisper" and ns.me or nil, id = fromServer, live = fromServer and true or nil }
   local cutoff = time() - CHAT_MAX_AGE
@@ -693,7 +804,44 @@ ns.On("PLAYER_LOGOUT", function()
   end
 end)
 ns.On("CHAT_MSG_WHISPER", function(msg, sender) ns.LogChat("whisper", sender, msg, false); if ns.ChatIncoming then ns.ChatIncoming("whisper", sender, msg) end end)
-ns.On("CHAT_MSG_WHISPER_INFORM", function(msg, target) ns.LogChat("whisper", target, msg, true) end)
+-- A whisper that never arrived: the game prints "No player named 'X' is
+-- currently playing." and sends no confirmation, so the conversation would
+-- show nothing. Keep what was typed and show it as not delivered.
+local pendingWhisper = {}
+local function WhisperKey(n)
+  return type(n) == "string" and (n:gsub("%-.*$", "")):lower() or ""
+end
+local function NoteWhisper(text, chatType, _, target)
+  if chatType ~= "WHISPER" or type(text) ~= "string" or type(target) ~= "string" then return end
+  if issecretvalue and (issecretvalue(text) or issecretvalue(target)) then return end
+  pendingWhisper[WhisperKey(target)] = { at = GetTime(), text = text, target = target }
+end
+if hooksecurefunc then
+  if type(SendChatMessage) == "function" then hooksecurefunc("SendChatMessage", NoteWhisper) end
+  if C_ChatInfo and type(C_ChatInfo.SendChatMessage) == "function" then hooksecurefunc(C_ChatInfo, "SendChatMessage", NoteWhisper) end
+end
+-- the name a conversation with them is already saved under (with or without realm)
+local function ThreadWho(name)
+  local key = WhisperKey(name)
+  local log = ns.ChatLog("whisper")
+  for i = #log, math.max(1, #log - 300), -1 do
+    if WhisperKey(log[i].who) == key then return log[i].who end
+  end
+  return name
+end
+ns.On("CHAT_MSG_SYSTEM", function(msg)
+  local name = ns.WhisperNotFoundName and ns.WhisperNotFoundName(msg)
+  if not name then return end
+  local key = WhisperKey(name)
+  local p = pendingWhisper[key]
+  pendingWhisper[key] = nil
+  if not p or GetTime() - p.at > 15 then return end
+  ns.LogChat("whisper", ThreadWho(p.target), p.text, true, "fail")
+end)
+ns.On("CHAT_MSG_WHISPER_INFORM", function(msg, target)
+  pendingWhisper[WhisperKey(target)] = nil
+  ns.LogChat("whisper", target, msg, true)
+end)
 local function Mine(sender)
   sender = Plain(sender)
   return sender ~= nil and ns.Short and ns.Short(sender) == ns.me
@@ -1255,7 +1403,8 @@ local function FormatLine(channel, e)
   local color = ChatColor(channel, e.out, e.who)
   local body
   if channel == "whisper" then
-    body = e.out and ("To " .. PlayerLink(e.who) .. ": " .. e.msg) or (PlayerLink(e.who) .. " whispers: " .. e.msg)
+    if e.sys == "fail" then body = "Not delivered to " .. PlayerLink(e.who) .. " (not online): " .. e.msg
+    else body = e.out and ("To " .. PlayerLink(e.who) .. ": " .. e.msg) or (PlayerLink(e.who) .. " whispers: " .. e.msg) end
   else
     body = "[" .. (CHANNELS[channel].short or channel) .. "] " .. PlayerLink(e.who) .. (e.sys and " " or ": ") .. e.msg
   end
@@ -1603,7 +1752,12 @@ local function ThreadBlocks(channel, lines, plains, hl)
     local day = date("%A %d %B", e.t)
     if day ~= lastDay then blocks[#blocks + 1] = { day = "|cfff2c14e" .. day .. "|r" }; lastDay = day; cur = nil end
     local speaker = e.out and "You" or (ns.Short and ns.Short(e.who) or e.who)
-    if e.sys then
+    if e.sys == "fail" then
+      blocks[#blocks + 1] = { line = "|cff888888" .. date("%H:%M", e.t) .. "  |r|TInterface\\RAIDFRAME\\ReadyCheck-NotReady:12:12|t "
+        .. "|cffff6b6bNot delivered|r |cffaaaaaa(" .. Display(e.who) .. " isn't online):|r |cff999999" .. e.msg .. "|r" }
+      cur = nil
+      speaker = nil
+    elseif e.sys then
       local who = Display(e.who)
       blocks[#blocks + 1] = { line = "|cff888888" .. date("%H:%M", e.t) .. "  |r" .. (e.sys == "on" and "|TInterface\\COMMON\\Indicator-Green:12:12|t " or "|TInterface\\COMMON\\Indicator-Gray:12:12|t ")
         .. "|cffaaaaaa" .. who .. (e.sys == "on" and " came online" or " went offline") .. "|r" }
@@ -1654,7 +1808,9 @@ function ns.ChatConversationText(key, fmt)
     local who = (e.out and not e.sys) and (ns.me or "You") or (ns.Short and ns.Short(e.who) or e.who)
     local msg = PlainText(e.msg)
     local stamp = date("%Y-%m-%d %H:%M", e.t)
-    if e.sys then
+    if e.sys == "fail" then
+      out[#out + 1] = "[" .. stamp .. "] Not delivered to " .. who .. " (not online): " .. msg
+    elseif e.sys then
       out[#out + 1] = (fmt == "discord" and ("_" .. who .. " " .. msg .. "_ `" .. date("%H:%M", e.t) .. "`")) or ("[" .. stamp .. "] " .. who .. " " .. msg)
     elseif fmt == "discord" then
       out[#out + 1] = "**" .. who .. "** `" .. date("%H:%M", e.t) .. "` " .. msg
@@ -1748,9 +1904,10 @@ function ns.ChatLinkClick(owner, link, text, button, openName)
     if t then return ns.ShowCopy(t, "Messages") end
     return
   end
-  if kind == "player" and openName then
+  if kind == "player" then
     local name = rest:match("^([^:]+)")
-    if name then return openName(name) end
+    if name and button == "RightButton" then return ns.PlayerMenu(nil, name) end
+    if name and openName then return openName(name) end
   end
   if SetItemRef then pcall(SetItemRef, link, text, button) end
 end
@@ -1836,7 +1993,7 @@ local function FillChatWith(det, key)
   local buttons = { { "Send", Go, accent = true, tip = "Or press Enter. Type @ to mention someone." } }
   if who then
     buttons[#buttons + 1] = { "Invite", function() local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit; if invite then invite(who) end end }
-    if member and ns.GuildmateMenu then buttons[#buttons + 1] = { "More", function(self) ns.GuildmateMenu(self, short) end } end
+    buttons[#buttons + 1] = { "More", function(self) ns.PlayerMenu(self, who) end, tip = "Online status, add friend, ignore, who and more" }
   end
   buttons[#buttons + 1] = { "Pop out", function() ns.OpenMessenger(key) end, tip = "Open this conversation in a small window you can move and minimize" }
   if who then
@@ -1878,15 +2035,7 @@ local function MState()
   return c.messenger
 end
 local function IsContactOnline(who)
-  if not who then return nil end
-  local short = ns.Short and ns.Short(who) or who
-  local r = ns.roster and ns.roster[short]
-  if r then return r.online and true or false end
-  if C_FriendList and C_FriendList.GetFriendInfo then
-    local info = C_FriendList.GetFriendInfo(short)
-    if info then return info.connected and true or false end
-  end
-  return nil
+  return (ns.PlayerOnline(who))
 end
 local function OnlineTag(who)
   local on = IsContactOnline(who)
@@ -1981,11 +2130,11 @@ local function BuildWindow(id)
   f.pick:SetPoint("LEFT", 6, 0)
   Draggable(f.pick)
   if not single and K.AddDropdownArrow then K.AddDropdownArrow(f.pick) end
-  f.pick.tip = single and "Drag to move. Click for whisper, invite and more." or "Switch conversation (drag to move)"
+  f.pick.tip = single and "Drag to move. Click for online status, whisper, invite and more." or "Switch conversation (drag to move)"
   f.pick:SetScript("OnClick", function(self)
     if single then
       local short = ns.Short and ns.Short(id:sub(3)) or id:sub(3)
-      if ns.GuildmateMenu and ns.roster[short] then ns.GuildmateMenu(self, short) end
+      ns.PlayerMenu(self, id:sub(3))
       return
     end
     local cur = MState().key

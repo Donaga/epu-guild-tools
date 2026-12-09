@@ -328,7 +328,7 @@ local function BankCategoryIcon(category)
 end
 
 -- Dropdown menu: a flat list that opens under a button.
--- items = { { label =, value =, right =, icon = } ... }
+-- items = { { label =, value =, right =, icon =, header = } ... } (header: a label row, not a choice)
 local Menu
 local function OpenMenu(anchor, items, current, onPick)
   if not Menu then
@@ -368,17 +368,19 @@ local function OpenMenu(anchor, items, current, onPick)
       r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
       r.text = Font(r, 11); r.text:SetPoint("LEFT", 31, 0)
       r.right = Font(r, 11, C.muted); r.right:SetPoint("RIGHT", -8, 0); r.right:SetJustifyH("RIGHT")
-      r:SetScript("OnEnter", function(self) self.hl:Show() end)
+      r:SetScript("OnEnter", function(self) if not self.header then self.hl:Show() end end)
       r:SetScript("OnLeave", function(self) self.hl:Hide() end)
-      r:SetScript("OnClick", function(self) Menu:Hide(); if Menu.onPick then Menu.onPick(self.value) end end)
+      -- a header row (a name and its status) only labels the menu
+      r:SetScript("OnClick", function(self) if self.header then return end; Menu:Hide(); if Menu.onPick then Menu.onPick(self.value) end end)
       Menu.rows[i] = r
     end
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 22); r:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * 22)
     r.value = it.value
-    local on = it.value == current
+    r.header = it.header
+    local on = it.value ~= nil and it.value == current
     r.icon:SetTexture(it.icon or "Interface\\Icons\\INV_Misc_Note_01")
-    r.text:SetText(it.label); SetColor(r.text, on and C.gold or C.text)
+    r.text:SetText(it.label); SetColor(r.text, (on or it.header) and C.gold or C.text)
     r.right:SetText(it.right or "")
     w = math.max(w, 46 + r.text:GetStringWidth() + r.right:GetStringWidth())
     r.mark:SetShown(on)
