@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Restart WoW fully after updating (quit the game, not just /reload): this version adds a new file, LFGList.lua.
+
+- **Group Finder players: who's listed, where they are, sorted by role and class.** The game's Group Finder (Find a group tab) lists people but can't be sorted and doesn't say where anyone is. This window shows everyone in your last Group Finder search, one line per player, including each member of a listed group.
+  - **Open it** from the **Group Finder players** tile in **Member tools**, the **EPU list** button beside the game's Find a group tab, or `/epu lfglist`. It follows the Group Finder: search there and the list updates. It never searches by itself.
+  - **Each line:** name (class colored, guildmates marked), level, class, role, **zone**, and what they're listed for (or the group they're in). Solo players show every role they listed; group members show their role in the group.
+  - **Zone** comes from the Group Finder. When the game leaves it out, a guildmate's zone comes from the guild roster (marked "roster"); anyone else shows Unknown, and the status line says how many.
+  - **Sort** by clicking a column heading (Role, Class, Zone, Level, Name or the Group Finder's own order); click it again to reverse. Role sorts tanks, then healers, then DPS, by class within each role.
+  - **Filter** with the **Tank / Healer / DPS** buttons (pick one or more), the **class** buttons (each shows how many are listed), **Everyone / Solo players / In groups**, and a search box for name, zone, class or activity. Your choices are remembered.
+  - **Click** a line to whisper; **right-click** a solo player to invite them.
+  - **Opens with Group Finder** (off by default, also `/epu lfglist auto on|off`): opens the list beside the Find a group tab every time.
+  - **Zones on the game's list** (on by default, also `/epu lfglist zones on|off`): adds the zone to solo players' lines in the game's own Group Finder list.
+
 ## 0.40.1
 
 A /reload is enough after updating: this version adds no new files.
