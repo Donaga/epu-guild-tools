@@ -768,8 +768,9 @@ function ns.FillCommunityDetails(kind,key,det)
     end
     det:Section("Signups ("..#replies..")")
     local sourceRows,_,signupEvidence=ns.SignupReconciliation(key)
-    local sourceByWho={}
+    local sourceByWho,placeByWho={},{}
     for _,entry in ipairs(sourceRows) do sourceByWho[entry.who]=entry end
+    for _,entry in ipairs(ns.EventWaitlistEvidence(key)) do placeByWho[entry.who]=entry end
     if signupEvidence and signupEvidence.state=="expired" then
       det:Text("Previous WoW attendee snapshot expired. Refresh the linked event; current counts use EPU responses.",C.gold)
     elseif signupEvidence and signupEvidence.state=="mismatch" then
@@ -789,6 +790,7 @@ function ns.FillCommunityDetails(kind,key,det)
       if sourceByWho[name] then
         det:Text(ns.SignupEvidenceText(sourceByWho[name]),sourceByWho[name].conflict and C.gold or C.muted)
       end
+      if placeByWho[name] then det:Text("EPU place: "..ns.EventWaitlistText(placeByWho[name]),C.muted) end
       if reply.note~="" then det:Text(reply.note,C.muted) end
       local buttons={{"Whisper",function() Whisper(name) end}}
       if place and r.who==ns.me and r.status=="scheduled" and r.ends>ns.Now() then
