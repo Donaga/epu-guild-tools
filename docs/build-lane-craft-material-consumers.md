@@ -17,4 +17,14 @@ The draft producer in `fix/verified-craft-materials` exposes `ObserveCraftOutput
 
 ## Execution gate
 
-Wait for the producer's clean committed API; base the test candidate on that exact hash before running. Do not load uncommitted producer files into the assertions or report them as final evidence. Record exact producer/test heads, commands, results and draft PR here after completion. Live client and private-data checks remain **NOT RUN**.
+Root subsequently authorized exploratory assertions against an isolated copy of the public working sources. Final validation still requires the producer's clean committed API and exact hash. Rebase this unpublished test-only branch onto that hash, rerun the fixture there and record the final producer/test heads before opening the focused draft PR. Live client and private-data checks remain **NOT RUN**.
+
+## Exploratory evidence — not final producer validation
+
+Added `tests/test_craft_material_consumers.py`: **121 checks passed** against a frozen temporary copy of the producer's public EPUGuild directory and its simcore/stubs fixture helpers. No producer checkout files were changed. No private configuration was read/copied. Snapshot was taken while producer HEAD was `6c977c2d4b8a5cd8faff461324713104d0c92438` with uncommitted changes; this HEAD does **not** describe the tested runtime bytes.
+
+Snapshot SHA256 manifest: `E10EBF96E3FF292F881AE37F3A053466A2A356355D6DB3B8E3F0C1E6BCD54AD5`. Snapshot CraftMaterials.lua SHA256: `08622F21A2EEF1926E17661AF8F483A25C97FCD55071FCE9ED650AC1AB11F26D`. The new fixture was copied into that isolated test directory and run using the existing Lua 5.1/lupa test interpreter. Final source-commit evidence remains pending.
+
+Known-path fixtures call the actual observation and publication-evidence builders, with client context obtained through a synthetic `GetBuildInfo` API before addon initialization. They verify the exported source context matches the proof and live API context. Unknown-path fixtures also cover missing/failing GetBuildInfo, context omission and live build changes after export. Neither market `mq` nor global mats are accepted as proof. Refused actions and previews are checked against canonical guild/private/outbound/inventory snapshots; all remain unchanged.
+
+Concrete presentation concern for runtime owner: when approved craft demand is unknown, B12's summary still offers numeric minimum/target values from **known demand only** (in this fixture: 2 and 2), while a separate coverage line warns of one unknown craft-material list. Apply correctly refuses and the ledger is unreconciled. The test verifies both the warning and refusal; it does not claim that the numeric summary is a complete demand forecast. Consider explicitly labelling the numeric proposal as incomplete/unknown in the summary. No runtime fix is made in this test-only lane.
