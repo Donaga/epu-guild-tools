@@ -27,3 +27,5 @@ The registry is capped at 1,000 members, reserving a slot for the local owner wh
 ## Validation
 
 `tests/test_mentor_matching.py` and `tests/test_mentor_consent_ui.py` use fake addon clients/rosters and no actual game or Discord sends. They cover ownership/spoof/replay/version/guild checks, complementary consent and unknown evidence, withdrawal and reload behavior, manual contact, stale actual UI callbacks, timed private hides, expiry, 1,100 injected roster members and bounded widget reuse. Full regression results are recorded in the PR. Live UI layout, real transport pressure and current-client chat preparation remain NOT RUN. New TOC files require a full game restart when eventually packaged/deployed.
+
+Equal-revision safety: withdrawal dominates an active declaration regardless of arrival order. Different active declarations at the same revision are excluded from matching until a newer direct owner revision arrives. Replaying either ambiguous declaration does not resolve consent by arrival order.

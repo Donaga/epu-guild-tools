@@ -43,13 +43,26 @@ local function Valid(r)
   if r.on then return r.expires==r.issued+TTL and r.expires>now end
   return r.expires==r.issued and r.issued+KEEP>=now
 end
+-- Bind the unreleased v1 envelope to its exact guild. Missing/older unbound
+-- envelopes fail closed; no live request or ordinary sync field is migrated.
+local function Bound(payload)
+  return type(payload)=='table' and payload.v==1 and Text(payload.guild,200) and payload.guild==ns.GuildKey()
+end
+local function SendClaim(record,query,channel,target)
+  local guild=ns.GuildKey()
+  if not Text(guild,200) then return false end
+  local payload={v=1,guild=guild,record=record,query=query}
+  return ns.Send(KIND,payload,channel,target,function()
+    return ns.GuildKey()==guild and Member(ns.me) and (not record or Valid(record) and (not record.on or ns.IsBankTrusted(ns.me)))
+  end)
+end
 local function Newer(a,b)
   if not b or a.revision~=b.revision then return not b or a.revision>b.revision end
   if a.on~=b.on then return not a.on end -- release wins an equal-revision collision
   return ns.Canonical(a)>ns.Canonical(b)
 end
 function ns.MergeDeliveryClaim(sender,payload,channel)
-  if (channel~="GUILD" and channel~="WHISPER") or not Member(sender) or type(payload)~="table" or payload.v~=1 then return false end
+  if (channel~="GUILD" and channel~="WHISPER") or not Member(sender) or not Bound(payload) then return false end
   local r=payload.record
   if not Valid(r) or r.owner~=sender then return false end
   local existing=Store(); local old=existing and existing[r.request] and existing[r.request][sender]
@@ -105,8 +118,8 @@ function ns.ClaimDelivery(id)
   local now=ns.Now()
   local r={v=1,owner=ns.me,request=id,revision=ns.NextVersion(old and old.revision),issued=now,expires=now+TTL,on=true,
     requestToken=context.requestToken,recipient=context.recipient,remaining=context.remaining}
-  if not ns.MergeDeliveryClaim(ns.me,{v=1,record=r},"GUILD") then return false,"Claim could not be recorded. Check the clock or claim storage limit." end
-  local queued=ns.Send(KIND,{v=1,record=r})
+  if not ns.MergeDeliveryClaim(ns.me,{v=1,guild=ns.GuildKey(),record=r},"GUILD") then return false,"Claim could not be recorded. Check the clock or claim storage limit." end
+  local queued=SendClaim(r)
   return true,queued==false and "Claim recorded locally; announcement could not be queued. Refresh and coordinate before proceeding."
     or "Advisory claim recorded for five minutes. Announcement is not acknowledgement by other clients."
 end
@@ -114,18 +127,18 @@ function ns.ReleaseDeliveryClaim(id)
   local rows=Store();local old=rows and rows[id] and rows[id][ns.me]
   if not old or not Member(ns.me) then return false,"No claim owned by this character is recorded." end
   local r=Copy(old);r.on=false;r.issued=ns.Now();r.expires=r.issued;r.revision=ns.NextVersion(old.revision)
-  if not ns.MergeDeliveryClaim(ns.me,{v=1,record=r},"GUILD") then return false,"Release could not be recorded; check the clock." end
-  ns.Send(KIND,{v=1,record=r})
+  if not ns.MergeDeliveryClaim(ns.me,{v=1,guild=ns.GuildKey(),record=r},"GUILD") then return false,"Release could not be recorded; check the clock." end
+  SendClaim(r)
   return true,"Your advisory claim was released. Other owners' records are unchanged."
 end
 local replies={}
 function ns.RefreshDeliveryClaims()
   if not Member(ns.me) then return false end
-  ns.Send(KIND,{v=1,query=true})
+  SendClaim(nil,true)
   return true -- requested only, never a complete-fleet acknowledgement
 end
 ns.comm[KIND]=function(sender,payload,channel)
-  if type(payload)~="table" or payload.v~=1 or not Member(sender) or (channel~="GUILD" and channel~="WHISPER") then return end
+  if not Bound(payload) or not Member(sender) or (channel~="GUILD" and channel~="WHISPER") then return end
   if payload.query==true then
     local g=ns.G(); local now=ns.Now(); local previous=replies[sender]
     if previous and previous.guild==g and now-previous.at<30 then return end
@@ -134,7 +147,7 @@ ns.comm[KIND]=function(sender,payload,channel)
     local ids={};for id,owners in pairs(rows) do if owners[ns.me] then ids[#ids+1]=id end end;table.sort(ids)
     for i=1,math.min(#ids,MAX_OWNER) do
       local r=rows[ids[i]][ns.me]
-      if Valid(r) and (not r.on or ns.IsBankTrusted(ns.me)) then ns.Send(KIND,{v=1,record=r},"WHISPER",sender) end
+      if Valid(r) and (not r.on or ns.IsBankTrusted(ns.me)) then SendClaim(r,nil,"WHISPER",sender) end
     end
   else return ns.MergeDeliveryClaim(sender,payload,channel) end
 end

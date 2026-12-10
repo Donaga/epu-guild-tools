@@ -186,9 +186,15 @@ local function Refused(result)
   return type(result) == "number" and THROTTLED[result] == true
 end
 
+local function QueueValid(m)
+  if not m.valid then return true end
+  if m.expires and GetTime()>m.expires then return false end
+  local ok,keep=pcall(m.valid)
+  return ok and not (issecretvalue and issecretvalue(keep)) and keep and true or false
+end
 local function pump()
   local m = queue[1]
-  while m and m.valid and (GetTime()>m.expires or not m.valid()) do
+  while m and not QueueValid(m) do
     table.remove(queue,1)
     m=queue[1]
   end
@@ -221,7 +227,8 @@ local function pump()
   C_Timer.After(SPACING, pump)
 end
 
-function ns.Send(kind, data, channel, target)
+function ns.Send(kind, data, channel, target, valid)
+  if valid~=nil and type(valid)~="function" then return false end
   channel = channel or "GUILD"
   if channel == "GUILD" and not IsInGuild() then return end
   local body = kind .. ns.Serialize(data)
@@ -238,7 +245,7 @@ function ns.Send(kind, data, channel, target)
     while queue[position] and queue[position].request do position = position + 1 end
   end
   local function Enqueue(message)
-    table.insert(queue, position, { message, channel, target, request = priority })
+    table.insert(queue, position, { message, channel, target, request = priority, valid = valid })
     position = position + 1
   end
   if #body + 1 <= MAX_SINGLE then
