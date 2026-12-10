@@ -191,15 +191,14 @@ local function Call(fn, ...)
   if ok and Readable(value) then return value end
 end
 
-local function AuctionatorAPI()
-  return Auctionator and Auctionator.API and Auctionator.API.v1
+local function OptionalValue(capability, ...)
+  local ok, value = ns.CallOptionalAddon(capability, ...)
+  if ok then return value end
 end
 
 local function Available(source)
-  if source == "ledger" then return AHledgerAPI and type(AHledgerAPI.GetPrice) == "function" end
-  if source == "tsm" then return TSM_API and type(TSM_API.GetCustomPriceValue) == "function" end
-  local api = AuctionatorAPI()
-  return api and type(api.GetAuctionPriceByItemID) == "function"
+  local capability = ({ledger="ledger.price", tsm="tsm.price", auctionator="auctionator.price"})[source]
+  return capability and ns.OptionalAddonAvailable(capability) or false
 end
 
 local function VendorPrice(item)
@@ -264,7 +263,16 @@ end
 local function Market(source, item, reagent)
   local price, info = nil, {}
   if source == "ledger" then
-    local row = Call(AHledgerAPI and AHledgerAPI.GetPrice, item)
+    local row = OptionalValue("ledger.price", item)
+    if type(row) == "table" then
+      -- An API can return a table with incompatible/throwing field access.
+      -- Snapshot the fields this consumer uses before doing market arithmetic.
+      local read, fields = pcall(function()
+        return {minBuyout=row.minBuyout, median=row.median, soldPerDay=row.soldPerDay,
+          quantity=row.quantity, market=row.market, updated=row.updated, snapshot=row.snapshot}
+      end)
+      if read then row=fields else ns.OptionalAddonDeferredFailure("ledger.price"); row=nil end
+    end
     if type(row) == "table" then
       local low, median = Number(row.minBuyout, 1, 1e12), Number(row.median, 1, 1e12)
       if reagent then
@@ -283,22 +291,20 @@ local function Market(source, item, reagent)
       info.snapshot = Readable(row.snapshot) and row.snapshot == true
     end
   elseif source == "tsm" then
-    local read = TSM_API and TSM_API.GetCustomPriceValue
     local key = "i:" .. item
     if reagent then
-      price = Call(read, "dbregionmarketavg", key)
+      price = OptionalValue("tsm.price", "dbregionmarketavg", key)
     else
-      price = Number(Call(read, "dbminbuyout", key), 1, 1e12)
+      price = Number(OptionalValue("tsm.price", "dbminbuyout", key), 1, 1e12)
       info.basis = price and "low" or "average"
-      price = price or Call(read, "dbregionsaleavg", key)
-      info.volume = Number(Call(read, "dbregionsoldperday", key), 0, 1e9)
-      info.rate = Number(Call(read, "dbregionsalerate", key), 0, 1)
+      price = price or OptionalValue("tsm.price", "dbregionsaleavg", key)
+      info.volume = Number(OptionalValue("tsm.price", "dbregionsoldperday", key), 0, 1e9)
+      info.rate = Number(OptionalValue("tsm.price", "dbregionsalerate", key), 0, 1)
     end
   else
-    local api = AuctionatorAPI()
-    price = Call(api and api.GetAuctionPriceByItemID, ADDON, item)
+    price = OptionalValue("auctionator.price", ADDON, item)
     if not reagent then info.basis = "low" end
-    info.ageDays = Number(Call(api and api.GetAuctionAgeByItemID, ADDON, item), 0, 100000)
+    info.ageDays = Number(OptionalValue("auctionator.age", ADDON, item), 0, 100000)
   end
   price = Number(price, 1, 1e12)
   if not price then info.basis = nil end

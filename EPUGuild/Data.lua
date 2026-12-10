@@ -595,18 +595,20 @@ end
 ns.SHOPPING_LIST_NAME = "EPU Guild Bank"
 
 function ns.HasAuctionator()
-  return type(Auctionator) == "table" and type(Auctionator.API) == "table"
-    and type(Auctionator.API.v1) == "table" and type(Auctionator.API.v1.CreateShoppingList) == "function"
+  return ns.OptionalAddonAvailable("auctionator.shopping")
 end
 
 function ns.ExportAuctionator()
-  if not ns.HasAuctionator() then return ns.Print("Auctionator isn't loaded, so there's nothing to export to.") end
-  local api = Auctionator.API.v1
+  if not ns.HasAuctionator() then
+    local status=ns.OptionalAddonCapability("auctionator.shopping").status
+    return ns.Print(status=="missing" and "Auctionator isn't loaded, so there's nothing to export to."
+      or "Auctionator's shopping-list API is unavailable or disabled for this session.")
+  end
   local terms, missing = {}, 0
   for _, r in ipairs(ns.ShoppingList()) do
     local name = GetItemInfo(r.id)
     if name then
-      local ok, term = pcall(api.ConvertToSearchString, ADDON, { searchString = name, isExact = true, quantity = r.buy })
+      local ok, term = ns.CallOptionalAddon("auctionator.search", ADDON, { searchString = name, isExact = true, quantity = r.buy })
       terms[#terms + 1] = (ok and type(term) == "string") and term or name
     else
       missing = missing + 1
@@ -615,7 +617,7 @@ function ns.ExportAuctionator()
   if #terms == 0 then
     return ns.Print(missing > 0 and "Item info is still loading. Try again in a moment." or "Nothing to buy right now.")
   end
-  local ok, err = pcall(api.CreateShoppingList, ADDON, ns.SHOPPING_LIST_NAME, terms)
+  local ok, err = ns.CallOptionalAddon("auctionator.shopping", ADDON, ns.SHOPPING_LIST_NAME, terms)
   if not ok then return ns.Print("Auctionator export failed: " .. tostring(err)) end
   ns.Print("Saved " .. #terms .. " items to the Auctionator shopping list \"" .. ns.SHOPPING_LIST_NAME .. "\"."
     .. (missing > 0 and (" " .. missing .. " still loading; export again to include them.") or ""))
