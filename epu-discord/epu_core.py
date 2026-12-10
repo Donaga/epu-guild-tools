@@ -446,7 +446,7 @@ def category_of(class_id: int | None, subclass_id: int | None = 0) -> str:
 def game_client_context(value):
     """Allowlisted observed client/export context, never a server-build assertion."""
     if not isinstance(value,dict) or set(value)-{'api','version','build','interface','project'} or value.get('api')!='GetBuildInfo': return None
-    def whole(v,maximum): return type(v) in (int,float) and math.isfinite(v) and 0<v<=maximum and v==int(v)
+    def whole(v,maximum): return type(v) in (int,float) and 0<v<=maximum and math.isfinite(v) and v==int(v)
     if any(not isinstance(value.get(k),str) or not 0<len(value[k])<=40 or any(ord(c)<32 for c in value[k]) for k in ('version','build')) or not whole(value.get('interface'),10000000): return None
     out=dict(api='GetBuildInfo',version=value['version'],build=value['build'],interface=int(value['interface']))
     if 'project' in value:
@@ -746,8 +746,8 @@ class GuildData:
         """Exact selected-character/profession proof; legacy mats/market are not proof."""
         def unknown(reason): return dict(known=False, reason=reason)
         def whole(value, maximum=1000000):
-            return type(value) in (int,float) and math.isfinite(value) and 0 < value <= maximum and value == int(value)
-        if not isinstance(key,str) or not 0 < len(key) <= 180 or crafter not in self.members:
+            return type(value) in (int,float) and 0 < value <= maximum and math.isfinite(value) and value == int(value)
+        if not isinstance(key,str) or not 0 < len(key) <= 180 or not isinstance(crafter,str) or not 0<len(crafter)<=80 or crafter not in self.members:
             return unknown('Choose a current guild crafter and recipe.')
         if (self.g.get('unconf') or {}).get('recipes',{}).get(crafter):
             return unknown('Recipe source is unconfirmed; wait for the crafter/officer sync.')
@@ -815,7 +815,7 @@ class GuildData:
         if output and r.get('item')!=int(output[1]) or service and (r.get('item') is not None or r.get('spell')!=service) or not output and not service:
             return dict(known=False,reason='Request output identity does not match its recipe key.',materials=[])
         qty=r.get('qty'); delivered=r.get('delivered') or 0
-        if type(qty) not in (int,float) or not math.isfinite(qty) or not 0<qty<=1000000 or qty!=int(qty) or type(delivered) not in (int,float) or not math.isfinite(delivered) or not 0<=delivered<=qty or delivered!=int(delivered):
+        if type(qty) not in (int,float) or not 0<qty<=1000000 or not math.isfinite(qty) or qty!=int(qty) or type(delivered) not in (int,float) or not 0<=delivered<=qty or not math.isfinite(delivered) or delivered!=int(delivered):
             return dict(known=False,reason='Requested or delivered output quantity is invalid.',materials=[])
         evidence=self.craft_output_evidence(key,r.get('crafter'),now)
         if not evidence['known']: return dict(evidence,materials=[])
@@ -838,7 +838,10 @@ class GuildData:
         return dict(held=held,requested=asked,available=0 if unknown else max(0,held-asked),availabilityKnown=not unknown,unknownMaterials=unknown)
 
     def bank_availability_text(self,item_id,queued=()):
-        evidence=self.bank_request_stock_evidence(item_id,queued)
+        return self._bank_availability_text(self.bank_request_stock_evidence(item_id,queued))
+
+    @staticmethod
+    def _bank_availability_text(evidence):
         if not evidence['availabilityKnown']:
             return f"{evidence['held']} recorded in bank; available quantity UNKNOWN: approved craft output/material evidence is missing"
         return f"{evidence['held']} in bank, {evidence['available']} available after open requests"
@@ -890,9 +893,8 @@ class GuildData:
     def requestable_items(self, queued=()):
         out = []
         for item_id, name in self.bank_catalog().items():
-            held, asked, free = self.bank_request_stock(item_id, queued)
             evidence=self.bank_request_stock_evidence(item_id,queued)
-            out.append(dict(id=item_id,name=name,count=held,requested=asked,available=free,availabilityKnown=evidence["availabilityKnown"],availabilityText=self.bank_availability_text(item_id,queued)))
+            out.append(dict(id=item_id,name=name,count=evidence['held'],requested=evidence['requested'],available=evidence['available'],availabilityKnown=evidence['availabilityKnown'],availabilityText=self._bank_availability_text(evidence)))
         return sorted(out, key=lambda r: (r['available'] == 0, r['count'] == 0, r['name'].lower(), r['id']))
 
     def request_restock(self, rid, request=None, queued=()):
