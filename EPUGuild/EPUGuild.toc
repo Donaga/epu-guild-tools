@@ -26,6 +26,7 @@ Planning.lua
 Casual.lua
 CasualUI.lua
 Community.lua
+ActivityPolls.lua
 InviteRequests.lua
 InvitePresence.lua
 EventBridge.lua
@@ -69,6 +70,7 @@ BankCatalog.lua
 Discord.lua
 Inbox.lua
 UI.lua
+ActivityPollsUI.lua
 NeededMatsUI.lua
 NeededMatsBank.lua
 BankGear.lua

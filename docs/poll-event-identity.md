@@ -1,0 +1,25 @@
+# C11 canonical poll activity candidate
+
+An organizer approves one proposed instant in `/epu polls`, then explicitly chooses **Create activity...** and **Confirm create**. Approval receipt alone creates nothing. `CreateGuildEventFromPoll(pollID, expectedApprovedRevision)` reads validated approval from the owned poll store; it accepts no caller-supplied event options. Votes remain availability evidence and neither voters nor the organizer receive automatic signups. The resulting activity uses ordinary EPU event sharing, with no direct guild chat, calendar, Discord or external API call.
+
+## Stable identity and approval evidence
+
+Canonical poll IDs are `owner + US + P:created:nonce:serial`. Integer components must use canonical decimal spelling; nonce is 100000–999999 and serial 1–1000000. The event ID replaces only `P:` with reserved `EP:`. This is an injective mapping, not a hash, and never uses finalization time, selected time or revision. Poll IDs must fit 179 bytes so the event fits the existing 180-byte key limit. Malformed, alternate-owner, noncanonical and future identities fail closed.
+
+The event stores sanitized, detached `pollOrigin` schema 1 evidence: poll identity/creation, approval timestamp, revision/generation, original title, chosen start, duration/capacity and all proposed instants. Approved revision must equal generation + 1. Owner must be a current guild member. Creation timestamp must match the identity; approval cannot be future by more than the existing 300-second tolerance. Selection must be a proposed instant at least 60 seconds after approval and within 28 days of poll creation. Existing event duration, capacity, timestamp, 10-upcoming and 500-total limits still apply.
+
+The single local assignment stores both event and evidence. There is no separately persisted mapping that can be lost between writes. Repeated calls, reconstructed saved state, or another organizer device with the same approval resolve to the same event key. A matching existing event returns unchanged, including later explicit edits or cancellation, even when its original time has passed. An occupied key with different evidence refuses creation; it never overwrites the record or generates a fallback ID. After 30 days the underlying poll approval expires and finalization refuses; the event key remains unchanged.
+
+## Replays and disconnected conflicts
+
+Reserved EP events require valid proof on receipt; proof cannot be attached to an ordinary event or a different identity. Existing sender/trusted-relay authorization remains unchanged. This evidence is structural validation under that trust model, not a cryptographic signature or quorum. A conflicting approval on a disconnected organizer device can produce different content under the **same key**, but cannot produce a second stored identity. Merging different immutable evidence refuses overwrite and quarantines the poll. Conflicted content is not automatically reconciled; no claim of consensus is made. Same-proof later event changes retain existing timestamp/owner/cancellation merge rules.
+
+Explicit legacy event edits preserve original evidence and may change the activity's title/time/capacity; retrying finalization cannot undo them. A separately requested weekly repeat remains a separate ordinary event, not another poll finalization. Ordinary `SaveGuildEvent` creation retains independent random E IDs and its organizer RSVP behavior.
+
+## Delivery, compatibility and remaining gates
+
+`ActivityPollFinalizationStatus` reports pending, recorded or blocked from the local snapshot. `ActivityPollDraft` exposes a recorded canonical event when present; expired drafts remain unavailable. UI opens an already-recorded event rather than offering another creation. Local assignment and accepted enqueue do not prove delivery or durable SavedVariables flush. A process failure before disk persistence can lose local data, but recovering the same validated approval derives the same key. Missing approval or conflicting evidence refuses recovery rather than inventing a new identity.
+
+Old clients strip unknown `pollOrigin` fields; upgraded clients reject those proofless EP snapshots. Old-client relay/edit round trips and digest agreement are therefore **not supported by this candidate**. Rollout needs upgraded participants and integration review; no unrelated protocol or digest changes are included. Helper scopes are unchanged; existing event consumers can observe an ordinary guild event after explicit creation, but no helper/Discord/calendar workflow was exercised or certified here. E02 delivery receipts remain an integration dependency.
+
+Synthetic Lua 5.1 fixtures cover delayed/reordered organizer devices, event-before-poll and poll-before-event, paced addon transport, forks, stale approval, malformed namespace/proof/future inputs, event capacity limits, interrupted post-assignment notification, explicit UI confirmation and legacy compatibility. Live clients, live layout, mixed-version rollout, private helper traffic, Discord and calendar actions: **NOT RUN**.
