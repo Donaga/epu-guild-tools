@@ -8,6 +8,7 @@ import app_update
 import recovery
 import sync_walkthrough
 import import_outcomes
+import helper_health
 
 HOME=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'EPUGuildSync'
 def read(path):
@@ -222,6 +223,12 @@ def startup(enabled):
         else:
             try:winreg.DeleteValue(key,'EPU Guild Sync Helper')
             except FileNotFoundError:pass
+def sync_cycle(config,local):
+    message=bridge.helper_cycle(config,local)
+    try:helper_health.publish(config,local,app_update.VERSION,helper_health.enabled(HOME,config))
+    except (OSError,ValueError,TypeError,KeyError):message+=' Optional helper observations could not be updated.'
+    return message
+
 def gui(background=False,paused=False,launch_token=None,smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
@@ -253,6 +260,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     ttk.Label(frame,textvariable=status,wraplength=600).pack(anchor='w',pady=(5,10))
     ttk.Label(frame,text='WoW imports updates at login or /reload. Your guild rank is unchanged.\nKeep this app running or minimized while you play.',wraplength=600).pack(anchor='w')
     running=False;busy=False;config=None; generation=0
+    health_opt_in=tk.BooleanVar(value=helper_health.enabled(HOME,saved))
     checking_update=False;pending_update=None;restart_code=0;last_update_report=None;restart_not_before=0
     buttons=ttk.Frame(frame);buttons.pack(fill='x',pady=(15,0))
     def stop():
@@ -263,7 +271,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
         busy=False
         if token==generation and running:status.set(message)
     def work(token):
-        try:message=bridge.helper_cycle(config,local);bridge.atomic(HOME/'state.json',local)
+        try:message=sync_cycle(config,local);bridge.atomic(HOME/'state.json',local)
         except Exception as error:message=str(error)
         root.after(0,lambda:complete(message,token))
     def tick():
@@ -278,8 +286,33 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
             new=connection(folder.get(),wow.get())
             if config and (config['helper'],config['guild'],config['folder'])!=(new['helper'],new['guild'],new['folder']):local={}
             config=new;config['startup']=auto.get();bridge.atomic(HOME/'config.json',config);startup(auto.get())
+            health_opt_in.set(helper_health.enabled(HOME,config))
             running=True;generation+=1;status.set('Syncing…')
         except Exception as error:messagebox.showerror('Check your setup',str(error),parent=root)
+    def change_health_consent():
+        previous=helper_health.enabled(HOME,config or {})
+        if busy or config is None:
+            health_opt_in.set(previous)
+            messagebox.showinfo('Helper observations','Start syncing the selected connection and wait for its current check before changing sharing.',parent=root);return
+        try:
+            selected=connection(folder.get(),wow.get())
+            if helper_health.scope_key(selected)!=helper_health.scope_key(config):
+                health_opt_in.set(previous)
+                messagebox.showinfo('Helper observations','Start syncing the selected connection before changing its sharing choice.',parent=root);return
+            desired=health_opt_in.get() is True
+            if desired and not messagebox.askyesno('Share limited helper observations?',
+                'Share this running helper version and recorded feed/upload/save times with the organiser for this connection? '
+                'No names, notes, locations or paths are included. These observations do not prove online status or game completion.',parent=root):
+                health_opt_in.set(previous);return
+            helper_health.set_enabled(HOME,config,desired)
+            if previous and not desired:
+                try:helper_health.withdraw(config,local);bridge.atomic(HOME/'state.json',local)
+                except (OSError,ValueError,TypeError,KeyError):pass
+            status.set('Optional observations enabled for this connection.' if desired else 'Sharing is off. Previously shared observations may remain until expiry.')
+        except (OSError,ValueError,TypeError,KeyError):
+            health_opt_in.set(previous)
+            messagebox.showerror('Helper observations','Could not save this connection sharing choice. No permission bypass is available.',parent=root)
+    ttk.Checkbutton(frame,text='Share limited helper observations for this connection',variable=health_opt_in,command=change_health_consent).pack(anchor='w')
     def check_setup(probe=False):
         if busy:
             messagebox.showinfo('Check setup','Wait for the current sync check to finish.',parent=root);return
@@ -484,7 +517,7 @@ def main():
         return 0
     if args.once:
         config=read(args.config or HOME/'config.json');local=read(HOME/'state.json')
-        print(bridge.helper_cycle(config,local));bridge.atomic(HOME/'state.json',local);return 0
+        print(sync_cycle(config,local));bridge.atomic(HOME/'state.json',local);return 0
     if getattr(sys,'frozen',False) and not args.managed:
         flags=(["--background"] if args.background else [])+(["--paused"] if args.paused else [])
         if args.ui_smoke_test:flags.append("--ui-smoke-test")
