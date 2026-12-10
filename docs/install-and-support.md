@@ -1,6 +1,6 @@
 # Current installation, support and release guide
 
-Reviewed **2026-12-10** against integration snapshot `2b8d52570ba96e698c59c040166433a099db5956`, the published **[v0.43.3 release](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** and the source/workflows linked below. The **0.44.0 roadmap build is an unreleased candidate**. Later integration commits need their own review; this guide is not proof that a clean volunteer install or live WoW check passed.
+Reviewed **2026-12-10** against integration source `542d652` (6,130 automated checks passed), with subsequent bounded material guards and role-guide clarifications, the published **[v0.43.3 release](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** and the source/workflows linked below. The **0.44.0 roadmap build is an unreleased candidate**. Final source and package identities are recorded separately in the integration evidence; this guide is not proof that a clean volunteer install or live WoW check passed.
 
 | Your role | Start here | What you need |
 |---|---|---|
@@ -129,3 +129,11 @@ These controls are development candidates, not additions already installed by th
 | Step-by-step help | Walkthroughs; `/epu walkthrough` | Navigation/instructions only; user performs actions |
 
 For exact active implementations and remaining gates, use [the full status ledger](roadmap-status-2026-12.md), [combined evidence](build-lane-integration.md), and the [expanded manual matrix](live-client-roadmap-matrix.md). New protocol candidates need upgraded peers: legacy clients can discard new poll identity evidence and cannot establish new claims/commitments. Follow each contract's rollout limitations rather than assuming mixed-version parity.
+
+## Candidate recipe-material and supply guidance
+
+In the unreleased candidate, a request quantity is finished output items, while ingredients are calculated from fresh craft operations using the selected crafter's paired output/reagent observation. Reopen the relevant profession on the current client to share missing or outdated evidence. Variable outputs, optional ingredients or conflicting recipes can still require manual review with the crafter. Base API yield does not guarantee specialization/proc extras or account for materials already supplied. See [verified material quantities](verified-craft-materials.md).
+
+Stock and restock views label incomplete material demand as unknown; a partial known-demand baseline is not the complete target. Supply contracts are available through Find a tool or `/epu supplies`: commitments are opt-in and completion requires reviewed donation evidence. They do not reserve items, pay members or infer fulfillment from a prepared mail.
+
+Limited helper observations have a separate local sharing checkbox, default off. Reports expire and support withdrawal; they do not prove a player is online, that WoW imported data or that Discord was changed. See the [helper README](../sync-helper/README.md).

@@ -8,11 +8,13 @@ Unreleased expanded roadmap candidate; live validation and remaining source inte
 - Scoped readable fonts/contrast, textual recipe statuses and labeled gold graph history.
 - Gold history clear confirmation and explicit CSV/backup/rehearsal scope.
 - Combined mail preview/draft checks, stock evidence/ledger, item ambiguity warnings, advisory claims and recoverable recipient queue.
-- Reviewed pending kit requests and editable evidence-limited restock targets; partial-mail cycle correction continues separately.
+- Reviewed pending kit requests and editable evidence-limited restock targets with partial-mail cycle/original-child guards.
+- Verified output-to-craft material calculations scoped to crafter, profession and observed client; missing or ambiguous sources remain visibly unknown.
+- Opt-in supply contracts with reviewed donation evidence and explicit bounded repair; no automatic stock reservation/payment.
 - Timezone/calendar-copy/source-conflict/waitlist/preparation controls, relevant reminders, availability polls and explicit mentor consent.
 - Guide/recipe coverage, per-metric market provenance, explicit profit assumptions and optional private sales/inventory/training review.
 - Gathering skip/avoid/session evidence and private EPU route review/import; unsupported external contracts remain explicit.
-- Helper diagnostics, private recovery, scoped importer observations/receipts, organizer fleet report and connection wizard.
+- Helper diagnostics, private recovery, scoped importer observations/receipts, organizer fleet report, separate opt-in signed helper observations/withdrawal and connection wizard.
 - Opt-in pilot update/promotion source tooling; no release, live deployment or claimed native-client acceptance during this build.
 
 ## 0.43.3
