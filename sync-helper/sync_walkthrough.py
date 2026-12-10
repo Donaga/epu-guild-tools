@@ -8,7 +8,7 @@ import time
 
 CHECKS={'Connection','Addon','Character approval','Incoming cloud feed','Game export','Cloud round trip'}
 DIAGNOSTIC_STATES={'PASS','FAIL','WAIT','NOT TESTED'}
-STAGES={'Saved importer outcomes','Incoming cloud feed','Local inbox staging','Saved game handling','Saved game export','Local upload','Bot receipt'}
+STAGES={'Bot importer receipt','Saved importer outcomes','Incoming cloud feed','Local inbox staging','Saved game handling','Saved game export','Local upload','Bot receipt'}
 STAGE_STATES={'VERIFIED','STAGED','IDLE','OBSERVED','PARTIAL','WAIT','UNKNOWN','DISABLED','WRITTEN','ACKNOWLEDGED','BLOCKED'}
 TITLES=('Choose and check setup','Verify the cloud round trip','Save current game data','Inspect staging and game handling','Check receipt and review limits')
 INSTRUCTIONS=(

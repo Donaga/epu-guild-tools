@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy,hashlib,hmac,json,math,os,time
 from pathlib import Path
 import epu_core as core
+import import_evidence
 
 MAX_BYTES=8*1024*1024
 EVENT_MODULES={'event_response':'EventBridge.lua','event_create':'EventCreateBridge.lua'}
@@ -150,9 +151,31 @@ def officer_helper(cfg,helper,payload=None):
     entry=cfg.get('sync_helpers',{}).get(helper) or {}
     if not entry.get('officer') or not entry.get('enabled',True):return False
     return payload is None or OFFICER_CAPABILITY in (payload.get('capabilities') or [])
+def record_import_receipts(cfg,state,uploads):
+    # Optional advisory ledger is separate from ack/removal authority.
+    prior=state.data.get('bridge_import_receipts_v1')
+    ledger={}
+    for h,r in (prior.items() if isinstance(prior,dict) else []):
+        grant=cfg.get('sync_helpers',{}).get(h) or {}
+        if (grant.get('enabled',True) and isinstance(r,dict) and r.get('character') in grant.get('characters',[])
+            and r.get('officer')==(grant.get('officer') is True)
+            and import_evidence.stamp(r.get('received'),time.time()) and time.time()-r['received']<=86400):ledger[h]=r
+    changed=ledger!=prior
+    for helper,packet in uploads[:100]:
+        entry=cfg.get('sync_helpers',{}).get(helper) or {}
+        expected=(state.data.get('bridge_feeds',{}).get(helper) or {}).get('sequence')
+        try:accepted=import_evidence.accept(packet,entry,cfg['guild_key'],state.data['inbox'],expected,ledger.get(helper),time.time())
+        except (ValueError,TypeError,KeyError,UnicodeError):accepted=None
+        if accepted is not None:ledger[helper]=accepted;changed=True
+    if changed:
+        state.data['bridge_import_receipts_v1']={h:r for h,r in list(ledger.items())[:100] if h in cfg.get('sync_helpers',{})}
+        state.save()
+
 def reconcile_helper_acks(cfg,state):
     remove=set()
-    for helper,packet in read_helper_uploads(cfg):
+    uploads=read_helper_uploads(cfg)
+    record_import_receipts(cfg,state,uploads)
+    for helper,packet in uploads:
         payload=packet['payload']; snapshot=payload['snapshot']; g=snapshot.get('game') or {}
         acks=set(payload.get('acked') or [])
         officer=officer_helper(cfg,helper,payload)
@@ -179,6 +202,7 @@ def reconcile_helper_acks(cfg,state):
         state.data['inbox']=[e for e in state.data['inbox'] if e['id'] not in remove];state.save()
 def publish(cfg,state):
     uploads=dict(read_helper_uploads(cfg))
+    record_import_receipts(cfg,state,list(uploads.items()))
     received={h:p['sequence'] for h,p in uploads.items()}
     for helper,entry in cfg.get('sync_helpers',{}).items():
         folders=entry.get('folders') or []
@@ -192,6 +216,13 @@ def publish(cfg,state):
         if officer and OFFICER_CAPABILITY in capabilities:kinds|=OFFICER_KINDS
         entries=[dict(e,guild=cfg['guild_key']) for e in state.data['inbox'] if e.get('kind') in kinds] if enabled else []
         payload={'enabled':enabled,'characters':entry.get('characters',[]),'entries':entries,'received_sequence':received.get(helper,0),'officer':officer}
+        ledger=state.data.get('bridge_import_receipts_v1')
+        receipt=ledger.get(helper) if isinstance(ledger,dict) else None
+        if (enabled and isinstance(receipt,dict) and receipt.get('upload_sequence')==received.get(helper)
+            and receipt.get('officer')==(entry.get('officer') is True)
+            and receipt.get('character') in entry.get('characters',[])
+            and import_evidence.stamp(receipt.get('received'),time.time()) and time.time()-receipt['received']<=86400):
+            payload['import_receipts_v1']={k:v for k,v in receipt.items() if k!='officer'}
         digest=hashlib.sha256(canonical(payload)).hexdigest()
         last=state.data.setdefault('bridge_feeds',{}).get(helper) or {}
         # An explicit helper diagnostic verifies both cloud directions without
@@ -257,9 +288,12 @@ def helper_cycle(config,local):
             if signature!=local.get('uploaded') or capabilities!=local.get('capabilities') or officer!=local.get('officer',False) or time.time()-local.get('uploaded_at',0)>300:
                 snap=public_snapshot(gd,character,officer)
                 acked=[e['id'] for e in entries if e['id'] in gd.inbox_done]
-                packet=envelope(helper,guild,'upload',{'snapshot':snap,'acked':acked,'capabilities':capabilities},secret,max(time.time_ns()//1000000,local.get('upload_sequence',0)+1))
+                upload={'snapshot':snap,'acked':acked,'capabilities':capabilities}
+                observations=import_evidence.build_upload(gd,entries,feed['sequence'],time.time())
+                if observations is not None:upload['import_observations_v1']=observations
+                packet=envelope(helper,guild,'upload',upload,secret,max(time.time_ns()//1000000,local.get('upload_sequence',0)+1))
                 atomic(folder/'to-bot.json',packet)
-                local.update(uploaded=signature,uploaded_at=time.time(),upload_sequence=packet['sequence'],capabilities=capabilities,officer=officer)
+                local.update(uploaded=signature,uploaded_at=time.time(),upload_sequence=packet['sequence'],capabilities=capabilities,officer=officer,import_observation_upload_v1=observations)
             receipt='Bot received your game snapshot.' if payload.get('received_sequence',0)>=local.get('upload_sequence',1) else 'Game snapshot exported; waiting for cloud transfer and bot receipt.'
             role=' Carrying officer actions for Discord (they apply on an officer character).' if officer else ''
             return str(len(stage))+' queued update(s) ready. '+receipt+role+' /reload to import incoming updates.'
