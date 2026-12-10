@@ -28,6 +28,7 @@ ok('approved missing recipe materials remain unknown in actual ledger','#ledger.
 ok('unknown craft contributes no invented numeric ingredient demand','requested==0 and ledger.craftRequested==0')
 ok('usable retained delivery history does not erase unknown craft coverage','(not report or report.restock.history.units==28 and report.restock.history.events==1) and #ledger.unknownMaterials==1')
 ok('preview is read-only for guild state and outbound messages','__ns.Canonical(__ns.G())==before and __ns.Canonical(__out)==outbound')
+ok('missing shared recipe evidence recommends rescan','report and report.reason:find("not shared",1,true) and report.reason:find("rescan",1,true)')
 ok('unknown demand exposes no numeric suggested quantity','report and report.demandKnown==false and report.suggested==nil')
 ok('suggested quantity is absent or explicitly carries material-demand uncertainty','not report and demandWarning(reason) or report and (report.suggested==nil or demandWarning(report.reason) or demandWarning(report.caution) or demandWarning(report.restock.unknown) or demandWarning(report.restock.confidence))')
 A.ex('SlashCmdList.EPUGUILD("supplies");w=EPUGuildSupplyContracts;w.item:SetText("2589");w.goal:SetText("7");w.review:Click();reviewText=w.status:GetText()')
