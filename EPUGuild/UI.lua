@@ -2398,6 +2398,9 @@ Views.recipes = {
     if ns.ClearPageFilters then ns.ClearPageFilters("recipes",st) end
   end,
   tools = function(bar)
+    UI.recipeReviewChip=bar:Add(Btn(bar,"Why hidden?",92,22),"left",function()
+      UI:OpenDetails("recipereview","current")
+    end,"Explain the current recipe filters without changing your search.")
     UI.profChip = DropChip(bar, 116, "Pick a profession", function()
       local counts = {}
       for _, e in ipairs(ns.RecipeIndex()) do
@@ -4575,6 +4578,52 @@ function UI:FillDetails()
       UI:SetView("recipes")
     end } })
 
+  elseif kind=="recipereview" then
+    det:Reset(nil,nil,"Recipe filter review","Your search and filters stay in place until you choose a change.")
+    local report,problem=ns.RecipeExclusionReview(UI.state.recipes,Q())
+    if not report then det:Text(problem or "Review unavailable.",C.muted);det:Finish();return end
+    det:Text(report.catalog.." catalog entries · "..report.shareable.." shareable · "..report.visible
+      .." match before the list limit · "..report.hidden.." hidden",C.gold)
+    det:Text("Catalog means recipes already shared with this addon. It does not prove every guildmate has scanned every profession. Each hidden entry has one primary reason below; an item can fail several filters.",C.muted)
+    local labels={}
+    for _,reason in ipairs(report.reasons) do
+      labels[reason.key]=reason.label
+      local count=report.primaryCounts[reason.key]
+      if count>0 then det:Text(count.." · "..reason.label,C.text) end
+    end
+    local st=UI.state.recipes
+    local function Change(action)
+      action(); UI:Refresh(); if det.kind=="recipereview" then UI:FillDetails() end
+    end
+    local actions={}
+    if st.prof then actions[#actions+1]={"All professions",function() Change(function() st.prof=nil;st.category=nil end) end} end
+    if st.category then actions[#actions+1]={"All categories",function() Change(function() st.category=nil end) end} end
+    if st.level then actions[#actions+1]={"Any required level",function() Change(function() st.level=nil end) end} end
+    if st.crafter then actions[#actions+1]={"Any crafter",function() Change(function() st.crafter=nil end) end} end
+    if st.online then actions[#actions+1]={"Include offline crafters",function() Change(function() st.online=false end) end} end
+    if st.designated then actions[#actions+1]={"Include other guild crafters",function() Change(function() st.designated=false end) end} end
+    if st.skillup then actions[#actions+1]={"Include non-skill-ups",function() Change(function() st.skillup=false end) end} end
+    if st.usable and not st.showExcluded then actions[#actions+1]={"Show requirement exclusions",function() Change(function() st.showExcluded=true end) end} end
+    if #actions>0 then det:Buttons(actions) end
+    det:Text("Bind-on-pickup outputs stay out of the shareable list. Show requirement exclusions reveals unknown/unmet use requirements only; it keeps your other filters and search.",C.muted)
+    det:Section("Hidden entries matching your search")
+    local shown,total=0,0
+    for _,entry in ipairs(report.entries) do
+      if not entry.visible and entry.matchesSearch then
+        total=total+1
+        if shown<30 then
+          shown=shown+1
+          det:Text(entry.name.." · "..entry.profession,C.text)
+          det:Text(labels[entry.primaryReason] or "Excluded",C.gold)
+          if entry.useReason then det:Text(entry.useReason,C.muted) end
+          if not entry.levelKnown and entry.flags.level then det:Text("Required item level is not cached/confirmed.",C.muted) end
+          local recipeKey=entry.key
+          det:Buttons({{"Inspect recipe",function() UI:OpenDetails("recipe",recipeKey) end}})
+        end
+      end
+    end
+    if total==0 then det:Text("No hidden entries match this search.",C.muted)
+    elseif total>shown then det:Text("Showing "..shown.." of "..total.." matching hidden entries. Narrow your search for more specific results.",C.muted) end
   elseif kind == "recipe" then
     local e
     for _, x in ipairs(ns.RecipeIndex()) do if x.key == key then e = x end end
@@ -4622,7 +4671,7 @@ function UI:FillDetails()
           tip="Raises the bank's needs to cover five crafts."}})
       end
     end
-    if e.item then
+    if e.item and ns.IsBoP(e.item)~=true then
       det:Gap()
       det:Buttons({ { "Request one from the bank", function()
         UI:SetView("requests"); UI.itemBox:SetText(ns.ItemLink(e.item)); UI.qtyBox:SetFocus()

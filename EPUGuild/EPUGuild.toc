@@ -15,6 +15,7 @@ FilterPreferences.lua
 WidgetPool.lua
 Comm.lua
 Data.lua
+RecipeReview.lua
 Alts.lua
 Guild.lua
 Safety.lua
