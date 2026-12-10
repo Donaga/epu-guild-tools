@@ -88,8 +88,9 @@ check("an Inbox.lua stub with comments still counts as empty",
 release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 check("the Release workflow checks the GitHub/WowUp zip before attaching it",
       'check_addon_zip.py "dist/EPUGuild-${VERSION}.zip"' in release
-      and release.index('check_addon_zip.py "dist/EPUGuild-') < release.index("softprops/action-gh-release"))
-check("the Release workflow checks the CurseForge zip before uploading it",
+      and release.index('check_addon_zip.py "dist/EPUGuild-') < release.index("pilot_release.py attach"))
+release = (ROOT / '.github' / 'workflows' / 'promote-pilot.yml').read_text(encoding='utf-8')
+check("the promotion workflow checks retained CurseForge bytes before uploading them",
       'check_addon_zip.py "$CF_ZIP"' in release
       and release.index('check_addon_zip.py "$CF_ZIP"') < release.index("curseforge_upload.py"))
 
