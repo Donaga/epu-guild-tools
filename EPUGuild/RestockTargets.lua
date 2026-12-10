@@ -46,10 +46,14 @@ local function Build(item,options)
   if not ns.G() or not ns.PositiveInt(item) then return nil,'Choose a valid item while in a guild.' end
   local ledger=ns.BankItemLedger(item);local kit,why=Kit(item,options);if not kit then return nil,why end
   local h=History(item)
+  local partial=ledger.availabilityKnown==false or #ledger.unknownMaterials>0
+  local unresolved=ledger.unknownMaterials[1] or (ledger.stockUncertainty and ledger.stockUncertainty[1])
+  local reason=unresolved and unresolved.reason or 'Approved craft material quantities are unresolved.'
+  local action='Full target unknown. '..reason..' Review the unresolved craft request, ask its crafter to rescan, then refresh this proposal.'
   local minimum=math.max(ledger.requested,math.ceil(h.units*7/28))
   local target=math.max(minimum,ledger.requested+kit.units+math.ceil(h.units*14/28))
-  local out={version=1,item=item,history=h,ledger=ledger,kit=kit,minimum=minimum,target=target,
-    confidence=h.events>0 and 'Limited: retained delivery proxy, not consumption' or 'Unknown: no usable recent delivery detail',
+  local out={version=1,item=item,history=h,ledger=ledger,kit=kit,minimum=minimum,target=target,partial=partial,demandMessage=partial and action or nil,
+    confidence=partial and ('Unknown: unresolved craft demand. '..reason) or h.events>0 and 'Limited: retained delivery proxy, not consumption' or 'Unknown: no usable recent delivery detail',
     current=Copy({value=ns.G().needs.list[item]}),unknown='History retention/start coverage and actual consumption are unknown. Craft completions and donations are not consumption. Item-ID totals do not promise exact variants.'}
   return out
 end
@@ -69,6 +73,7 @@ function ns.ApplyRestockTarget(report,quantity,kind)
   if not ns.PositiveInt(quantity) or (kind~='restock' and kind~='goal') then return false,'Enter a whole quantity from 1 to 1000000 and choose minimum or goal.' end
   local fresh,why=Build(receipt.item,receipt.options)
   if not fresh or ns.Canonical(fresh)~=receipt.fingerprint then return false,why or 'Demand, history, kit or policy changed. Review again.' end
+  if fresh.partial then return false,fresh.demandMessage end
   if not fresh.ledger.reconciled then return false,'Ledger does not reconcile. Resolve accounting before applying.' end
   issued[report]=nil
   ns.SetNeed(receipt.item,quantity,kind)
