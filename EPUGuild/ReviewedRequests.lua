@@ -69,7 +69,7 @@ function ns.CommitReviewedRequests(report)
     if current.recipient~=ns.me then child.to=current.recipient end
     if line.mode=="craft" then child.crafter=line.crafter;child.key=line.key;child.mats=line.mats end
     if not ns.ValidRequest(child) or not ns.MemberMayUpdate(ns.me,nil,child) then return nil,"A child request failed validation; nothing was created." end
-    records[id]=child;batch.ids[#batch.ids+1]=id;batch.signatures[id]=ns.Canonical(child);batch.references[id]={item=child.item,who=child.who,to=child.to or child.who,qty=child.qty,delivered=0,t=child.t}
+    records[id]=child;batch.ids[#batch.ids+1]=id;batch.signatures[id]=ns.Canonical(child);batch.references[id]={item=child.item,who=child.who,to=child.to or child.who,qty=child.qty,delivered=0,t=child.t,crafter=child.crafter,key=child.key,mats=child.mats}
   end
   -- No yield or send before all children pass validation. This is one client's
   -- commit, not a distributed bank reservation or a delivery acknowledgement.

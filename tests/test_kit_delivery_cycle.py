@@ -84,5 +84,29 @@ __send=__ns.Send;__ns.Send=function() return false end;__topup=__top();__same=__
 check('refused topup remains in same cycle with exact queue evidence',G.ev('__same==__cycle and __failed.requested==5 and __failed.delivered==3 and __failed.queueUnconfirmed==1'))
 G.ex('__before=0;for _ in pairs(__ns.G().requests) do __before=__before+1 end;__ns.Send=__send;__retry=__ns.RetryKitBuilder(__cycle);__after=0;for _ in pairs(__ns.G().requests) do __after=__after+1 end')
 check('topup retry queues same child without duplicating original batch',G.ev('__retry==true and __before==__after and __ns.KitBuilderProgress(__cycle).queueUnconfirmed==0'))
+H=Client('Chris Baker');H.ex('''
+local g=__ns.G();g.requests={};g.bank={['Epu Bank']={items={[2589]=30},seen={[2589]=true},v=__now}}
+g.kitTemplates.identity={title='Linen kit',lines={{item=2589,qty=5,mode='bank'}},by=__ns.me,t=__now};__bags[0]={}
+__r=__ns.PreviewKitBuilder({template='identity',recipient=__ns.me,mats='me'});__plan=__ns.CommitKitBuilder(__r)
+__id=__ns.cdb.kitBuilder.plans[__plan].batch.ids[1];__original=__ns.Deserialize(__ns.Serialize(g.requests[__id]));g.requests[__id].item=4306;g.requests[__id].status='filled';__p=__ns.KitBuilderProgress(__plan)
+''')
+check('different item plus filled cannot credit original kit delivery',H.ev('__p.delivered==0 and __p.unknown==1 and __p.goalUncertain and __p.rows[1].expectedItem==2589'))
+H.ex('__ns.G().requests[__id]=__ns.Deserialize(__ns.Serialize(__original));__ns.G().requests[__id].crafter="Tyler Baker";__ns.G().requests[__id].key="item:2589";__ns.G().requests[__id].mats="bank";__ns.G().requests[__id].status="filled";__p=__ns.KitBuilderProgress(__plan)')
+check('bank-to-craft assignment mutation cannot credit delivery',H.ev('__p.delivered==0 and __p.unknown==1 and __p.goalUncertain'))
+H.ex('__ns.G().requests[__id]=__ns.Deserialize(__ns.Serialize(__original));__ns.G().requests[__id].key="spell:Other";__ns.G().requests[__id].status="filled";__p=__ns.KitBuilderProgress(__plan)')
+check('changed recipe key cannot credit original delivery',H.ev('__p.delivered==0 and __p.unknown==1 and __p.goalUncertain'))
+H.ex('__ns.G().requests[__id]=__ns.Deserialize(__ns.Serialize(__original));__ns.G().requests[__id].qty=7;__ns.G().requests[__id].status="filled";__p=__ns.KitBuilderProgress(__plan)')
+check('changed child quantity is explicitly unknown with original/current evidence',H.ev('__p.delivered==0 and __p.unknown==1 and __p.rows[1].expectedQty==5 and __p.rows[1].actualQty==7'))
+H.ex('__ns.ShowKitBuilderTracking(__plan)')
+check('actual tracking shows changed quantity warning without completion amount',H.ev('EPUGuildKitTracking.rows[1].text:GetText():find("original quantity 5, current 7",1,true)~=nil and EPUGuildKitTracking.current.delivered==0'))
+H.ex('''
+local g=__ns.G();g.recipes['Tyler Baker']={t=__now,profs={Tailoring={items={2996},rank=100}}};g.recipes['Pip Baker']={t=__now,profs={Tailoring={items={2996},rank=100}}};__ns.recipeIndex=nil
+__craft=__ns.SavePrivateKit(nil,'Assigned craft',{{item=2996,qty=2,mode='craft'}})
+__r=__ns.PreviewKitBuilder({template=__craft,recipient=__ns.me,mats='me',assignments={[2996]='Tyler Baker'}});__craftPlan=__ns.CommitKitBuilder(__r)
+__craftID=__ns.cdb.kitBuilder.plans[__craftPlan].batch.ids[1];__craftOriginal=__ns.Deserialize(__ns.Serialize(g.requests[__craftID]));g.requests[__craftID].crafter='Pip Baker';g.requests[__craftID].status='filled';__p=__ns.KitBuilderProgress(__craftPlan)
+''')
+check('different eligible crafter still cannot credit the original assigned child',H.ev('__p.delivered==0 and __p.unknown==1 and __p.goalUncertain'))
+H.ex('__ns.G().requests[__craftID]=__ns.Deserialize(__ns.Serialize(__craftOriginal));__ns.G().requests[__craftID].mats="bank";__ns.G().requests[__craftID].status="filled";__p=__ns.KitBuilderProgress(__craftPlan)')
+check('changed material-supplier mode cannot credit original craft delivery',H.ev('__p.delivered==0 and __p.unknown==1 and __p.goalUncertain'))
 print(f"\n{check.failed} failed")
 sys.exit(1 if check.failed else 0)
