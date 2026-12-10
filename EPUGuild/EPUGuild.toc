@@ -118,3 +118,5 @@ RouteExchangeUI.lua
 ReviewedRequests.lua
 KitBuilder.lua
 KitBuilderUI.lua
+SyncTimeline.lua
+SyncTimelineUI.lua
