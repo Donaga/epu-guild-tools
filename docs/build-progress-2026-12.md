@@ -1,14 +1,16 @@
 # Roadmap build progress - December 2026
 
+Current integration: `feat/roadmap-integration`, checkout `C:/Users/Owner/.codex/worktrees/roadmap-integration/epu-guild-tools`, draft PR155. Latest verified source `507a82dfda720180a52fb1ce0fe1600fadc2c732`: **5,837 checks pass in 109 seconds**, all six exact-head GitHub checks SUCCESS. The five user-authorized chats continue final material-output, consumer, queue and documentation checks. The historical sections below retain earlier states; current scope is in roadmap-status-2026-12.md. All actual live-client/provider/package gates remain NOT RUN.
+
 Updated 2026-12-10. Baseline: main `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64` (addon 0.43.3 plus roadmap).
 
 User authorized starting the recommended build plan and a morning report. This log distinguishes implemented candidates from verified rollout. **No foundation release has been published. The installed addon/bot/helper and volunteer shared folders have not been replaced.**
 
-## Current batch
+## Foundation batch (historical snapshot)
 
 Integration branch: `feat/roadmap-foundation`. Candidate version: **0.44.0 (unreleased)**.
 Integration checkout: `C:/Users/Owner/.codex/worktrees/roadmap-foundation/epu-guild-tools`.
-Morning report: one-time heartbeat at **2026-12-10 08:00 America/Indianapolis**, automation `769815d4-6e00-486e-89c0-9eeb621c72a5`. Two bounded continuation sessions are scheduled at **04:00 and 06:00** the same morning, automation `b21bdc5d-4cbe-409c-b77a-ac61801d504d` (two executions, no indefinite recurrence).
+Historical scheduling record (morning report completed; no ongoing work is implied by these dates): one-time heartbeat at **2026-12-10 08:00 America/Indianapolis**, automation `769815d4-6e00-486e-89c0-9eeb621c72a5`. Two bounded continuation sessions are scheduled at **04:00 and 06:00** the same morning, automation `b21bdc5d-4cbe-409c-b77a-ac61801d504d` (two executions, no indefinite recurrence).
 
 | Roadmap ID | Implemented candidate | Status / remaining validation |
 |---|---|---|
