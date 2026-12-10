@@ -40,6 +40,9 @@ ok('no B06 module means no invented availability', "step('supply:2589').bank==ni
 ok('evidence reads preserve records and send nothing', '__ns.Canonical(__ns.G())==before and __ns.Canonical(__ns.db.personalTrackers)==beforePersonal and __ns.Canonical(__out)==outbound')
 A.ex("__ns.BankItemLedger=function(id) return {physical=20,available=7,requested=13,reconciled=true,evidence={'Alt: recorded stock'}} end; p=__ns.EventPreparation('event')")
 ok('B06 canonical quantities and provenance are consumed when present', "step('supply:2589').bank.available==7 and step('supply:2589').bank.evidence[1]=='Alt: recorded stock'")
+A.ex("__ns.BankItemLedger=function(id) return {physical=20,available=0,requested=13,reconciled=true,evidence={},unknownMaterials={{id='unresolved craft'}}} end; p=__ns.EventPreparation('event')")
+ok('preparation carries unknown craft demand separately from physical stock', "step('supply:2589').bank.uncertain and step('supply:2589').bank.physical==20")
+
 A.ex("GetItemCount=function() error('unavailable') end; p=__ns.EventPreparation('event')")
 ok('unavailable inventory stays unknown, not zero', "step('key').state=='unknown' and step('supply:2589').missing==nil and step('supply:2589').observedAt==nil")
 A.ex("GetItemCount=function() return 0/0 end; p=__ns.EventPreparation('event')")

@@ -309,6 +309,10 @@ cg = core.GuildData({"guilds": {"G - R": {
         "c2": {"who": "Pip Baker", "crafter": "Tyler Baker", "key": "spell:Enchant Bracer", "spell": "Enchant Bracer", "qty": 1, "mats": "me", "status": "pending", "t": 6, "u": 6},
         "b1": {"who": "Pip Baker", "item": 2589, "qty": 4, "status": "approved", "t": 7, "u": 7},
     }}}, "itemNames": {2996: "Bolt of Linen Cloth", 2589: "Linen Cloth", 30001: "Linen Bag"}})
+ctx={'api':'GetBuildInfo','version':'1.60.1','build':'60001','interface':16001,'project':1}
+cg.db['gameClientContext']=ctx;cg.g['members']=['Tyler Baker','Pip Baker']
+p=cg.g['recipes']['Tyler Baker']['profs']['Tailoring'];p['at']=1
+p['outputEvidence']={'version':1,'who':'Tyler Baker','profession':'Tailoring','guild':'G - R','at':1,'client':ctx,'recipes':{'item:30001':{'key':'item:30001','source':'trade','state':'fixed','name':'Linen Bag','quantity':1,'reagents':{'item:2996':3,'item:2589':1}}}}
 shop = {r["id"]: r["buy"] for r in cg.shopping_list()}
 check("bank-paid craft mats on the bot's shopping list (%s)" % shop, shop.get(2996) == 5 and shop.get(2589) == 2 + 4 and 30001 not in shop)
 sm = cg.status_summary()["requests"]

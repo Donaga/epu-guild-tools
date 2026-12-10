@@ -39,8 +39,10 @@ check('later mail-addon restacking is caught and detached',amount(H)==0 and H.ev
 check('guard rejection leaves the request open',H.ev('__ns.G().requests.mailtest.status')=='approved')
 I=prepare(10,0);I.ex('__bags[0]={{2589,4},{2589,12}}; __ns.MailRequest("mailtest")')
 check('exact quantity can span two inventory stacks',amount(I)==10 and I.ev('__bags[0][2][2]')==6)
-J=prepare(5,20,2);J.ex('''local r=__ns.G().requests.mailtest; r.crafter='Tyler Baker'; r.key='item:30001'
-__ns.G().mats[r.key]={t=__now,r={2589,2}}; __ns.MailCraftMats('mailtest')''')
+J=prepare(5,20,2);J.ex('''local r=__ns.G().requests.mailtest; r.crafter='Tyler Baker'; r.key='item:30001';r.item=30001;r.mats='bank';__ns.G().recipes['Tyler Baker']={profs={Tailoring={items={30001}}}}
+__ns.G().mats[r.key]={t=__now,r={2589,2}}''')
+fixed_output_fixture(J,'Tyler Baker','Tailoring','item:30001',{2589:2})
+J.ex("__ns.MailCraftMats('mailtest')")
 check('craft materials use the undelivered remainder',amount(J)==6 and 'x3' in J.ev('SendMailSubjectEditBox:GetText()'))
 K=prepare(); K.ex('''
 __ns.G().requests.mailtest=nil

@@ -159,7 +159,7 @@ local function Build(options)
         row.held=held;row.available=free;row.asked=asked
         local evidence=ns.BankStockEvidence and ns.BankStockEvidence(l.item) or {};row.evidence=table.concat(evidence," ")
         if not ns.CanBankRequest(l.item) then row.reason="Not eligible from bank stock/history. Sold-out equipment and unknown historical metadata are excluded."
-        elseif ledger and not ledger.reconciled then row.reason="Bank accounting does not reconcile; review the bank ledger first."
+        elseif ledger and not ledger.knownReconciled then row.reason="Bank accounting does not reconcile; review the bank ledger first."
         elseif ledger and #ledger.unknownMaterials>0 then row.reason="Approved bank-funded craft materials are unshared; available supply is uncertain. Review the bank ledger first."
         else
           local category=ns.ItemCategory(l.item);local wait=options.wait==true and category~="Weapons & Armor" and category~="Other"

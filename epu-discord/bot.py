@@ -1740,7 +1740,7 @@ async def item_autocomplete(interaction: discord.Interaction, current: str):
     gd = read_latest()
     cur = current.lower()
     rows=[r for r in (gd.requestable_items(state.data['inbox']) if gd else []) if cur in r['name'].lower()][:25]
-    return [app_commands.Choice(name=(r['name']+f" — {r['count']} in bank, {r['available']} available"+(' · Out of stock' if r['count']==0 else ''))[:100],value=f"id:{r['id']}") for r in rows]
+    return [app_commands.Choice(name=(('Unknown availability · ' if not r['availabilityKnown'] else '')+r['name']+' — '+r['availabilityText']+(' · Out of stock' if r['count']==0 else ''))[:100],value=f"id:{r['id']}") for r in rows]
 
 
 def load_items():
@@ -1779,7 +1779,7 @@ async def request_cmd(interaction: discord.Interaction, item: str, qty: app_comm
             "Choose an item the guild bank currently holds or a supply it has stocked before. Sold-out weapons and armor are hidden. If stock information is missing, ask an officer to sync and /reload.", ephemeral=True)
         return
     name = name or f"item {item_id}"
-    held,asked,free=gd.bank_request_stock(item_id,state.data['inbox'])
+    stock=gd.bank_request_stock_evidence(item_id,state.data['inbox']);held,asked,free=stock['held'],stock['requested'],stock['available']
     e = state.queue_request(who, item_id, name, int(qty), note, interaction.user.display_name, to)
     flush_inbox()
     rid = "d-" + e["id"]
@@ -1787,8 +1787,8 @@ async def request_cmd(interaction: discord.Interaction, item: str, qty: app_comm
          "discord": interaction.user.display_name, "status": "pending", "t":e['t'], **({"to": to} if to else {})}
     await interaction.response.send_message(
         f"Got it. Your request for {name} x{qty}{f' (mail to {to})' if to else ''} is queued and reaches the game at the next officer login or /reload. "
-        +f"Latest snapshot: {held} in bank, {free} available after open requests. "
-        +(f"Awaiting restock: {max(0,int(qty)-free)}." if int(qty)>free else ''),
+        +"Latest snapshot: "+gd.bank_availability_text(item_id,state.data['inbox'])+". "
+        +(f"Awaiting restock: {max(0,int(qty)-free)}." if stock['availabilityKnown'] and int(qty)>free else 'Restock quantity is unknown; an officer must review recipe evidence.' if not stock['availabilityKnown'] else ''),
         ephemeral=True)
     await post_or_edit(rid, r, gd, "Queued from Discord.")
 
@@ -1818,10 +1818,13 @@ async def craft_cmd(interaction: discord.Interaction, item: str):
         return
     lines = [("\u2b50 " if c["designated"] else "") + f"**{c['who']}** ({c['prof']} {c['rank'] or '?'})"
              + (" \U0001F53C skill-up" if c.get("skillup") else "") for c in crafters[:15]]
-    mats = gd.mats_for(crafters[0]["key"])
-    if mats:
-        lines.append("")
-        lines.append("Materials: " + ", ".join(f"{gd.item_name(i)} x{n}" for i, n in mats))
+    selected=crafters[0]
+    proof=gd.craft_output_evidence(selected["key"],selected["who"])
+    lines.append("")
+    if proof["known"]:
+        lines.append(f"Observed API base yield for {selected['who']}: {proof['quantity']} {proof['unit']} per craft. Ingredients per craft: "+", ".join(f"{gd.item_name(i)} x{n}" for i,n in sorted(proof['reagents'].items())))
+        lines.append("Recipe snapshot, not live material availability or supplies already sent; specialization/proc/optional extras are not guaranteed.")
+    else: lines.append("Exact ingredients/output UNKNOWN for "+selected['who']+": "+proof['reason'])
     e = discord.Embed(title=f"Who can craft {name}", description="\n".join(lines), color=discord.Color.blurple())
     if item_id:
         e.url = f"{cfg['wowhead'].rstrip('/')}/item={item_id}"
@@ -1851,7 +1854,7 @@ async def bank_cmd(interaction: discord.Interaction, search: str):
     if not rows:
         await interaction.response.send_message(f"Nothing matching \"{search}\" in the bank.", ephemeral=True)
         return
-    lines = [f"{r['name']}: {r['count']} in bank, {r['available']} available"+(' — Out of stock; requests wait for restock' if r['count']==0 else '') for r in rows[:25]]
+    lines = [f"{r['name']}: {r['availabilityText']}"+(' — Out of stock; requests wait for restock' if r['count']==0 else '') for r in rows[:25]]
     await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
 
