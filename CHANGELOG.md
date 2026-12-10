@@ -99,7 +99,7 @@ Restart WoW fully after updating (quit the game, not just /reload): this version
 A /reload is enough after updating: this version adds no new files.
 
 - **Flight timer: a new look, off by default, and flight times from other addons.** Turn it on, change it and move it under **Settings > Travel, vendor and tooltips** in the main window (or `/epu qol`, also `/epu flight`).
-  - **New look**, after EllesmereUI's flight timer: the destination with the time left over the total (such as **1:23 / 4:19**) above a route track, and the flight master you left from underneath. On a flight with stops, each stop sits on the track by its distance on the flight map and turns green as you pass it, with **Next: Thelsamar Â· 1 stop left** under the bar. It fades in when you take off and out after you land. Where the game offers early landing, a **Land** button sets you down at the next flight master (that flight isn't counted as the route's time). All drawn with EPU's own style and the game's own flight map icons; nothing is copied from EllesmereUI.
+  - **New look**, after EllesmereUI's flight timer: the destination with the time left over the total (such as **1:23 / 4:19**) above a route track, and the flight master you left from underneath. On a flight with stops, each stop sits on the track by its distance on the flight map and turns green as you pass it, with **Next: Thelsamar · 1 stop left** under the bar. It fades in when you take off and out after you land. Where the game offers early landing, a **Land** button sets you down at the next flight master (that flight isn't counted as the route's time). All drawn with EPU's own style and the game's own flight map icons; nothing is copied from EllesmereUI.
   - **Options:** **Bar: Thin / Medium / Thick**, **End caps: On / Off** (flight master icons at each end of the track), and **Preview & move**, which shows a sample flight so you can drag the bar where you want it. The place is saved.
   - **Off for new installs.** If you already had it on, it stays on; untick **Flight Path Timer Bar** to turn it off.
   - **Times are learned even with the bar off**, so they're ready when you turn it on.
@@ -124,7 +124,7 @@ A /reload is enough after updating: this version adds no new files.
 
 - **Bank page: sort the list, filter by guild bank tab, and spot items in the wrong tab.** Two new buttons on the main window's **Bank** page (or `/epu banktabs`):
   - **Sort** orders the list **by category** (as before), **by name**, **most in bank**, **best quality**, **item level** or **by bank tab**. By bank tab lists each guild bank tab under its own heading, then each bank character, with what the tab holds and how many items in it look out of place. An item split across tabs shows under each tab with that tab's count.
-  - **Where** shows one guild bank tab or one bank character (the count column then shows how many are there), or **Out of place in its tab**. Each item's row now says where it sits, such as "Tab 1: Mats 20 Â· Donlock 3", and search matches tab names too.
+  - **Where** shows one guild bank tab or one bank character (the count column then shows how many are there), or **Out of place in its tab**. Each item's row now says where it sits, such as "Tab 1: Mats 20 · Donlock 3", and search matches tab names too.
   - **Out of place** is worked out from the tab names: a tab named for something ("Herbs", "Recipes", "Gear", "Potions") holds that, a general "Mats" or "Trade goods" tab holds the trade goods no other tab is named for, and an unnamed tab holds whatever fills at least half of it. An item in another tab is marked, in orange, with the tab it belongs in, or that it's not what its tab is for when no tab holds its kind yet. Category headings say which tab keeps that category, and the item's details say the same. Nothing is moved; the hints are there to help officers keep tabs tidy. `/epu banktabs tidy` opens straight to the out-of-place list. Tabs come from the last time someone on your account opened the guild bank, so open it once after updating.
   - The sort, category, stock, quality and Where choices are saved for each character. **Reset** clears the filters and keeps the sort. On a narrow window the toolbar wraps onto a second row.
 - **Also in this release: the pop-out Messenger's typing box can go at the bottom.** 0.36.1 wasn't released on its own, so its change ships here: a **Typing box: Top / Bottom** button in Chat settings (the messenger's **Opts** button, **Settings > Pop-out chat and log windows**, or `/epu logs`) moves the box and **Send** below the messages, the way most chat apps have it. Top stays the default.
@@ -304,11 +304,11 @@ A /reload is enough after updating: this version adds no new files.
 
 ## 0.28.2
 
-- **"with EPU" counts are right.** Home's "N online Â· M with EPU" (and the EPU mark on Guildmates) only counted guildmates who sent bank or sync reports, so most EPU users were missed. EPU now remembers anyone whose EPU it has heard from in the last 30 days.
+- **"with EPU" counts are right.** Home's "N online · M with EPU" (and the EPU mark on Guildmates) only counted guildmates who sent bank or sync reports, so most EPU users were missed. EPU now remembers anyone whose EPU it has heard from in the last 30 days.
 
 ## 0.28.1
 
-- **No more "No player named â€¦ is currently playing." walls.** When someone logged in, EPU sent them the guild chat they missed in several pieces. If they logged off before it all arrived (a quick bank-alt visit, say), every guildmate who was answering saw that line once per piece. Now EPU stops sending to anyone who has logged off and hides those lines. The message still shows for whispers you typed yourself.
+- **No more "No player named … is currently playing." walls.** When someone logged in, EPU sent them the guild chat they missed in several pieces. If they logged off before it all arrived (a quick bank-alt visit, say), every guildmate who was answering saw that line once per piece. Now EPU stops sending to anyone who has logged off and hides those lines. The message still shows for whispers you typed yourself.
 - Switching characters no longer asks guildmates for missed guild chat again within 15 minutes, since your characters already share it.
 
 ## 0.28.0
@@ -362,7 +362,7 @@ A /reload is enough after updating: this version adds no new files.
 - **Clearer labels everywhere:**
   - Bank tabs are now Bank stock, Item requests, Bank needs, To buy and Donations.
   - Groups boards are now All groups and events, Dungeons and raids, Scheduled events, Quest help wanted, Groups forming now, Run requests (planned), Guildmates offering help and Starter kits. The filters are now **Only mine** and **Near my level**.
-  - Create offers **Group or run Â· Scheduled event Â· Ask for quest help Â· Offer to help**, with **Activity** and **Going for** headings. "Either" is now **Quests or loot**.
+  - Create offers **Group or run · Scheduled event · Ask for quest help · Offer to help**, with **Activity** and **Going for** headings. "Either" is now **Quests or loot**.
 - **Run requests are easier to find.** The Groups button in the sidebar always opens on everything. In Create â†’ Group, picking a day instead of **Now** turns it into a **Run request**, and the button changes to **Post run request**.
 - **Guildmates is a table:** name, level, zone, layer, group status, EPU and role. One **Show** menu picks who's listed: Online, Everyone, Near my level, Looking for a partner or On my layer.
 - **Looking for a partner:** click **I want a partner** and guildmates see it in their list and on your tooltip until you turn it off or log out. It also shows when a guildmate is in a group.
@@ -386,10 +386,10 @@ A /reload is enough after updating: this version adds no new files.
   - **Today in the guild:** joins, level-ups and milestones from the last day, plus new announcements
   - shortcuts to the bank, news and the getting started checklist
 - **Everything board:** quick groups, run requests and events this week in one list, sorted into Right now, Later today and This week. **Mine** shows only yours.
-- **One Create button** on every Groups board. Its form starts with **Group Â· Event Â· Quest help Â· I can help**, and the event, quest help and helper forms carry the same switcher, so everything is one click apart. Switching from a group to **Event** keeps the dungeon, day and time you picked. A later-this-week group also offers **Pick one fixed start instead**.
+- **One Create button** on every Groups board. Its form starts with **Group · Event · Quest help · I can help**, and the event, quest help and helper forms carry the same switcher, so everything is one click apart. Switching from a group to **Event** keeps the dungeon, day and time you picked. A later-this-week group also offers **Pick one fixed start instead**.
 - **Group** (in Create):
   - Pick **Dungeon** (from the list), **Raid**, **PvP** or **Other**, then **Quests**, **Loot farming** or **Either**.
-  - Pick when: **Now** posts a quick group for 1, 2 or 4 hours. **Today**, **Tomorrow** or a weekday, with a Fromâ€“To time, posts a run request guildmates can tick times on.
+  - Pick when: **Now** posts a quick group for 1, 2 or 4 hours. **Today**, **Tomorrow** or a weekday, with a From–To time, posts a run request guildmates can tick times on.
   - Optionally **Tell guild chat**: one line so guildmates without EPU see it too.
 - New commands: `/epu groups`, `/epu lfg` (start a group) and `/epu who` (guildmates online). `/epu who <item>` still asks who can craft an item.
 - Updating from 0.23.0 or older? Restart WoW once (not just /reload) so the newer fonts and header art load.
@@ -646,7 +646,7 @@ A /reload is enough after updating: this version adds no new files.
 - Support ready/tentative responses, role counts, suggested levels, Mine/My level filters, manual whispers/invites and automatic expiry. Helpers opt in for a limited time and appear only while online.
 - Keep activity drafts during background refresh; validate author ownership and recover recent authored records when a new member joins without an officer online.
 - Turn starter kits into tracked Projects with bank requests and assigned craft tasks, preview validation, duplicate protection and an officer-confirmed welcome checklist step.
-- Combine a memberâ€™s approved bank requests into one mail draft with exact remaining quantities and shared same-item attachments. Respect stock/attachment limits, preserve existing drafts, and credit only the selected requests after successful delivery.
+- Combine a member’s approved bank requests into one mail draft with exact remaining quantities and shared same-item attachments. Respect stock/attachment limits, preserve existing drafts, and credit only the selected requests after successful delivery.
 - Avoid same-second request ID collisions during batch kit creation.
 - Existing guild-map and exact-mail safeguards are retained. Live Forever visual validation remains pending.
 
@@ -748,7 +748,7 @@ A /reload is enough after updating: this version adds no new files.
 
 ## 0.9.0
 
-- EPU Guild Tools is on CurseForge: https://www.curseforge.com/wow/addons/epu-guild-tools â€” now the recommended way to install and stay updated. Every release uploads there automatically.
+- EPU Guild Tools is on CurseForge: https://www.curseforge.com/wow/addons/epu-guild-tools — now the recommended way to install and stay updated. Every release uploads there automatically.
 - The in-game update notice, Discord how-to, `/download`, release posts and READMEs point to CurseForge first; WowUp and the updater still work.
 
 ## 0.8.9

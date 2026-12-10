@@ -99,7 +99,8 @@ function ns.EventPreparation(id)
       -- Consume B06 only when integrated; never invent a replacement reservation calculation.
       if ns.BankItemLedger then
         local ledger=ns.BankItemLedger(item.id)
-        row.bank={physical=ledger.physical,available=ledger.available,requested=ledger.requested,reconciled=ledger.reconciled,evidence=ledger.evidence}
+        row.bank={physical=ledger.physical,available=ledger.available,requested=ledger.requested,reconciled=ledger.reconciled,evidence=ledger.evidence,
+          uncertain=type(ledger.unknownMaterials)=='table' and #ledger.unknownMaterials>0 or false}
       end
     end
   end

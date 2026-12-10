@@ -1,4 +1,4 @@
-"""Read-only organizer evidence; no new wire fields or live-health inference.
+"""Read-only organizer evidence; optional reported observations never prove live health.
 
 Call collect(cfg) only with an organizer-approved in-memory configuration. The
 returned list uses ordinal labels, never helper IDs, characters, paths or keys.
@@ -8,6 +8,7 @@ from pathlib import Path
 import time
 
 import shared_bridge as bridge
+import helper_health
 
 
 def _stamp(value, now):
@@ -49,7 +50,8 @@ def collect(cfg):
     for number, (helper, entry) in enumerate(cfg.get('sync_helpers', {}).items(), 1):
         row = dict(connection=f'Connection {number}', enabled=bool(entry.get('enabled', True)),
                    status='UNKNOWN', online='UNKNOWN', helper_version='UNKNOWN',
-                   game_import='UNKNOWN', upload_at=None, upload_age=None,
+                   game_import='UNKNOWN', helper_version_source='UNKNOWN', health_report='UNKNOWN',
+                   health_report_at=None, health_report_age=None, reported_observations=None, upload_at=None, upload_age=None,
                    game_save_at=None, game_save_age=None, feed_at=None, feed_age=None,
                    queued_count=None, oldest_queued_age=None, queue_unknown_age_count=None,
                    receipt='UNKNOWN', probe_at=None, probe_age=None,
@@ -58,6 +60,14 @@ def collect(cfg):
         if not row['enabled']:
             row['status'] = 'DISABLED'
             continue
+        health=helper_health.read_report(cfg['guild_key'],helper,entry,now)
+        if health:
+            row['health_report']=health['status']
+            if health['status']=='HELPER_REPORTED':
+                row.update(helper_version=health['version'] or 'UNKNOWN',
+                           helper_version_source='HELPER_REPORTED' if health['version'] else 'UNKNOWN',
+                           health_report_at=health['observed_at'],health_report_age=health['age'],
+                           reported_observations=health['observations'])
         upload = uploads.get(helper)
         if upload and _stamp(upload['issued'], now):
             row.update(status='UPLOAD_OBSERVED', upload_at=upload['issued'],
@@ -103,13 +113,23 @@ def format_report(rows):
         return f'{value}s ago' if type(value) is int and value >= 0 else 'unknown'
 
     lines = ['Helper fleet: recorded organizer-side evidence',
-             'Online status, helper version and game import: UNKNOWN.',
+             ('Online status and game import: UNKNOWN; versions below are helper-reported.'
+              if any(r.get('helper_version_source')=='HELPER_REPORTED' for r in rows) else
+              'Online status, helper version and game import: UNKNOWN.'),
              'Local receipts/replies do not prove cloud delivery or Discord updates.']
     for number, row in enumerate(rows, 1):
         enabled = row.get('enabled') is True
         lines.append(f'Connection {number}: ' + ('enabled' if enabled else 'disabled'))
         if not enabled:
             continue
+        reported=helper_health.version(row.get('helper_version')) if row.get('helper_version_source')=='HELPER_REPORTED' else None
+        lines.append('  Helper version: '+(reported+' (helper-reported; '+age(row.get('health_report_age'))+')' if reported else 'unknown'))
+        if row.get('health_report')=='WITHDRAWN':lines.append('  Optional helper observations: withdrawn')
+        observations=row.get('reported_observations')
+        if isinstance(observations,dict) and row.get('health_report')=='HELPER_REPORTED':
+            now=time.time()
+            for key,label in (('feed_at','feed'),('upload_at','upload'),('game_save_at','game save')):
+                lines.append('  Helper-reported '+label+': '+age(_age(observations.get(key),now)))
         lines.append('  Signed upload: ' + age(row.get('upload_age'))
                      + '; saved game export: ' + age(row.get('game_save_age')))
         count = row.get('queued_count')

@@ -1,0 +1,36 @@
+# Guild supply contracts (D12 candidate)
+
+Open `/epu supplies`. A bank officer reviews the **real B12 restock report** before explicitly creating an item/quantity/recipient/deadline contract. The report consumes B06 physical-stock/request evidence and can consume B10 kit evidence through `PreviewSupplyContract(item, options)`; the initial D12 window reviews the default report without a selected kit. This does not apply a restock policy, launch a kit, create a request, reserve stock or arrange payment.
+
+Members explicitly commit or withdraw **their own current character's** quantity. Deadlines are displayed in local time and constrained to 28 days. Commitments are promises, not signups, purchases, stock deductions or evidence of delivery. Private deadline reminders require explicit opt-in, an active own promise, an open contract and a deadline within one hour; they use C07 quiet hours, category preferences and mutes.
+
+Officers review and verify a whole existing donation receipt for an opted-in donor, the exact item and recipient. Receipt time must follow contract and pledge creation. Prepared/handled requests, stock deltas and filled status are never substituted. Each receipt ID has one allocation across this character's guild contract cache; another allocation conflicts and is quarantined. Revocation is terminal. Completion is an explicit officer action requiring enough currently verified evidence and unchanged reviewed progress. The addon does not certify a physical delivery or atomic network consensus.
+
+Voided, duplicate, corrected, unconfirmed or trimmed donation records do not count. Missing evidence is displayed as unavailable, even for a previously completed contract. Historical receipt retention is incomplete. Current officer authority is rechecked; an attestation is not a historical signature. Late receipts are labeled. Quantity promises do not limit a real receipt's quantity.
+
+## Protocol and repair
+
+No new message kind, `ns.comm` handler, shared schema field, Data.lua or Comm.lua change. `SupplyContracts.lua` delegates the prior `ns.MergePlanning` first and consumes only the namespaced payload below, carried by existing reliable `D`. The actual registered `D` owner in this composed base remains **Sync.lua**, as checked by `test_protocol_registry.py`; it does not become SupplyContracts.lua. M/p/v are untouched.
+
+`D.supply = {1, guildKey, kind, id, wire}`. Exact array shape/version/current guild/current roster membership are mandatory. Ordinary snapshot/request fields still use the prior dispatcher. Authenticated addon sender, not a payload name, determines authority. Bounds: 100 contracts, 1,000 promises, 1,000 verification receipts per guild/character; revisions are integer timestamps no more than 300 seconds in the future and no more than 60 days old. Overlapping same-second unequal updates are conflicts, not implicit overwrites.
+
+| kind | id | wire | authority |
+| --- | --- | --- | --- |
+| c | `originCharacter + US + SC:creationTime:6digitNonce` | `{created,item,quantity,deadline,recipient,title,status,t}` | current bank officer |
+| p | `contractID + RS + character` | `{quantity,active/withdrawn,created,t}` | exact current sender character only |
+| v | existing donation receipt ID | `{contractID,donor,quantity,donatedAt,donationRevision,recipient,item,verified/revoked,t}` | current bank officer |
+| q | request nonce (bounded text) | `{sentAt,page}` | current member |
+
+Contract identity fields are immutable; only terminal status/revision can change. Promise identity/creation time and receipt allocation/evidence identity are immutable. Equal wire revisions are no-ops, except adding an authenticated current officer attestation. Unequal same-revision or immutable-identity conflicts stay quarantined. Contract terminal records dominate open records regardless of arrival order; receipt revocations dominate verified replays. Among terminal revisions the newer revision wins; equal divergent terminal records are quarantined. Tombstones are retained, not pruned into resurrection.
+
+`Refresh page 1` explicitly broadcasts q; `Next refresh page` requests subsequent pages after five seconds. Each current member may return only their own promises. Current officers may additionally relay retained c/v records as **their own current attestation**, without claiming to authenticate a historical creator or verifier. Receiving peers record the real officer sender as an attester; they never import a claimed attester list. Contract ID namespaces refer to current roster characters, not cryptographic proof of origin. An offline member's promise cannot be reconstructed from another player's claim. It must remain unknown until its author responds. Offline creators' contracts and receipt proofs can be repaired by a current officer retaining them.
+
+Replies are sorted, bounded to 25 records per responder per explicit page (0–83), and whispered to the authenticated requester. Query age: 30 seconds; future skew: five seconds. Duplicate nonces, per-sender and per-responder five-second limits, and at most 100 retained recent query keys bound amplification. Pagination is over current retained eligible records, not an atomic snapshot; concurrent changes can require repeating pages. There is no census, end-of-history acknowledgement, delivery acknowledgement or old-client success inference. Unknown-version/old clients ignore the extension. All sends, including query and whispered replies, use the existing fifth `ns.Send` guard to recheck character, guild, current membership, officer permission, record identity and conflict state before each queued chunk. Queries also expire while queued.
+
+Persistence: `ns.cdb.guildSupply[guildKey] = {schema=1,c,p,v,conflicts,reminders}`. These explicitly shared declarations have character-scoped persistence; they are **not private notes**. Only reminder preferences are private. No addition to CASUAL_FIELDS, automatic snapshots, digests, helper exports or Discord payloads. Explicit paged repair is the recovery protocol. An empty local cache means no observations, not no guild obligations. No automatic app reminder/schedule is created.
+
+## Integration and limits
+
+TOC loads SupplyContracts.lua and SupplyContractsUI.lua after B12. Root can add `ns.OpenSupplyContracts()` to its WorkflowTools launcher; standalone slash discovery already works. No shared UI.lua/CommunityUI.lua/WorkflowTools.lua edits. C07 notices call the same window. The bank donation recording flow remains the actual receipt source; no synthetic delivery action was added to this UI.
+
+Live client layout, actual guild-network transport, real receipt retention and officer workflow acceptance are **NOT RUN**. Tests use disposable synthetic clients and actual addon callbacks. Old-client compatibility means safe ignore, not feature support. The store is deliberately bounded and does not automatically delete terminal records; a full cache refuses new records. Conflicts require investigation; there is no automatic conflict resolver that could invent consent or reassign receipts. A creator no longer present in the current roster cannot have its namespace newly imported. Recipient/author roster changes can make evidence unknown. No external addon, Discord, calendar, game reload, installation, purchase or live send was performed.
