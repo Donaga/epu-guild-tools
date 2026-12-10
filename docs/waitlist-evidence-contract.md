@@ -13,3 +13,11 @@ Python `event_sync.waitlist_evidence(event, responses)` and `waitlist_text(row)`
 UI owner: index `ns.EventWaitlistEvidence(key)` by participant name and render `ns.EventWaitlistText(row)` under existing EPU response/place rows. Label it **EPU place**; do not imply it overrides a fresh native calendar decline. Keep C03 source evidence visible. Native-only signups have no EPU reserved place and require an EPU response before organizer confirmation.
 
 `tests/test_event_waitlist.py` checks actual organizer confirmation/overbooking rejection, deterministic ties/per-role queues, role changes, response edits, no promotion, Lua/Python exact field/text parity, read-only records and actual Discord card content. Existing event and community/calendar/workflow suites remain required. No live Discord messages or client calendar actions are sent by these tests.
+
+## Player UI integration
+
+The event participant pane now renders `EPU place:` evidence below response-source evidence. Unknown/zero-capacity roles show their blocker. This does not let an EPU place override fresh native-calendar attendance. Three additional actual-rendering checks pass. Live WoW/card visual verification remains NOT RUN.
+
+## Shared UI validation
+
+Root integrated the participant evidence and actual controls. Full combined suite: **3,239 checks passed in 148 seconds**. EPU place labels, zero-capacity blockers and retained response-source text are exercised through the real event pane. Live tests remain NOT RUN; nothing sent to Discord or the native calendar.

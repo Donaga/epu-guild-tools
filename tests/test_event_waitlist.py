@@ -66,4 +66,11 @@ replies=list(python_value(A.ev('__ns.AddonEventResponses(event)')).values())
 check('unsupported role explanation agrees on Discord',any(row['who']=='Tyler Baker' and 'No Helper slots are configured' in row['reason'] for row in event_sync.waitlist_evidence(r,replies)))
 A.ex("local r=__ns.G().eventResponses[event..'\\030Tyler Baker'];r.role='h';__ns.G().guildEvents[event].places.h=0")
 check('zero-capacity role explicitly asks for group adjustment','No Healer slots are configured' in A.ev("__place('Tyler Baker').reason"))
+A.ex("""
+__ns.UI:Show();__ns.UI:SetView('activities');__ns.UI:OpenDetails('event',event)
+function __participantText() local d=__ns.UI.details;local t={} for i=1,d.used.text do t[#t+1]=d.pools.text[i]:GetText() end return table.concat(t,' / ') end
+""")
+check('actual participant pane labels EPU place separately','EPU place:' in A.ev('__participantText()'))
+check('actual participant pane shows role-capacity blocker','No Healer slots are configured' in A.ev('__participantText()'))
+check('actual participant pane retains response-source explanation','wins:' in A.ev('__participantText()'))
 if check.failed:sys.exit(1)
