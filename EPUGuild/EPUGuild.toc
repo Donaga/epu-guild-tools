@@ -48,6 +48,7 @@ RestedXP.lua
 PersonalTrackers.lua
 SpellRanks.lua
 GatheringMarket.lua
+MarketScenarios.lua
 GatheringSpots.lua
 GatheringRoute.lua
 NeededMats.lua
