@@ -22,4 +22,7 @@ Personal sample/window/identity limits remain visible: quantities rather than li
 ## Validation and publication
 
 23 new synthetic adapter/window checks passed; 238 existing market checks passed.
-Final full-suite result, tested source head and draft PR recorded before handoff.
+Full repository suite: PASS, 4,111 checks in 80 seconds.
+Tested source head: `4797a85dbc1d11e85de2a4b047fb852f0946690d`.
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/159 targeting `feat/roadmap-integration`.
+This publication-record commit changes documentation only; query the current branch head for final CI checks.
