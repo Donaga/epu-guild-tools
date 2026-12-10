@@ -35,8 +35,9 @@ local function Kit(item,options)
   for _,r in ipairs(report.rows or {}) do
     if r.item==item then
       if r.mode~='bank' then return {units=0,coverage='Selected kit line is crafted output; material consumption is unknown.',row=Copy(r)} end
-      if type(r.missing)~='number' or r.missing<0 or r.missing%1~=0 then return nil,'Selected kit carried count is unknown. Review a known count first.' end
-      return {units=r.missing,coverage='One selected kit / '..report.recipient..': missing after carried counts and existing active requests. Other kits unknown. '..(r.source or '')..' '..(r.reason or ''),title=report.title,row=Copy(r)}
+      if type(r.missing)~='number' or r.missing<0 or r.missing%1~=0 then return nil,r.reason or 'Selected kit counts or tracked coverage are unknown. Review the kit first.' end
+      if type(r.recordedCredit)~='number' or r.recordedCredit<0 or r.recordedCredit%1~=0 or type(r.goalCovered)~='number' or r.goalCovered<0 or r.goalCovered%1~=0 then return nil,'Kit preview lacks tracked fulfillment coverage. Update the kit review module before including upcoming demand.' end
+      return {units=r.missing,recordedCredit=r.recordedCredit,goalCovered=r.goalCovered,coverage='One selected kit / '..report.recipient..': missing after carried/tracked goal coverage and active requests. '..r.recordedCredit..' recorded fulfillment credit; collection unverified, not carried stock. Other kits unknown. '..(r.source or '')..' '..(r.reason or ''),title=report.title,row=Copy(r)}
     end
   end
   return nil,'Selected item is not in this kit.'
@@ -75,4 +76,3 @@ function ns.ApplyRestockTarget(report,quantity,kind)
   if q~=quantity or k~=kind then return false,'Policy was not retained. Refresh the current needs list.' end
   return true,'Applied '..quantity..' as '..kind..' through the existing needs policy. No request or purchase created.'
 end
-

@@ -14,7 +14,7 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | A04 | Remember character/page filter choices | Candidate | #124 | Live reload/two-character filters |
 | A05 | Consolidate and explain notifications | Candidate | #140 | Live routing/dedup/quiet-hour checks |
 | A06 | Profile refresh cost and redraw changed sections | Candidate | #142 | Measured bank refresh optimization; live frame-time gates |
-| A07 | Readable text and color-independent status | Partial candidate | #150/#164; readability chat follow-up | Actual main/gold integration built; composed font-count test under investigation; scoped contrast audit active; live glyph/layout gates |
+| A07 | Readable text and color-independent status | Candidate | #150/#164/#188 | Actual main/gold text, scoped contrast and textual statuses built; live visual/glyph/layout gates |
 | A08 | Full-name, locale and time-zone regression coverage | Candidate | #126 | Live localized profession scan |
 | A09 | Personal favorite tools | Candidate | #135 | Actual favorites built; live character layout |
 | A10 | Personal task dashboard | Candidate | #154 | Actual Today dashboard built; live relevance/navigation |
@@ -29,9 +29,9 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | B07 | Recheck vault permissions and tab changes | Candidate | #131 | Vault permission rechecks built; native tab/access gates |
 | B08 | Handle item variants and output ambiguity | Candidate | #148 | Variant ambiguity warnings built; real variant/mail gates |
 | B09 | Optional Syndicator inventory adapter | Candidate | #174 | Verified optional personal inventory review; snapshot age stays unknown; live addon gates |
-| B10 | Reusable guild kit builder | Building | Native kit builder | Reviewed pending batch creation and independent tracking controls/tests active |
+| B10 | Reusable guild kit builder | Candidate with active correction | #184/#194 | Pending kits built; actual partial-mail and original-child identity correction awaiting final integration |
 | B11 | Missing-recipe wishlists and verified sources | Candidate | #170 | Private wishlist and guarded native source review; historical completion still unavailable |
-| B12 | Suggested restock targets | Building | Bank safety chat | Officer-editable evidence-based restock proposals; B10 optional consumer to complete |
+| B12 | Suggested restock targets | Candidate with active consumer correction | #185/#194 | Editable retained-delivery-proxy proposals built; tracked kit/in-transit consumer correction awaiting integration; actual consumption unknown |
 | C01 | Explicit WoW calendar-copy status | Candidate | #117 | Live native calendar |
 | C02 | Organizer/viewer time-zone preview | Candidate | #124 | Live host timezone semantics/layout |
 | C03 | Inline signup-source conflicts | Candidate | #124 | Live attendee snapshots |
@@ -41,9 +41,9 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | C07 | Relevant reminders with event snooze | Candidate | #152 | Actual event snooze/relevant reminders built; real clock/presentation gates |
 | C08 | Guide coverage and uncertainty labels | Candidate | #130 | Coverage/uncertainty labels built; catalog unchanged; live guide layout |
 | C09 | Optional Questie/Attune readiness adapters | Blocked runtime adapter | #141 research | No verified historical Questie/Attune completion API and Forever ID mapping; no guessed adapter |
-| C10 | Mentor/learner matching | Candidate | #173; protocol review follow-up | Explicit mentor consent built; equal-revision withdrawal/fork review active; live transport gates |
+| C10 | Mentor/learner matching | Candidate | #173/#181/#183 | Consent/replay/character-context guards built; live transport/contact gates |
 | C11 | Event-time availability polls | Candidate | #153/#162 | Explicit availability poll and canonical activity built; mixed old clients strip proof: rollout gate |
-| C12 | Casual-session planner | Candidate | #175 | Actual private session planner built; live destination/relevance gates |
+| C12 | Casual-session planner | Candidate | #175/#183 | Private session planner/relevance and actual event-preparation routing built; live destination gates |
 | D01 | Distinguish market demand from personal sales | Candidate | #118 | Live tooltip/layout |
 | D02 | Evidence and freshness per metric | Candidate | #121 | Live market/source tooltip |
 | D03 | Export/back up permanent gold summaries | Candidate | #122 plus #132 recovery | CSV summaries and private whole-saved-data backup/rehearsal built; live large copy/recovery gates |
@@ -53,20 +53,20 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | D07 | Avoid inaccessible gathering locations | Candidate | #128 | Actual skip/avoid/rejoin controls built; live route/zone gates |
 | D08 | Use measured session yield and travel time | Candidate | #136 | Opt-in observed session yield/travel built; no guaranteed profit; live observation gates |
 | D09 | Optional personal-sale evidence adapter | Candidate | #159/#163/#168 | Verified optional explicit personal sales comparison built; live Journalator/source gates |
-| D10 | Gathering data and route interoperability | Partial candidate | #145; route chat follow-up | Provenance built; verified Routes exchange contract still unavailable; reviewed EPU route exchange active |
+| D10 | Gathering data and route interoperability | Partial candidate | #145/#180/#186/#192 | EPU-owned export/review/save/explicit route start built; third-party Routes/avoid-exchange contract unsupported |
 | D11 | Optional training-cost planner | Candidate | #166 | Observed trainer quotes/verified optional estimate planner built; live training API gates |
-| D12 | Guild supply contracts | Building | Activity chat follow-up | Opt-in quantity/deadline contract model after B12 evidence contract; actual verified-delivery consumer required |
+| D12 | Guild supply contracts | Building | #196 | Real restock/commitment/donation evidence and bounded explicit repair built; final combined review/checks pending |
 | E01 | Actionable helper update failures | Candidate | #117 | Host packaged-executable checks |
-| E02 | End-to-end sync progress | Partial candidate | #119/#176; #178 follow-up | Local outcomes built; signed per-action observation receipt and private timeline active; no physical-completion inference |
+| E02 | End-to-end sync progress | Candidate | #119/#176/#178/#190 | Local outcomes, signed observation receipts and private loaded timeline built; real provider/game end-to-end gates |
 | E03 | Versioned saved-data backups and restore rehearsal | Candidate | #120/#132 | Private backup/rehearsal UI built; host/client recovery gates |
 | E04 | Reload advice tied to pending work | Candidate | #160 | Recorded pending-work advice built; manual save/reload only; live prompt gate |
 | E05 | Versioned optional-addon capability contracts | Candidate | #123 | All optional consumers wired; live addon capability checks |
 | E06 | Recorded live-client smoke-test checklist | Partial candidate | live-client-smoke-tests.md | Checklist prepared; actual client executions NOT RUN |
 | E07 | Concurrent/delayed multi-helper delivery tests | Candidate | #127 | Delayed/concurrent fixture tests built; actual provider roundtrip gates |
 | E08 | Current support and release instructions | Candidate | #157 | Current support/release documentation built; final package link verification |
-| E09 | Organizer helper-fleet overview | Partial candidate | #134; helper chat follow-up | Opt-in probe/receipt evidence built; practical organizer CLI/report active; unobserved health unknown |
+| E09 | Organizer helper-fleet overview | Partial candidate | #134; helper chat signed health follow-up | Organizer CLI built; optional consented helper version/stage report pipeline in progress |
 | E10 | Volunteer connection setup wizard | Candidate | #146 | Preview/confirm connection wizard built; private live operation gates |
-| E11 | Opt-in pilot release channel | Candidate | #156/#171/#172 | Opt-in update and guarded retained-artifact promotion source built; workflow/package/E06 live gates NOT RUN |
+| E11 | Opt-in pilot release channel | Candidate with active hardening | #171/#172/#189/#191/#193 | Opt-in exact-artifact/profile/allowlist tooling built; malformed release API shape hardening awaiting final integration; live dispatch NOT RUN |
 | E12 | Evaluate an always-on bot host | Candidate | #169 | Current hosting/failover evaluation complete; no hosting purchased or deployed |
 
-Latest composed source `1684147aa5422d10bbb43e4106a49dfbf8db5895`: 5,044 checks passed, with one additional readability bounded-font-count assertion failing. This is **not a full passing run**. The separate 31-check actual launcher callback run passes after that source. Prior fully passing composition `620dcbc9309dea2b50db1bade5ddf6915f19406e`: 4,463 checks in 79 seconds. Root is resolving the composed failure before any candidate promotion. Individual green PRs do not substitute for combined regressions.
+Latest fully passing combined source: `bf27d4e48644313e18de5d8f8ec9e4d6c5ca97e1`, **5,558 checks passed in 100 seconds**, and six exact-head GitHub checks SUCCESS. This includes timeline, contrast, source packaging, reviewed gate profile and imported-route start. Subsequent focused finish work must pass combined regressions before promotion. All proof remains synthetic/fixture/source evidence; no stable release, installation or live acceptance occurred. Earlier composed failures and their fixes are retained in build-lane-integration.md.

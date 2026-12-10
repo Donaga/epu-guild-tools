@@ -130,3 +130,7 @@ Installed addon/bot/helper, private configs and volunteer folders remain unchang
 ## Continuous parallel implementation update
 
 The current source-by-source ledger is [roadmap-status-2026-12.md](roadmap-status-2026-12.md); combined regression/conflict evidence is [build-lane-integration.md](build-lane-integration.md). These supersede earlier in-progress statements above. The user authorized continuing all feasible work and five parallel chats; no main merge/release/deployment has occurred. Last fully passing combined source: `620dcbc` (4,463 checks). Expanded composition `1684147` has 5,044 passing checks and one failing readability assertion under active repair; it must not be described as fully passing. Live gates remain NOT RUN.
+
+## Passing expanded integration snapshot
+
+Source `bf27d4e48644313e18de5d8f8ec9e4d6c5ca97e1`: **all 5,558 checks pass in 100 seconds**, with all six exact-head GitHub checks SUCCESS. This supersedes earlier failing snapshot summaries, whose failure history remains recorded. The expanded source has actual contrast/timeline/route navigation, reviewed release profile and allowlisted packaging. Kit-cycle/original-child corrections, private cached-draft isolation, supply contracts and optional helper health reporting continue in focused candidates. Stable remains0.43.3, main remainsunchanged; no live gate passed by inference.

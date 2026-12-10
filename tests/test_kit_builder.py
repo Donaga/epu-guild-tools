@@ -74,7 +74,7 @@ check('explicit retry queues the same IDs without duplicating children',C.ev('__
 check('already queued batch cannot be retried again',C.ev('__ns.RetryKitBuilder(__plan)')[0] is False)
 C.ex('__b=__ns.cdb.kitBuilder.plans[__plan].batch;__b.queued=false;__ns.G().requests[__b.ids[1]].status="approved"')
 check('changed child state rejects stale queue retry',C.ev('__ns.RetryKitBuilder(__plan)')[0] is False)
-C.ex('__ns.G().requests={};__r=__preview();__cdb=__ns.cdb;__ns.cdb={}')
+C.ex('__ns.G().requests={};__ns.cdb.kitBuilder.plans={};__r=__preview();__cdb=__ns.cdb;__ns.cdb={}')
 check('character scope change rejects captured kit action',C.ev('__ns.CommitKitBuilder(__r)')[0] is None and C.ev('__nreq()==0'))
 C.ex('__ns.cdb=__cdb;__r=__preview();__advance(181)')
 check('review expires after three minutes',C.ev('__ns.CommitKitBuilder(__r)')[0] is None)
@@ -103,7 +103,7 @@ C.ex('__ns.G().requests={};__r=__ns.PreviewKitBuilder({template=__craft,recipien
 check('unverified crafter cannot create a craft child',C.ev('__r.count==0 and __r.rows[1].request==0'))
 # Actual controls and UI pooling, not mirrored backend-only tests.
 C.ex('''
-__bags={};SlashCmdList.EPUGUILD('kits');EPUGuildKitBuilder:Choose('test');EPUGuildKitBuilder.review:Click()
+__bags={};__ns.cdb.kitBuilder.plans={};SlashCmdList.EPUGUILD('kits');EPUGuildKitBuilder:Choose('test');EPUGuildKitBuilder.review:Click()
 ''')
 check('actual kit Review defaults to current toon and exposes eligible children',C.ev('EPUGuildKitBuilder.report.recipient==__ns.me and EPUGuildKitBuilder.report.count==2'))
 C.ex('EPUGuildKitBuilder.commit:Click()')

@@ -61,7 +61,7 @@ function ns.CommitReviewedRequests(report)
   if ns.Canonical(report.rows)~=ns.Canonical(r.plan.rows) or report.recipient~=r.plan.recipient then return nil,"Review contents changed." end
   local current,reason=Build(r.plan.recipient,r.lines,r.plan.note)
   if not current or current.fingerprint~=r.plan.fingerprint then return nil,reason or "Stock, recipient, permission or request capacity changed; review again." end
-  local now=ns.Now();local records={};local batch={version=1,who=ns.me,guild=ns.GuildKey(),recipient=current.recipient,ids={},signatures={},at=now,queued=false}
+  local now=ns.Now();local records={};local batch={version=1,who=ns.me,guild=ns.GuildKey(),recipient=current.recipient,ids={},signatures={},references={},at=now,queued=false}
   for _,line in ipairs(current.rows) do
     local id
     repeat sequence=sequence+1;id=ns.me.."-"..now.."-kit-"..sequence.."-"..math.random(100000,999999) until not ns.G().requests[id] and not records[id]
@@ -69,7 +69,7 @@ function ns.CommitReviewedRequests(report)
     if current.recipient~=ns.me then child.to=current.recipient end
     if line.mode=="craft" then child.crafter=line.crafter;child.key=line.key;child.mats=line.mats end
     if not ns.ValidRequest(child) or not ns.MemberMayUpdate(ns.me,nil,child) then return nil,"A child request failed validation; nothing was created." end
-    records[id]=child;batch.ids[#batch.ids+1]=id;batch.signatures[id]=ns.Canonical(child)
+    records[id]=child;batch.ids[#batch.ids+1]=id;batch.signatures[id]=ns.Canonical(child);batch.references[id]={item=child.item,who=child.who,to=child.to or child.who,qty=child.qty,delivered=0,t=child.t,crafter=child.crafter,key=child.key,mats=child.mats}
   end
   -- No yield or send before all children pass validation. This is one client's
   -- commit, not a distributed bank reservation or a delivery acknowledgement.
