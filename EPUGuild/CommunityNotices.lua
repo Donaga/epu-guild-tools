@@ -118,7 +118,7 @@ function ns.RoutePersonalNotice(title,text,icon,context,replay)
       category=category,kind=context.kind,key=context.key,revision=revision}
     Trim(s.inbox,100); ns.Changed()
   end
-  RecordRoute(category,policy,reason)
+  RecordRoute(category,policy,reason,reason==decision.reason and decision.message or nil)
   return policy=="instant"
 end
 function ns.DeferOverflowNotice(title,text,icon,context)
