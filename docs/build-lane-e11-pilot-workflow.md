@@ -28,3 +28,6 @@ See `docs/pilot-release-workflow.md` for primary GitHub event/API/concurrency re
 - Main must contain human-reviewed E06 evidence for the exact pilot assets before promotion; no valid evidence file is supplied here. Software validates bindings and required PASS values but cannot prove a human observation happened.
 - Manual release edits outside these workflows are not serialized or prevented. A failure after metadata mutation stops later distribution and requires operator review, not an invented atomic rollback.
 - **Live E06, provider/WoW/Discord, packaged execution, actual pilot, workflow dispatch, release/promotion, CurseForge upload and deployment: NOT RUN.** No private config, publisher secrets or blocked binaries were accessed/executed.
+
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/172. Initial publication head: 881d9190e032e39dea7516044712682273b502f8. Runtime dependency: PR171. Final documentation-only publication head is available from git rev-parse HEAD and the PR head.
+
