@@ -99,3 +99,30 @@ Completed a bounded **partial E02** slice:
 This is the second and final scheduled overnight build session. Do not extend the overnight schedule. The separate 08:00 report should verify all three PRs/current checks and explain remaining live gates before any stable promotion.
 
 The completed two-run overnight build automation was deleted after the second session. The separate one-time 08:00 report automation remains scheduled; no more build sessions were created.
+
+## Daytime continuation - full roadmap authorization
+
+The user explicitly requested continued implementation until the roadmap is built, using at least five parallel chats. The bounded overnight schedule is finished; it is not a reason to stop independent development. Stable promotion still requires the recorded live-client gates. No recurring automation was created for this continuation.
+
+Root remains shared UI/integration owner. Three in-chat builders continue timezone/event, market/recipe and capability/helper lanes. Five separate user-requested local builder chats were created and confirmed active:
+
+| Lane | Chat ID | Exclusive scope |
+|---|---|---|
+| B06 bank ledger | 01a26043-5aaf-7ec0-8cee-ae6db1baceab | Item accounting module/tests; no shared UI |
+| B07 vault permissions | 01a26043-a01f-7662-b131-4fa2b83f54e4 | GuildVault.lua/tests |
+| C08 guide coverage | 01a26043-d9ad-7d80-a7f6-1e26ad0a3f0a | Guide-specific files; relevance/bookmark preservation |
+| D07 gathering controls | 01a26043-fb63-75c3-afc3-e995a09f93ac | Route skip/avoid/rejoin; avoids external adapter block |
+| E07 concurrent helper tests | 01a26044-1f14-7a91-8df7-ce22a943ddf6 | Deterministic private fixture tests |
+
+New reviewable candidates:
+
+- PR119 helper progress follow-up head `a265b186d9c006033bdff6e431d30a66a56a9df8`: first-unverified-stage advice and blocked/capability explanations. 36 progress tests pass; E02 remains partial.
+- PR120 partial E03 private backup/rehearsal CLI, head `a109f6fb51b9a66de7e1f7eafbe96081ec42041b`: 26 focused checks; full local 3,094 checks pass; all six exact-head CI checks pass. Helper UI/inventory being developed separately. No live restore.
+- PR121 D02 independent metric/ingredient provenance, head `b367f92120615df39d0089449ccedfdf6d82b04a`, stacked on PR118: 145 market checks; all six exact-head checks passed.
+- PR122 partial D03 explicit CSV export preserving real transaction/hour/day precision, head `1e528a0d8180f777fe00b432d28b76c63fab70a6`: 103 gold checks; all six exact-head checks passed. No CSV import/restore; large live copy-window validation pending.
+- PR123 E05 connected optional-addon contracts, head `95a9f3a2268ac57cc4bc34b940c96ca3a2bee895`, stacked on PR121: builder reports all six checks passed. Supports independently quarantined market/shopping/route/bag APIs; root review still pending.
+- PR124 integrated A04/C02/C03/C04 player controls, head `b132b616691b890ae67d24890b7ec833a81036f5`, stacked on PR117: full local 3,206 checks passed. Exact-head CI must still be checked. Source changes include actual UI callbacks; live tests NOT RUN.
+
+Further candidates remain in isolated branches: C05 waitlist source/card parity is being integrated by root; A08 locale/name/timezone tests and canonical modern profession-sharing fix; partial D05 scenario backend with explicit assumptions. Do not count these as shipped. Helper backup controls, recipe exclusions and favorites are in progress.
+
+Installed addon/bot/helper, private configs and volunteer folders remain unchanged. None of these candidate PRs has been merged or released. The full 60-item roadmap is not complete.
