@@ -3732,16 +3732,41 @@ function UI:FillDetails()
       det:Buttons({{"Open request",function() UI:OpenDetails("request",id) end}})
     end
   elseif kind=="membermail" then
-    det:Reset(nil,nil,"Fill mail for member",key)
-    local rows=ns.MemberMailPlan(key)
-    local shortage={}
-    for _,row in ipairs(rows) do shortage[row.r.item]=(shortage[row.r.item] or 0)+ns.RequestRestock(row.id) end
-    for _,line in ipairs(ns.MemberMailPreview(rows)) do
-      det:Text(ns.ItemName(line.item,true).." · "..line.ready.." of "..line.remaining.." in next mail"
-        ..((shortage[line.item] or 0)>0 and (" · "..shortage[line.item].." short in recorded stock") or ""))
+    det:Reset(nil,nil,"Delivery preview",key)
+    local preview=ns.MemberMailPreflight(key)
+    det:Text("Mail to: "..(preview.recipient or "Unknown recipient"),C.gold)
+    for _,line in ipairs(preview.items) do
+      det:Text(ns.ItemName(line.item,true).." / "..line.ready.." of "..line.remaining.." in next mail"
+        ..(line.missing>0 and (" / "..line.missing.." remain open") or ""))
+      det:StockEvidence(line.item)
     end
-    det:Text("Combines approved bank requests for this exact recipient. Uses items in your bags, up to the game's attachment limit. Missing quantities stay open. Sending is manual.",C.muted)
-    if bankOfficer then det:Buttons({{"Fill mail",function() ns.MailMemberRequests(key) end,accent=true}}) end
+    det:Text("Attachments: "..preview.attachmentSlots.." / "..(ATTACHMENTS_MAX_SEND or 12),C.muted)
+    det:Text("Postage: confirmed by the game after preparing the draft.",C.muted)
+    for _,why in ipairs(preview.blockers) do det:Text(why,C.gold) end
+    det:Text("Preparing rechecks this exact recipient, current requests and available bag quantities. Sending remains manual; review the actual draft before pressing Send.",C.muted)
+    if bankOfficer then
+      det:Buttons({{"Recheck preview",function() UI:FillDetails() end}})
+      if preview.canPrepare then det:Buttons({{"Prepare draft",function()
+        local total=ns.MailMemberRequests(key,preview)
+        if total then UI:OpenDetails("membermaildraft",key) else UI:FillDetails() end
+      end,accent=true}}) end
+      local draft=ns.MemberMailDraftSnapshot()
+      if draft and draft.recipient==preview.recipient then
+        det:Buttons({{"Review current draft",function() UI:OpenDetails("membermaildraft",key) end}})
+      end
+    end
+  elseif kind=="membermaildraft" then
+    det:Reset(nil,nil,"Review actual mail draft",key)
+    local report=ns.ValidateMemberMailDraft()
+    det:Text("Actual recipient: "..(report.actualRecipient~="" and report.actualRecipient or "Not set"),C.gold)
+    for _,line in ipairs(report.items) do
+      det:Text(ns.ItemName(line.item,true).." / attached "..line.ready.." / currently owed "..line.remaining)
+    end
+    det:Text(report.postageKnown and ("Actual postage: "..ns.MoneyText(report.postage)) or "Postage unavailable: check the game's displayed cost.",C.muted)
+    for _,why in ipairs(report.blockers) do det:Text(why,C.gold) end
+    det:Text(report.canSend and "No issues found in this check. Recheck after editing the draft, then use WoW's Send button." or "Review the warnings before sending. This check does not intercept or disable WoW's Send button.",C.muted)
+    det:Buttons({{"Recheck actual draft",function() UI:FillDetails() end},
+      {"Back to preview",function() UI:OpenDetails("membermail",key) end}})
   elseif kind=="newproject" then
     det:Reset(nil,1,"New crafting project","Officers coordinate shared crafting goals")
     local title=det:Field("Title","",160)

@@ -34,5 +34,24 @@ text=A.ev('(function() local t={} local d=__ns.UI.details for i=1,d.used.text do
 check('item action panel names holder and snapshot age','Epu Bank' in text and '2 h ago' in text)
 check('decision panel explains recorded versus available','available' in text and 'estimates' in text)
 check('no duplicate provenance footer section',text.count('Epu Bank: 20 - recorded stock')==1)
+A.ex('''MailFrame._shown=true; __ns.cdb.bankAlt=true; __money=100000
+GetSendMailMoney=function() return 0 end; GetSendMailCOD=function() return 0 end
+GetSendMailPrice=function() return 30 end
+__ns.G().requests={preview={who='Tyler Baker',item=2589,qty=3,status='approved',t=__now,u=__now}}
+__bags[0]={{2589,20}}
+__ns.UI:OpenDetails('membermail','Tyler Baker')
+function __dettext() local t={} local d=__ns.UI.details for i=1,d.used.text do t[#t+1]=d.pools.text[i]:GetText() end return table.concat(t,' / ') end
+function __detclick(label)
+ local d=__ns.UI.details
+ for i=1,d.used.btn do local b=d.pools.btn[i] if b.text:GetText()==label then b:Click(); return true end end
+end
+''')
+check('combined preview names full recipient and expected quantities','Mail to: Tyler Baker' in A.ev('__dettext()') and '3 of 3' in A.ev('__dettext()'))
+A.ex("__detclick('Prepare draft')")
+check('prepare opens actual draft review',A.ev('__ns.UI.details.kind')=='membermaildraft')
+check('actual review shows game postage and recipient','Actual recipient: Tyler Baker' in A.ev('__dettext()') and 'Actual postage:' in A.ev('__dettext()'))
+A.ex("SendMailNameEditBox:SetText('Pip Baker'); __detclick('Recheck actual draft')")
+check('UI recheck exposes changed recipient warning','Recipient changed' in A.ev('__dettext()'))
 check('no runtime errors',(A.ev('__errors') or 0)==0)
 sys.exit(1 if check.failed else 0)
+
