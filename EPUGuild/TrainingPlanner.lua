@@ -12,6 +12,23 @@ local function Call(fn,...)
   local r={pcall(fn,...)}
   if r[1] then return unpack(r,2) end
 end
+-- Register trusted descriptions once; discovery never invokes the optional addon.
+local wtRegistry
+if type(ns.RegisterOptionalAddonCapability)=='function' and type(ns.CallOptionalAddon)=='function' then
+  wtRegistry={}
+  for _,spec in ipairs({{'ready','IsReady','boolean'},{'spells','GetSpells','table'},{'source','GetSource','table'}}) do
+    local id='training.wt.'..spec[1]
+    wtRegistry[spec[1]]=ns.RegisterOptionalAddonCapability({id=id,addon='WhatsTraining',path={'WT_API',spec[2]},returns=spec[3],contractVersion=1})==true
+  end
+end
+local function ReadWT(key,fn,...)
+  if wtRegistry then
+    if not wtRegistry[key] then return false end
+    return ns.CallOptionalAddon('training.wt.'..key,...)
+  end
+  -- Standalone older EPU base: preserve the same protected explicit read.
+  return pcall(fn,...)
+end
 local function Store(create)
   if not ns.cdb then return end
   local s=ns.cdb.trainingPlanner
@@ -85,18 +102,18 @@ function ns.ImportTrainingEstimates()
   if not compatible or not shape then
     return false,"What's Training WT_API v1 is unavailable/incompatible. Native quotes work independently."
   end
-  local ready=Call(api.IsReady)
-  if not Public(ready) or ready~=true then return false,"What's Training is not ready; wait for its data and try again." end
+  local readyOK,ready=ReadWT('ready',api.IsReady)
+  if not readyOK or not Public(ready) or ready~=true then return false,"What's Training is not ready; wait for its data and try again." end
   local rows,unsupported={},0
   local ok=pcall(function()
-    local list=api.GetSpells();assert(Public(list) and type(list)=='table' and #list<=2000)
+    local readOK,list=ReadWT('spells',api.GetSpells);assert(readOK);assert(Public(list) and type(list)=='table' and #list<=2000)
     local skipped={};for _,key in ipairs({'PET','KNOWN_PET','IGNORED_PET','IGNORED','WEAPON_IGNORED'}) do local v=Text(api.Status[key]);if v then skipped[v]=true end end
     local known={};for _,key in ipairs({'KNOWN','WEAPON_KNOWN'}) do local v=Text(api.Status[key]);if v then known[v]=true end end
     assert(Text(api.Status.KNOWN) and Text(api.Status.AVAILABLE))
     for _,record in ipairs(list) do
       local id=Public(record) and type(record)=='table' and Number(record.id,1,1000000000)
       if id and not skipped[Text(record.status)] and Public(record.quest) and Public(record.isItem) and record.quest~=true and record.isItem~=true then
-        local source=api.GetSource(id)
+        local sourceOK,source=ReadWT('source',api.GetSource,id);assert(sourceOK)
         if Public(source) and type(source)=='table' and (Text(source.kind)=='trainer' or Text(source.kind)=='weaponMaster') then
           local status=Text(record.status)
           local cost=Number(record.cost,0,1000000000000)
