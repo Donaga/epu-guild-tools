@@ -9,3 +9,5 @@ The fix does not raise a tolerance or replace the assertion with a measured aver
 Executed: `tests/run_all.py readability` **69 checks passed** (module 34, actual main/Gold integration 35). `git diff --check` passed. The actual integration fixture retains narrow/long label checks, pooled paragraph reset, actual graph hover linkage and repeated size-change zero-growth checks. No addon source or shared UI files changed. Root owns full combined-suite validation; this candidate does not claim another full-suite run. Live gates **NOT RUN**.
 
 No integration hook required: take the focused test commit. UI.lua, GoldTracker.lua and test_readability.py ownership returns to root on handoff.
+
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/182. Initial publication head: `ec6ac2735cf811eff29095237fe82fcc35afafad`. Subsequent bookkeeping is documentation-only.
