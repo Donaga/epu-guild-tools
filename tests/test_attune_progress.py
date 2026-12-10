@@ -7,6 +7,7 @@ A.ex('if not __ns.ReadAttuneProgress then assert(loadfile('+repr(path)+'))("EPUG
 A.ex("""
 __metadata=C_AddOns.GetAddOnMetadata
 function __setupAttune()
+ __ns.me="Chris Baker"
  __calls=0;__version='16001-51';__loaded=true
  C_AddOns.GetAddOnMetadata=function(addon,key) if addon=='Attune' then __calls=__calls+1;return key=='Version' and __version or nil end;return __metadata(addon,key) end
  C_AddOns.IsAddOnLoaded=function(addon) __calls=__calls+1;return __loaded end

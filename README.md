@@ -4,7 +4,7 @@ Guild bank and guild helper tools for **E Pluribus Unum** on WoW: Forever.
 
 **Install/support:** start with the [current member, officer and sync-helper guide](docs/install-and-support.md).
 Published stable: **[0.43.3](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** (checked 2026-12-10).
-The **0.45.1 roadmap build is an unreleased candidate**. Candidate controls below and in development docs are not proof they are available in stable packages or have passed live WoW/volunteer installation checks.
+The **0.46.0 roadmap build is an unreleased candidate**. Candidate controls below and in development docs are not proof they are available in stable packages or have passed live WoW/volunteer installation checks.
 
 | Folder | What it is |
 |---|---|
@@ -13,6 +13,8 @@ The **0.45.1 roadmap build is an unreleased candidate**. Candidate controls belo
 | [`sync-helper/`](sync-helper/) | Volunteer Windows relay helper; no Discord token needed. See its [README](sync-helper/README.md). |
 | [`updater/`](updater/) | One-click updater for guildmates (Windows). Ships as `EPU-Updater-x.y.z.zip` on each release. |
 | [`tests/`](tests/) | Simulators that run the addon outside WoW, with stubbed game functions, plus the Discord file round trip. |
+
+The 0.46.0 candidate adds **Quest progress** (`/epu questprogress`) for native completion evidence, Questie turn-in reports and an explicit current-character Attune snapshot. See [behavior and live checks](docs/quest-evidence-live-checks.md); it does not automatically mark dungeon readiness.
 
 Guild activities include scheduled dungeons, leveling, quest help, fishing, professions, farming and other group plans, with a month picker and volunteer signups. Quick-help boards, voluntary helpers and starter kits remain available. Officers can combine a member’s approved bank requests into one mail draft.
 
@@ -106,6 +108,6 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 `tests/run_all.py gold` (or `helper`, `recipe`, etc.) runs matching suites, not the full release regression set. On Windows, also run `./tests/test_updater.ps1 -ScratchRoot $env:TEMP` for isolated staged-install/inbox-preservation checks. See [test and package verification](docs/install-and-support.md#developer-validation) for packaged-helper and live-client distinctions.
 
-0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.1 XP history candidate in this checkout is not published and is not part of that pilot.
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.46.0 quest evidence candidate in this checkout is not published and is not part of that pilot.
 
-The 0.45.0 pilot is already published; this checkout contains its 0.45.1 follow-up candidate.
+The 0.45.1 pilot is already published; this checkout contains the separate unreleased 0.46.0 quest-evidence candidate.
