@@ -299,6 +299,7 @@
     "tools/pilot_gate_profiles.py",
     "tools/pilot_release.py",
     "tools/profile_bank_catalog.py",
+    "tools/source_package.py",
     "tools/sync_game_rules.py",
     "updater/Install-EPU.ps1",
     "updater/Update-EPU.ps1"
