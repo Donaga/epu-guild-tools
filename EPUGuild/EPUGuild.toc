@@ -86,3 +86,5 @@ NoticeRoutingUI.lua
 Readability.lua
 TodayTasks.lua
 TodayTasksUI.lua
+EventReminders.lua
+EventReminderUI.lua
