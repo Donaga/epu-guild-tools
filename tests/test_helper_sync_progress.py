@@ -52,6 +52,35 @@ with tempfile.TemporaryDirectory() as tmp:
   check('matching connection context retains verified receipts',bound['Bot receipt']['status']=='ACKNOWLEDGED')
   gd.db['syncHelperCharacter']='Unapproved Player'
   check('unapproved saved export cannot establish import',rows(local)['Saved game export']['status']=='WAIT')
+ # Capability/access exclusions are a compatibility problem, not a reload delay.
+ payload['entries']=[{'id':'private-event','kind':'event_create'}];feed()
+ r=rows(local)
+ check('missing event module identifies a blocked stage',r['Local inbox staging']['status']=='BLOCKED' and 'cannot be staged' in r['Local inbox staging']['detail'])
+ check('blocked queue advice avoids repeated reloads','compatibility or connection role' in helper.sync_progress_advice(list(r.values())))
+ toc=wow/'Interface'/'AddOns'/'EPUGuild'/'EPUGuild.toc';toc.parent.mkdir(parents=True);toc.write_text('EventCreateBridge.lua\n',encoding='utf-8')
+ check('installed event module removes capability block',rows(local)['Local inbox staging']['status']=='WAIT')
+ payload['entries']=[{'id':'private-officer','kind':'status'}];feed()
+ check('non-officer connection flags unstageable officer action',rows(local)['Local inbox staging']['status']=='BLOCKED')
+ payload['officer']=True;feed()
+ check('signed officer role removes connection block',rows(local)['Local inbox staging']['status']=='WAIT')
+ payload['entries']=[{'id':x,'kind':'request'} for x in ids];payload.pop('officer');feed()
+ # Advice is a fixed privacy-safe interpretation, never interpolation of input detail.
+ baseline=[{'stage':name,'status':status,'detail':'PRIVATE CONTENT'} for name,status in [
+  ('Incoming cloud feed','VERIFIED'),('Local inbox staging','STAGED'),('Saved game handling','OBSERVED'),
+  ('Saved game export','OBSERVED'),('Local upload','WRITTEN'),('Bot receipt','ACKNOWLEDGED')]]
+ check('all recorded stages never imply live completion','not live end-to-end confirmation' in helper.sync_progress_advice(baseline))
+ cases=[('Incoming cloud feed','WAIT','incoming cloud feed'),('Local inbox staging','DISABLED','connection access'),
+        ('Local inbox staging','WAIT','local inbox staging'),('Saved game handling','PARTIAL','saved game handling'),
+        ('Saved game export','WAIT','saved game export'),('Local upload','WAIT','local upload'),('Bot receipt','WAIT','bot receipt')]
+ for stage,status,label in cases:
+  changed=[dict(row,status=status) if row['stage']==stage else dict(row) for row in baseline]
+  advice=helper.sync_progress_advice(changed)
+  check('next-step advice identifies '+label,advice.startswith('Next check: '+label+'.') and 'PRIVATE CONTENT' not in advice)
+ check('empty evidence gets setup advice','No current verified feed' in helper.sync_progress_advice([]))
+ check('formatted report leads with next check',helper.format_sync_progress([dict(row,status='WAIT') for row in baseline]).startswith('Next check: incoming cloud feed.'))
+ payload['entries']=[{'id':'private-malformed','kind':{}}];feed()
+ check('malformed action kind cannot crash or establish progress',rows(local)['Incoming cloud feed']['status']=='WAIT')
+ payload['entries']=[{'id':x,'kind':'request'} for x in ids]
  payload['enabled']=False;feed()
  check('disabled connection has an explicit staging state',rows(local)['Local inbox staging']['status']=='DISABLED')
  feed(seq=99)

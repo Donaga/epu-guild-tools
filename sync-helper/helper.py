@@ -93,7 +93,7 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
         minimum=minimum if type(minimum) is int and minimum>=0 else 0
         feed=bridge.verify(Path(folder)/'to-game.json',cfg['helper'],cfg['guild'],'feed',cfg['secret'],minimum)
         payload=feed['payload']; entries=payload.get('entries') or []
-        if not isinstance(entries,list) or len(entries)>2000 or any(not isinstance(e,dict) or not isinstance(e.get('id'),str) for e in entries):
+        if not isinstance(entries,list) or len(entries)>2000 or any(not isinstance(e,dict) or not isinstance(e.get('id'),str) or not isinstance(e.get('kind'),str) or e['kind'] not in bridge.KINDS for e in entries):
             raise ValueError('Invalid queue')
         ids={e['id'] for e in entries}
     except (OSError,ValueError,TypeError,KeyError,AttributeError):
@@ -111,9 +111,24 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
         owned={v for v in owned if isinstance(v,str)} if isinstance(owned,list) else set()
         staged=len(ids & owned)
         same=local.get('feed_sequence')==feed['sequence']
-        add('Local inbox staging','IDLE' if not ids else 'STAGED' if same and staged==len(ids) else 'WAIT',
-            ('No queued IDs in this feed.' if not ids else str(staged if same else 0)+' of '+str(len(ids))+' queued ID(s) have local staging records. '
-             +'WoW still needs login or /reload to read changed inbox files.'))
+        blocked=0
+        try:
+            toc=Path(wow)/'Interface'/'AddOns'/'EPUGuild'/'EPUGuild.toc'
+            modules=toc.read_text(encoding='utf-8').splitlines() if toc.exists() else []
+            officer=payload.get('officer') is True
+            blocked=sum(1 for e in entries if
+                (e.get('kind') in bridge.EVENT_MODULES and bridge.EVENT_MODULES[e['kind']] not in modules)
+                or (e.get('kind') in bridge.OFFICER_KINDS and not officer))
+        except (OSError,UnicodeError):
+            blocked=None
+        stage_status='IDLE' if not ids else 'BLOCKED' if blocked else 'STAGED' if same and staged==len(ids) else 'WAIT'
+        detail=('No queued IDs in this feed.' if not ids else str(staged if same else 0)+' of '+str(len(ids))+' queued ID(s) have local staging records. '
+                +'WoW still needs login or /reload to read changed inbox files.')
+        if blocked:
+            detail+=' '+str(blocked)+' queued action(s) cannot be staged with the installed event modules or this connection role. Ask the organiser to check addon compatibility and connection access; repeated reloads cannot fix that.'
+        elif blocked is None:
+            detail+=' Installed-module compatibility could not be checked.'
+        add('Local inbox staging',stage_status,detail)
     def names(value):return {v for v in value if isinstance(v,str)} if isinstance(value,list) else set()
     approved=names(cfg.get('characters')) & names(payload.get('characters'))
     exports=[]
@@ -151,8 +166,31 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
         'Latest upload has no receipt in this feed. Check both cloud clients and the organiser bot; do not assume a local write reached Discord.',feed['issued'] if ack else None)
     return rows
 
+def sync_progress_advice(rows):
+    """Fixed, shareable next steps from recorded stages, never live delivery proof."""
+    stages={r.get('stage'):r.get('status') for r in rows if isinstance(r,dict)}
+    if stages.get('Incoming cloud feed')!='VERIFIED':
+        return 'Next check: incoming cloud feed. Use Check setup, confirm both cloud apps and the organiser bot are running, then reopen this report. No current verified feed is available.'
+    status=stages.get('Local inbox staging')
+    if status=='DISABLED':
+        return 'Next check: connection access. The organiser disabled this helper. Ask them to review it; reloading WoW will not restore access.'
+    if status=='BLOCKED':
+        return 'Next check: addon compatibility or connection role. Some queued actions cannot be staged. Ask the organiser to review this connection and the installed addon before reloading.'
+    if status not in ('STAGED','IDLE'):
+        return 'Next check: local inbox staging. Start syncing and let the current check finish, then reopen this report. Saving WoW before staging cannot import these queued updates.'
+    if stages.get('Saved game handling') not in ('OBSERVED','IDLE'):
+        return 'Next check: saved game handling. When convenient, log into an approved character or /reload to import; a later /reload or logout saves the result. Nothing forces a reload, and saved receipts can include rejected actions.'
+    if stages.get('Saved game export')!='OBSERVED':
+        return 'Next check: saved game export. Use an approved character and save with /reload or logout when convenient; changes still in game memory are invisible to this helper.'
+    if stages.get('Local upload')!='WRITTEN':
+        return 'Next check: local upload. Start syncing after saving the approved game data and let a check finish. No upload is recorded for this connection yet.'
+    if stages.get('Bot receipt')!='ACKNOWLEDGED':
+        return 'Next check: bot receipt. Leave both cloud apps and the organiser bot running, then refresh this report. A local upload does not prove cloud delivery; another WoW reload alone cannot supply a bot receipt.'
+    return 'Recorded stages observed. This is a snapshot, not live end-to-end confirmation: newer Discord/game changes, rejected actions and individual Discord message edits remain unconfirmed.'
+
+
 def format_sync_progress(rows):
-    blocks=[]
+    blocks=[sync_progress_advice(rows)]
     for row in rows:
         at=row.get('at')
         when=('\nObserved timestamp: '+time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime(at))) if at is not None else '\nTimestamp: unavailable'
