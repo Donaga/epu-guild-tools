@@ -51,11 +51,21 @@ with tempfile.TemporaryDirectory() as folder,patch('time.time',return_value=NOW)
     rejected,_=bridge.merge_public(base,cfg)
     check('tampered unsigned context is rejected by actual bridge verification',WHO not in rejected.g.get('recipes',{}))
 
+for malformed in (23,{'profs':23},{'profs':{'Tailoring':{'items':23}}},{'profs':{'Tailoring':{'items':[30001],'spells':23}}}):
+    db=copy.deepcopy(DB);db['guilds'][GUILD]['recipes'][WHO]=malformed
+    check('Python malformed source record is explicit unknown '+str(malformed),not core.GuildData(db,GUILD).craft_material_plan(REQUEST)['known'])
+
+for field,value in [('state',{}),('state',[]),('reagents',23)]:
+    db=copy.deepcopy(DB);db['guilds'][GUILD]['recipes'][WHO]['profs']['Tailoring']['outputEvidence']['recipes']['item:30001'][field]=value
+    check('Python malformed proof field remains unknown '+field+str(value),not core.GuildData(db,GUILD).craft_material_plan(REQUEST)['known'])
+db=copy.deepcopy(DB);db['recipeClientContexts']=[CTX]
+check('Python malformed source-context map remains unknown',not core.GuildData(db,GUILD).craft_material_plan(REQUEST)['known'])
+
 # Execute only the actual callback definitions, never bot startup/config/login.
 source=(ROOT/'epu-discord'/'bot.py').read_text(encoding='utf-8');tree=ast.parse(source)
 selected=[]
 for node in tree.body:
-    if isinstance(node,ast.AsyncFunctionDef) and node.name in ('item_autocomplete','request_cmd','craft_cmd','bank_cmd'):
+    if isinstance(node,(ast.AsyncFunctionDef,ast.FunctionDef)) and node.name in ('item_autocomplete','request_cmd','craft_cmd','bank_cmd','request_embed'):
         node.decorator_list=[];node.returns=None
         for argument in (*node.args.posonlyargs,*node.args.args,*node.args.kwonlyargs):argument.annotation=None
         if node.args.vararg:node.args.vararg.annotation=None
@@ -64,6 +74,9 @@ for node in tree.body:
 class Choice:
     def __init__(self,**kw):self.__dict__.update(kw)
 class Embed(Choice):
+    def add_field(self,**kw):
+        if not hasattr(self,'fields'):self.fields=[]
+        self.fields.append(SimpleNamespace(**kw))
     def set_footer(self,**kw):self.footer=kw
 class Response:
     def __init__(self):self.messages=[]
@@ -78,7 +91,7 @@ class State:
 async def exercise():
     current=[core.GuildData(copy.deepcopy(DB),GUILD)];state=State();posted=[];flushed=[]
     async def post(*args):posted.append(args)
-    ns=dict(core=core,read_latest=lambda:current[0],state=state,flush_inbox=lambda:flushed.append(True),post_or_edit=post,cfg={'wowhead':'https://example.invalid'},app_commands=SimpleNamespace(Choice=Choice),discord=SimpleNamespace(Embed=Embed,Color=SimpleNamespace(blurple=lambda:0)))
+    ns=dict(STATUS_COLOR={},core=core,read_latest=lambda:current[0],state=state,flush_inbox=lambda:flushed.append(True),post_or_edit=post,cfg={'wowhead':'https://example.invalid'},app_commands=SimpleNamespace(Choice=Choice),discord=SimpleNamespace(Embed=Embed,Color=SimpleNamespace(blurple=lambda:0)))
     exec(compile(ast.fix_missing_locations(ast.Module(body=selected,type_ignores=[])),'actual-bot-material-callbacks','exec'),ns)
     def interaction():return SimpleNamespace(user=SimpleNamespace(id=1,display_name='Synthetic tester'),response=Response())
     with patch('time.time',return_value=NOW):
@@ -90,6 +103,8 @@ async def exercise():
         check('actual Discord craft callback explicitly labels unknown exact ingredients','UNKNOWN' in text and 'Linen Cloth x2' not in text)
         i=interaction();await ns['bank_cmd'](i,'linen');text=i.response.messages[0][0][0]
         check('actual Discord bank callback never relabels unknown as exact zero','UNKNOWN' in text and '0 available' not in text)
+        emb=ns['request_embed']('direct',dict(who='Tyler Baker',item=2589,qty=2,status='pending'),current[0])
+        check('actual persistent request embed exposes unknown restock instead of omitting it',any(f.name=='Available / restock quantity' and 'UNKNOWN' in f.value and 'manually' in f.value for f in emb.fields))
         current[0].item_names[2589]='Linen Cloth '+('x'*110)
         choices=await ns['item_autocomplete'](interaction(),'')
         check('actual 100-character autocomplete keeps uncertainty before a long item name',choices[0].name.startswith('Unknown availability') and len(choices[0].name)<=100)
