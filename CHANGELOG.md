@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.43.0
+
+- **The Windows sync helper updates itself.** Open this helper once to install a stable local copy and desktop shortcut. It checks this repository's latest published release on startup and every 30 minutes while running. Verified updates install when the window is minimized and the current sync has finished, or with **Restart to update**. A checkbox turns automatic checks off; **Check for updates** is available manually.
+- The shortcut and Windows startup entry keep the same local launcher path as versions change. You no longer need to open a new version folder. Private connection settings, sync receipts and Windows startup preferences are preserved.
+- Downloads must match the official release's SHA-256 digest and expected package/version. The new executable must pass its packaged health check and acknowledge successful GUI startup. If it fails, the launcher returns to the last working version and avoids repeatedly retrying the failed release. No Git, Python installation or administrator access is needed for volunteers.
+- Release builds now embed the helper's real version and test the packaged Windows launcher and Tk window in an isolated app home. The addon requires only `/reload` when updating from 0.42.0; no addon files were added.
+
 ## 0.42.0
 
 Fully restart WoW after updating: this release adds WorkflowTools.lua. Update the sync helper and Discord companion to use the new cloud test.

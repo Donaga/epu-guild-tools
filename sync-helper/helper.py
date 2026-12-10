@@ -1,8 +1,10 @@
 """EPU shared-folder helper: no Discord login or bot token required."""
 from pathlib import Path
 import argparse,json,os,subprocess,sys,threading,time,secrets
-if not getattr(sys,'frozen',False):sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'epu-discord'))
+if not getattr(sys,'frozen',False):
+    sys.path[:0]=[str(Path(__file__).resolve().parent),str(Path(__file__).resolve().parents[1]/'epu-discord')]
 import shared_bridge as bridge
+import app_update
 
 HOME=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'EPUGuildSync'
 def read(path):
@@ -71,7 +73,7 @@ def startup(enabled):
     import winreg
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run') as key:
         if enabled:
-            if getattr(sys,'frozen',False):args=[sys.executable,'--background']
+            if getattr(sys,'frozen',False):args=[str(HOME/app_update.EXE),'--background']
             else:
                 pythonw=Path(sys.executable).with_name('pythonw.exe')
                 args=[str(pythonw if pythonw.exists() else Path(sys.executable)),str(Path(__file__).resolve()),'--background']
@@ -79,11 +81,11 @@ def startup(enabled):
         else:
             try:winreg.DeleteValue(key,'EPU Guild Sync Helper')
             except FileNotFoundError:pass
-def gui(background=False):
+def gui(background=False,paused=False,launch_token=None,smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     saved=read(HOME/'config.json'); local=read(HOME/'state.json')
-    root=tk.Tk(); root.title('EPU Guild Sync Helper'); root.geometry('700x560'); root.minsize(650,540)
+    root=tk.Tk(); root.title('EPU Guild Sync Helper '+app_update.VERSION); root.geometry('700x650'); root.minsize(650,620)
     instance=None
     if sys.platform=='win32':
         import msvcrt
@@ -92,7 +94,7 @@ def gui(background=False):
         instance.seek(0)
         try:msvcrt.locking(instance.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:
-            instance.close();root.withdraw();messagebox.showinfo('Already running','The EPU sync helper is already running. Use its existing window.',parent=root);root.destroy();return
+            instance.close();root.withdraw();messagebox.showinfo('Already running','The EPU sync helper is already running. Use its existing window.',parent=root);root.destroy();return app_update.ALREADY_RUNNING
     frame=ttk.Frame(root,padding=20);frame.pack(fill='both',expand=True)
     ttk.Label(frame,text='Help keep the guild connected',font=('Segoe UI',15,'bold')).pack(anchor='w')
     ttk.Label(frame,text='Use a shared OneDrive or Google Drive folder. No Discord token is needed.',wraplength=600).pack(anchor='w',pady=(5,15))
@@ -110,6 +112,7 @@ def gui(background=False):
     ttk.Label(frame,textvariable=status,wraplength=600).pack(anchor='w',pady=(5,10))
     ttk.Label(frame,text='WoW imports updates at login or /reload. Your guild rank is unchanged.\nKeep this app running or minimized while you play.',wraplength=600).pack(anchor='w')
     running=False;busy=False;config=None; generation=0
+    checking_update=False;pending_update=None;restart_code=0
     buttons=ttk.Frame(frame);buttons.pack(fill='x',pady=(15,0))
     def stop():
         nonlocal running,generation
@@ -150,16 +153,91 @@ def gui(background=False):
     ttk.Button(buttons,text='Start syncing',command=start).pack(side='left')
     ttk.Button(buttons,text='Pause',command=stop).pack(side='left',padx=8)
     ttk.Button(buttons,text='Minimize',command=root.iconify).pack(side='right')
+    preferences=app_update.read(HOME/'update-settings.json')
+    automatic=tk.BooleanVar(value=preferences.get('automatic',True))
+    update_status=tk.StringVar(value='Version '+app_update.VERSION+' - automatic update checks every 30 minutes.')
+    ttk.Label(frame,textvariable=update_status,wraplength=600).pack(anchor='w',pady=(10,0))
+    def save_update_preference():
+        try:app_update.atomic(HOME/'update-settings.json',{'automatic':automatic.get()})
+        except OSError:update_status.set('Could not save the update preference; check local disk permissions.')
+    ttk.Checkbutton(frame,text='Keep this helper up to date automatically',variable=automatic,command=save_update_preference).pack(anchor='w')
+    update_buttons=ttk.Frame(frame);update_buttons.pack(fill='x',pady=(6,0))
+    def restart_for_update():
+        nonlocal restart_code
+        if not pending_update:return
+        if busy or root.grab_current() is not None:
+            update_status.set('Update ready; waiting for the current sync or dialog to finish.');return
+        try:
+            bridge.atomic(HOME/'state.json',local)
+            app_update.queue(HOME,pending_update,paused=not running,background=root.state()=='iconic')
+            restart_code=app_update.RESTART;root.destroy()
+        except (OSError,ValueError,KeyError):update_status.set('Could not prepare the update. The current helper keeps running; check again later.')
+    restart_button=ttk.Button(update_buttons,text='Restart to update',command=restart_for_update)
+    restart_button.pack(side='right');restart_button.state(['disabled'])
+    def update_complete(candidate,error):
+        nonlocal checking_update,pending_update
+        checking_update=False
+        if error:
+            update_status.set('Update check unavailable. Keeping this version; retry later.')
+            try:app_update.log(HOME,'Update check failed: '+error)
+            except OSError:pass
+        elif candidate:
+            pending_update=candidate;restart_button.state(['!disabled'])
+            update_status.set('Version '+candidate['version']+' is verified and ready. It installs when minimized, or choose Restart to update.')
+        else:update_status.set('Version '+app_update.VERSION+' - no newer verified helper is available.')
+    def update_work():
+        try:candidate=app_update.check(HOME,app_update.VERSION);error=None
+        except Exception as exc:candidate=None;error=type(exc).__name__
+        root.after(0,lambda:update_complete(candidate,error))
+    def check_updates():
+        nonlocal checking_update
+        if checking_update or pending_update:return
+        if not getattr(sys,'frozen',False) or '--managed' not in sys.argv:
+            update_status.set('Automatic app replacement is available in the installed Windows helper.');return
+        checking_update=True;update_status.set('Checking GitHub for a verified helper update...')
+        threading.Thread(target=update_work,daemon=True).start()
+    ttk.Button(update_buttons,text='Check for updates',command=check_updates).pack(side='left')
+    def update_tick():
+        if automatic.get():check_updates()
+        root.after(app_update.INTERVAL*1000,update_tick)
+    def apply_when_minimized():
+        if pending_update and automatic.get() and root.state()=='iconic' and not busy:restart_for_update()
+        root.after(1000,apply_when_minimized)
+    root.after(15000,update_tick)
+    root.after(1000,apply_when_minimized)
     root.after(100,tick)
-    if saved:root.after(200,start)
+    if saved and not paused:root.after(200,start)
     if background:root.after(300,root.iconify)
+    app_update.ready(HOME,launch_token)
+    if smoke:root.after(1000,root.destroy)
     try:root.mainloop()
     finally:
         if instance:instance.close()
-if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--background',action='store_true');parser.add_argument('--once',action='store_true');parser.add_argument('--config')
+    return restart_code
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--background',action='store_true');parser.add_argument('--paused',action='store_true')
+    parser.add_argument('--once',action='store_true');parser.add_argument('--config')
+    parser.add_argument('--managed',action='store_true');parser.add_argument('--launch-token')
+    parser.add_argument('--ui-smoke-test',action='store_true')
+    parser.add_argument('--health-check',action='store_true');parser.add_argument('--health-output')
     args=parser.parse_args()
+    if args.health_check:
+        import tkinter
+        if not args.health_output:return 1
+        app_update.atomic(Path(args.health_output),{'version':app_update.VERSION,'protocol':app_update.PROTOCOL})
+        return 0
     if args.once:
         config=read(args.config or HOME/'config.json');local=read(HOME/'state.json')
-        print(bridge.helper_cycle(config,local));bridge.atomic(HOME/'state.json',local)
-    else:gui(args.background)
+        print(bridge.helper_cycle(config,local));bridge.atomic(HOME/'state.json',local);return 0
+    if getattr(sys,'frozen',False) and not args.managed:
+        flags=(["--background"] if args.background else [])+(["--paused"] if args.paused else [])
+        if args.ui_smoke_test:flags.append("--ui-smoke-test")
+        return app_update.bootstrap(HOME,flags,shortcut=not args.ui_smoke_test)
+    return gui(args.background,args.paused,args.launch_token,args.ui_smoke_test) or 0
+
+if __name__=='__main__':
+    try:raise SystemExit(main())
+    except Exception:
+        app_update.log(HOME,'Helper startup failed.')
+        raise
