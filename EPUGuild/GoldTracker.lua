@@ -665,6 +665,7 @@ function ns.OpenGoldTracker()
       end
 
       Row({
+        { "XP history", 92, function() if ns.OpenXPHistory then ns.OpenXPHistory() end end },
         { "Session", 64, function() timeframe = "session" end, timeframe == "session" and "accent" or nil },
         { "Today", 58, function() timeframe = "today" end, timeframe == "today" and "accent" or nil },
         { "7 Days", 62, function() timeframe = "week" end, timeframe == "week" and "accent" or nil },

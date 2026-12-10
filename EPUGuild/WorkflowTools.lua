@@ -286,6 +286,7 @@ local commands={
  {"Donations","Guild donation history","open:donations"}, {"Crafters","Guild profession directory","open:crafters"},
  {"Recipes","Guild crafting recipes and materials","open:recipes"}, {"Projects","Guild material projects","open:projects"},
  {"Settings","Addon preferences and options","open:settings"}, {"Getting started","Member onboarding checklist","open:onboarding"},
+ {"XP history","Experience sources daily weekly monthly and leveling rates","xp"},
  {"Gold and budget","Spending income and weekly budget","gold"}, {"Rate bar","XP gold and profession session rates","bar settings"},
  {"Flight timer","Travel timer preview position and settings","flight"}, {"Chat and log windows","Pop-out chat XP loot and server logs","logs"},
  {"Zone guide","Dungeon entrances trainers and vendors","zone"}, {"Leveling advisor","Suggested zones dungeons and milestones","leveling"},

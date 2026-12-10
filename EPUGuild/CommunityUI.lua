@@ -35,6 +35,9 @@ local memberTools={
   {key="gold", title="Gold and budget", hint="Where your gold comes from and goes, by category, with a budget (/epu gold).",
     icon="Interface\\Icons\\INV_Misc_Coin_01", available=function() return ns.OpenGoldTracker~=nil end,
     open=function() ns.OpenGoldTracker() end},
+  {key="xphistory", title="XP history", hint="Experience by source, daily/weekly/monthly trends and this-login XP/hr (/epu xp).",
+    icon="Interface\\Icons\\INV_Misc_Book_09", available=function() return ns.OpenXPHistory~=nil end,
+    open=function() ns.OpenXPHistory() end},
   -- Group Finder players (LFGList.lua); hidden if that file isn't loaded.
   {key="lfglist", title="Group Finder players", hint="Everyone in the game's Group Finder search with the zone they're in; sort or filter by role and class, whisper or invite (/epu lfglist).",
     icon="Interface\\Icons\\INV_Misc_GroupLooking", available=function() return ns.OpenLFGList~=nil end,

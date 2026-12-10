@@ -30,7 +30,7 @@ def rejects(fn):
     return False
 
 
-TAG, SHA = 'v0.44.0', 'a'*40
+TAG, SHA = 'v0.45.0', 'a'*40
 class FakeGitHub:
     def __init__(self):
         self.source = SHA
@@ -47,7 +47,7 @@ class FakeGitHub:
         return copy.deepcopy(self.meta if self.meta['prerelease'] is False else self.stable)
     def changelog(self, source):
         assert source == self.source
-        return b'## 0.44.0\nExact pilot source notes\n'
+        return b'## 0.45.0\nExact pilot source notes\n'
     def upload(self, tag, paths):
         self.uploads.append([p.name for p in paths])
         for path in paths:
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
     root=Path(temporary)
     assets=root/'dist'
     assets.mkdir()
-    for name in release.expected_names('0.44.0'):
+    for name in release.expected_names('0.45.0'):
         (assets/name).write_bytes(('inert fixture '+name).encode())
     api=FakeGitHub()
     manifest=release.attach(api,TAG,SHA,assets)
@@ -78,8 +78,8 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
         other=FakeGitHub();other.meta.update(flags)
         check('nonpilot publication blocked '+str(flags),rejects(lambda:release.attach(other,TAG,SHA,assets)) and not other.uploads)
     check('source version mismatch is rejected', rejects(lambda:release.source_version('## Version: 0.43.0\n',TAG,SHA)))
-    check('suffix pilot tags are not silently relabeled', rejects(lambda:release.source_version('## Version: 0.44.0\n','v0.44.0-rc.1',SHA)))
-    check('matching numeric tag and source version accepted', release.source_version('## Version: 0.44.0\n',TAG,SHA) is None)
+    check('suffix pilot tags are not silently relabeled', rejects(lambda:release.source_version('## Version: 0.45.0\n','v0.45.0-rc.1',SHA)))
+    check('matching numeric tag and source version accepted', release.source_version('## Version: 0.45.0\n',TAG,SHA) is None)
     manifest_record=next(r for r in release.records(api.meta,TAG,True) if r['name']==release.MANIFEST)
     evidence=dict(schema=1,simulation=False,tag=TAG,source_commit=SHA,release_id=77,
         assets=manifest['assets'],gate_profile=manifest['gate_profile'],
@@ -132,11 +132,11 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
     check('promotion only flips same release metadata after exact evidence',api.promotions==[77] and api.meta['prerelease'] is False and receipt['prerelease'] is False)
     check('promotion retains IDs and bytes and never uploads or builds',api.meta['assets']==before and api.blobs==blob_before and len(api.uploads)==2)
     check('CurseForge notes are retained from exact pilot source', (root/'verified'/'CHANGELOG.md').read_bytes()==api.changelog(SHA))
-    addon=root/'verified'/'payload'/'EPUGuild-0.44.0.zip'
-    check('CurseForge accepts only retained stable addon bytes',cf.require_promotion(str(addon),'0.44.0',receipt) is None)
-    check('CurseForge refuses pilot receipt',rejects(lambda:cf.require_promotion(str(addon),'0.44.0',dict(receipt,prerelease=True))))
+    addon=root/'verified'/'payload'/'EPUGuild-0.45.0.zip'
+    check('CurseForge accepts only retained stable addon bytes',cf.require_promotion(str(addon),'0.45.0',receipt) is None)
+    check('CurseForge refuses pilot receipt',rejects(lambda:cf.require_promotion(str(addon),'0.45.0',dict(receipt,prerelease=True))))
     addon.write_bytes(b'rebuilt')
-    check('CurseForge refuses a rebuilt addon under the same version',rejects(lambda:cf.require_promotion(str(addon),'0.44.0',receipt)))
+    check('CurseForge refuses a rebuilt addon under the same version',rejects(lambda:cf.require_promotion(str(addon),'0.45.0',receipt)))
     # API adapter commands are inspected with an inert subprocess double.
     calls=[]
     with patch.object(release.subprocess,'run',side_effect=lambda args,**kw:(calls.append(args) or SimpleNamespace(returncode=0,stdout=b'{}'))):

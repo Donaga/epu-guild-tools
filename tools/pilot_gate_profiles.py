@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = {'v0.44.0': 'roadmap-0.44-v1'}
+PROFILES = {'v0.44.0': 'roadmap-0.44-v1', 'v0.45.0': 'roadmap-xp-0.45-v1'}
 ROADMAP_CHECKS = tuple(f'{group}{number:02d}' for group in 'ABCDE' for number in range(1, 13))
 REQUIRED_REVIEWS = ('E12',)
 EXCLUDED_SCOPES = {
