@@ -34,3 +34,10 @@ Root must chain the module wrappers rather than replacing them: MailMemberReques
 - Live WoW layout/text scaling, native inventory/mail behavior, real send failure/full bags, guild transport/mixed versions and stable rollout: **NOT RUN**.
 
 This is an offline UI/workflow candidate. Do not infer actual delivery, cross-client exclusivity or completed live validation from the mocked tests or queue states.
+
+## Publication evidence
+
+Implementation/test head: `7839fce18dd7893ede30371270935d2c58414a11`.
+Draft PR: [#165](https://github.com/Donaga/epu-guild-tools/pull/165), stacked on B02 `feat/advisory-delivery-claims` / PR #158.
+Worktree: `C:/Users/Owner/.codex/worktrees/roadmap-fulfillment-queue/epu-guild-tools`; branch `feat/fulfillment-queue-controls`.
+The following documentation-only commit records this evidence without changing tested modules. Requery current head/CI before root integration; integrate B02 first and preserve B08 mail warnings. Existing B07/B08/B02 and all other checkouts remain preserved. No live-client gate has been run.
