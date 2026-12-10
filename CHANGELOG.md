@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.45.1
+
+XP pilot follow-up, pending verification/publication.
+
+- Use verified region identity for Forever's realm-less characters; never show a blank scope label or assign unscoped historical XP to a guessed region.
+- Wrap and measure coverage/help text instead of clipping it. Space chart date labels using measured widths, keeping the final date without overlapping the previous label.
+- Gold/XP navigation switches between the two windows; existing unrelated windows remain alone.
+- Only existing Lua files change. Once 0.45.0 has been fully loaded, `/reload` can apply this code fix; the published 0.45.0 bytes are retained unchanged.
+
 ## 0.45.0
 
 Unreleased XP history candidate.

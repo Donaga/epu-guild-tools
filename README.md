@@ -4,7 +4,7 @@ Guild bank and guild helper tools for **E Pluribus Unum** on WoW: Forever.
 
 **Install/support:** start with the [current member, officer and sync-helper guide](docs/install-and-support.md).
 Published stable: **[0.43.3](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** (checked 2026-12-10).
-The **0.45.0 roadmap build is an unreleased candidate**. Candidate controls below and in development docs are not proof they are available in stable packages or have passed live WoW/volunteer installation checks.
+The **0.45.1 roadmap build is an unreleased candidate**. Candidate controls below and in development docs are not proof they are available in stable packages or have passed live WoW/volunteer installation checks.
 
 | Folder | What it is |
 |---|---|
@@ -106,4 +106,6 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 `tests/run_all.py gold` (or `helper`, `recipe`, etc.) runs matching suites, not the full release regression set. On Windows, also run `./tests/test_updater.ps1 -ScratchRoot $env:TEMP` for isolated staged-install/inbox-preservation checks. See [test and package verification](docs/install-and-support.md#developer-validation) for packaged-helper and live-client distinctions.
 
-0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.0 XP history candidate in this checkout is not published and is not part of that pilot.
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.1 XP history candidate in this checkout is not published and is not part of that pilot.
+
+The 0.45.0 pilot is already published; this checkout contains its 0.45.1 follow-up candidate.

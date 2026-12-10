@@ -1,6 +1,25 @@
 """XP UI controls use scoped model APIs and never act or publish in game."""
 from simcore import *
 SETUP='''__xp=100;__xpmax=1000;__xplvl=10;__realm='UI Realm';UnitXP=function()return __xp end;UnitXPMax=function()return __xpmax end;UnitLevel=function()return __xplvl end;GetRealmName=function()return __realm end'''
+# Per-fixture FontString spies: the generic stub cannot render wrapping. This
+# records actual style/anchor calls and simulates measured multi-line height only
+# inside the XP window. It does not modify the shared stubs or claim live pixels.
+SETUP += r"""
+local methods=getmetatable(UIParent);local oldHeight=methods.GetStringHeight
+methods.SetWordWrap=function(self,v)self.__xpWrap=v end
+methods.SetNonSpaceWrap=function(self,v)self.__xpNonSpace=v end
+methods.SetJustifyV=function(self,v)self.__xpVertical=v end
+methods.ClearAllPoints=function(self)self.__xpPoints={}end
+methods.SetPoint=function(self,...)self.__xpPoints=self.__xpPoints or {};self.__xpPoints[#self.__xpPoints+1]={...}end
+methods.GetStringHeight=function(self)
+ local parent=self;local inside=false
+ for i=1,8 do if parent==EPUGuildXPHistory then inside=true;break end;parent=parent and parent._parent;if not parent then break end end
+ if not inside then return oldHeight(self) end
+ local text=self:GetText();local width=math.max(1,self:GetWidth());local raw=self.__xpWrap and math.max(14,math.ceil(#text*6/width)*14) or 14
+ self.__xpRawHeight=raw;self.__xpMeasuredLimit=self._h
+ return self._h and self._h>0 and math.min(self._h,raw) or raw
+end
+"""
 A=Client('Chris Baker',setup=SETUP);clients[A.name]=A;tick(2)
 A.ex('''
 __nativeTrend,__nativeSummary,__nativeSession=__ns.GetXPTrend,__ns.GetXPSummary,__ns.GetXPSession
@@ -17,7 +36,7 @@ __ns.GetXPTrend=function(period,page,current)
  local start=__ns.Now()-count*3600-page*count*3600;local bins={}
  for i=1,count do
   local populated=(i==1 or __dense) and __mode~='empty';local values=populated and {quest=2000,kill=1000,exploration=500,other=500} or {quest=0,kill=0,exploration=0,other=0}
-  bins[i]={start=start+(i-1)*3600,finish=start+i*3600,total=populated and 4000 or 0,bySource=values,label='column '..i,available=true}
+  bins[i]={start=start+(i-1)*3600,finish=start+i*3600,total=populated and 4000 or 0,bySource=values,label=string.format('%02d Jan',i),available=true}
  end
  if __mode=='unknown' then bins[2].available=false;bins[2].total=nil;bins[2].bySource={};bins[2].coarse=true end
  return {start=start,finish=start+count*3600,buckets=bins,page=page,canOlder=__mode~='oldest',coarse=__mode=='unknown'}
@@ -25,7 +44,7 @@ end
 __ns.GetXPSummary=function(start,finish,current)
  __calls[#__calls+1]={api='summary',start=start,finish=finish,current=current,who=__ns.me,realm=GetRealmName()}
  local n=__mode=='empty' and 0 or (__dense and (finish-start)/3600 or 1)
- return {total=4000*n,bySource={quest=2000*n,kill=1000*n,exploration=500*n,other=500*n},coverage='Fixture observed totals only; unknown source remains unclassified.'}
+ return {total=4000*n,bySource={quest=2000*n,kill=1000*n,exploration=500*n,other=500*n},coverage=__longCoverage or 'Fixture observed totals only; unknown source remains unclassified.'}
 end
 __ns.GetXPSession=function()return {xp=500,seconds=600,rate=3000,eta=900,coverage='Fixture current-login coverage'}end
 function __xpText()local out={}for _,w in ipairs(EPUGuildXPHistory.pool.used)do if w.GetText then out[#out+1]=w:GetText()end end;return table.concat(out,' / ')end
@@ -109,6 +128,50 @@ check('gold tracker opens XP history through its actual button',A.ev('__xpFromGo
 check('XP navigation adds no outbound beyond existing main-window roster bootstrap',A.ev('__wire==__navigationWire and __ephemeral==0 and __chat==0 and __physical==0'))
 A.ex('EPUGuildXPHistory.selected=123;EPUGuildXPHistory:Hide();local hidden=EPUGuildXPHistory:GetScript("OnHide");if hidden then hidden(EPUGuildXPHistory)end;__callCount=#__calls;__ns.RefreshXPHistory()')
 check('hidden public refresh avoids model queries and clears sticky selection',A.ev('#__calls==__callCount and EPUGuildXPHistory.selected==nil'))
+# Live-pilot screenshot regressions: text wrapping, date labels and scope.
+A.ex("__ns.GetXPTrend=__mockTrend;__ns.GetXPSummary=__mockSummary;__ns.GetXPSession=__mockSession;__mode='normal';__dense=true;__longCoverage=string.rep('WRAPFIX coverage must remain readable without truncation. ',12);__ns.cdb={xpHistoryView={version=1,period='month',all=false}};__ns.OpenXPHistory()")
+A.ex("""
+function __xpFindText(part)for _,f in ipairs(EPUGuildXPHistory.pool.used)do if f.GetText and f:GetText():find(part,1,true)then return f end end end
+__coverage=__xpFindText('WRAPFIX');__footer=__xpFindText('Totals use observed XP changes.')
+function __xpXLabels()
+ local out={};for _,f in ipairs(__xpChart().epuPool.used)do if f.epuPoolKind=='font:10:x-label'then out[#out+1]=f end end
+ table.sort(out,function(a,b)return (a.xpPlotLeft or -1)<(b.xpPlotLeft or -1)end);return out
+end
+function __xpLabelBounds()
+ local labels=__xpXLabels();if #labels<2 or #labels>=31 then return false end
+ for i,f in ipairs(labels)do
+  local left,right=f.xpPlotLeft,f.xpPlotRight;local anchor=f.__xpPoints and f.__xpPoints[#f.__xpPoints]
+  if not left or not right or left<0 or right>660 or right-left+0.01<f:GetStringWidth() or f.__xpWrap~=false then return false end
+  if not anchor or anchor[1]~='TOPLEFT' or math.abs(anchor[4]-left)>0.01 or math.abs(f:GetWidth()-(right-left))>0.01 then return false end
+  if i>1 and labels[i-1].xpPlotRight+6>left+0.01 then return false end
+ end
+ return true
+end
+""")
+check('long coverage and footer explicitly enable wrapping and top alignment',A.ev('__coverage and __footer and __coverage.__xpWrap==true and __coverage.__xpNonSpace==true and __coverage.__xpVertical=="TOP" and __footer.__xpWrap==true and __footer.__xpNonSpace==true and __footer.__xpVertical=="TOP"'))
+check('wrapped coverage measures without a fixed height then allocates every line',A.ev('__coverage.__xpMeasuredLimit==0 and __coverage.__xpRawHeight>14 and __coverage:GetHeight()==__coverage.__xpRawHeight'))
+check('wrapped footer is not squeezed into a one-line row',A.ev('__footer.__xpMeasuredLimit==0 and __footer:GetHeight()==__footer.__xpRawHeight and __footer:GetHeight()>14'))
+A.ex("__afterCoverage=__xpFindText('XP by source -');__coverageY=__coverage.__xpPoints[#__coverage.__xpPoints][3];__afterY=__afterCoverage.__xpPoints[#__afterCoverage.__xpPoints][3]")
+check('content after long coverage starts below its measured wrapped row',A.ev('__afterY<=__coverageY-__coverage:GetHeight()-8'))
+check('thirty-one-day chart has measured non-overlapping bounded date labels',A.ev('#__xpHits()==31 and __xpLabelBounds()'))
+check('month-end dates do not run together and last day remains legible',A.ev('__xpXLabels()[#__xpXLabels()]:GetText()=="31 Jan" and __xpXLabels()[1]:GetText()=="01 Jan"'))
+A.ex("__mode='empty';__dense=false;EPUGuildXPHistory:Refresh();__ticks={};for _,f in ipairs(__xpChart().epuPool.used)do if f.epuPoolKind=='font:10:y-label'then __ticks[#__ticks+1]=tonumber((f:GetText():gsub(',','')))end end;table.sort(__ticks)")
+check('empty graph axis has distinct useful ticks instead of zero zero one',A.ev('#__ticks==3 and __ticks[1]==0 and __ticks[2]>0 and __ticks[3]>=10 and __ticks[1]<__ticks[2] and __ticks[2]<__ticks[3]'))
+A.ex("__mode='normal';__longCoverage=nil;__realm='';__regional=__ns.RegionalNames;__ns.RegionalNames=function()return true end;GetCurrentRegion=function()return 1 end;__ns.cdb={xpHistoryView={version=1,period='week',all=false}};__ns.db.xpHistory={schema=1,entries={{t=__ns.Now()-10,who=__ns.me,realm='',xp=777,source='other'}},hourly={},daily={},gaps={}};__legacyRow=__ns.Canonical(__ns.db.xpHistory.entries[1]);__ns.OpenXPHistory();__scopeKey,__scopeLabel,__scopeKnown=__ns.GetXPHistoryScope()")
+check('blank realm uses the actually reported region with a nonblank heading',A.ev('__scopeKnown and __scopeKey=="@region:1" and __scopeLabel=="Region 1"') and 'Region 1 -' in A.ev('__xpText()'))
+check('legacy unknown-scope history is disclosed separately from regional totals','777 earlier XP has no verified region/realm' in A.ev('__xpText()') and A.ev('__legacyRow==__ns.Canonical(__ns.db.xpHistory.entries[1])'))
+A.ex("__xpClick('This character')")
+check('regional all-alt control is labelled by region rather than a blank realm',A.ev('__xpButton("All alts (region)")~=nil and not __lastCall("trend").current'))
+A.ex("GetCurrentRegion=nil;__ns.OpenXPHistory();__unknownKey,__unknownLabel,__unknownKnown=__ns.GetXPHistoryScope()")
+check('missing realm and region stays unknown without assigning legacy XP',A.ev('__unknownKey=="" and not __unknownKnown and __legacyRow==__ns.Canonical(__ns.db.xpHistory.entries[1])') and 'Unknown scope -' in A.ev('__xpText()'))
+A.ex("__ns.RegionalNames=__regional;__realm='UI Realm';__mode='normal';__dense=true;__longCoverage=string.rep('WRAPFIX final long coverage ',18);__ns.cdb={xpHistoryView={version=1,period='month',all=false}};__ns.OpenXPHistory();EPUGuildXPHistory:Refresh();__layoutMade=EPUGuildXPHistory.pool:Made();__layoutFrames=#__frames;for i=1,25 do EPUGuildXPHistory:Refresh()end")
+check('actual wrapped text and sparse labels retain bounded pools over twenty-five refreshes',A.ev('EPUGuildXPHistory.pool:Made()==__layoutMade and #__frames==__layoutFrames and __xpLabelBounds()'))
+A.ex("__xpClick('Gold tracker')")
+check('XP to Gold switches windows instead of stacking both',A.ev('EPUGuildGoldTracker:IsShown() and not EPUGuildXPHistory:IsShown()'))
+A.ex("__back=nil;for _,b in ipairs(EPUGuildGoldTracker.pool.used)do if b.GetText and b:GetText()=='XP history' and b:GetScript('OnClick')then __back=b;break end end;assert(__back);__back:Click()")
+check('Gold to XP switches back without retaining a stacked Gold window',A.ev('EPUGuildXPHistory:IsShown() and not EPUGuildGoldTracker:IsShown()'))
+A.ex("EPUGuildXPHistory:Hide();__ns.OpenGoldTracker();__back=nil;for _,b in ipairs(EPUGuildGoldTracker.pool.used)do if b.GetText and b:GetText()=='XP history' and b:GetScript('OnClick')then __back=b;break end end;__realXP=__ns.OpenXPHistory;__ns.OpenXPHistory=function()end;__back:Click();__ns.OpenXPHistory=__realXP")
+check('missing actual XP display never closes a working Gold window',A.ev('EPUGuildGoldTracker:IsShown() and not EPUGuildXPHistory:IsShown()'))
 check('UI fixture produces no event handler errors',(A.ev('__errors') or 0)==0)
 # Real native event case: actual ledger after an authoritative UnitXP delta.
 B=Client('Tyler Baker',setup=SETUP);clients[B.name]=B

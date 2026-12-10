@@ -15,7 +15,32 @@ local function Integer(v,max) local n=Number(v,max);if n and n%1==0 then return 
 local function Text(v,max) if Public(v) and type(v)=="string" and #v>0 and #v<=(max or 200) then return v end end
 local function Wall() return Integer(ns.Now and ns.Now() or time(),1e12) end
 local function Mono() return Number(GetTime and GetTime(),1e12) end
-local function Context() local who=Text(ns.me,100);local realm=GetRealmName and Text(GetRealmName(),200);if who then return who,realm or "" end end
+-- Forever has region-wide names and may expose no realm. A reported region
+-- is a typed scope, never a guessed assignment of earlier unscoped history.
+function ns.GetXPHistoryScope()
+ local regional=false;local modeAPI=ns.RegionalNames
+ if not Public(modeAPI) or modeAPI~=nil and type(modeAPI)~="function" then return "","Unknown scope",false end
+ if type(modeAPI)=="function" then
+  local ok,value=pcall(modeAPI)
+  if not ok or not Public(value) or type(value)~="boolean" then return "","Unknown scope",false end
+  regional=value
+ end
+ if regional then
+  local regionAPI=GetCurrentRegion
+  if not Public(regionAPI) or regionAPI~=nil and type(regionAPI)~="function" then return "","Unknown scope",false end
+  if type(regionAPI)=="function" then
+   local ok,value=pcall(regionAPI);local id=ok and Integer(value,5)
+   if id and id>=1 then return "@region:"..id,"Region "..id,true end
+   return "","Unknown scope",false
+  end
+ end
+ if type(GetRealmName)=="function" then
+  local ok,value=pcall(GetRealmName);local realm=ok and Text(value,200)
+  if realm and realm:find("%S") and not realm:find("%c") then return realm,realm,true end
+ end
+ return "","Unknown scope",false
+end
+local function Context() local who=Text(ns.me,100);if who then local key=ns.GetXPHistoryScope();return who,key end end
 local function DB()
  if type(ns.db)~="table" then return nil,"XP saved data is not ready." end
  local db=ns.db.xpHistory
@@ -217,12 +242,12 @@ ns.On("PLAYER_LOGOUT",function() Capture("player");if DB() then for _,g in ipair
 local function Empty()
  local out={};for _,c in ipairs(categories) do out[c.id]=0 end;return out
 end
-function ns.GetXPSummary(since,untilTime,thisChar)
+local function Summary(since,untilTime,thisChar,scopeOverride)
  local result={total=0,bySource=Empty(),coarse=false,unobserved=0};local db,why=DB()
  if not db then result.available=false;result.coverage=why;return result end
  Flush();Maintain(db)
  since=Number(since) or 0;untilTime=Number(untilTime) or 1e12
- local who,realm=Context();realm=realm or "";thisChar=thisChar~=false
+ local who,realm=Context();if scopeOverride~=nil then realm=scopeOverride end;realm=realm or "";thisChar=thisChar~=false
  local function Relevant(r,w) return r==realm and (not thisChar or w==who) end
  local function Include(totals)
   for r,chars in pairs(totals) do for w,cats in pairs(chars) do if Relevant(r,w) then
@@ -235,10 +260,14 @@ function ns.GetXPSummary(since,untilTime,thisChar)
  for ds,b in pairs(db.gaps) do if ds<untilTime and b.finish>since then for r,chars in pairs(b.totals) do for w,v in pairs(chars) do if Relevant(r,w) then result.unobserved=result.unobserved+v.count end end end end end
  result.coverage=result.partialDaily and "Daily summaries overlap this range; exact sub-day XP is unavailable." or result.coarse and "Includes retained summaries; raw award timestamps are unavailable for archived XP." or "Observed UnitXP gains only; unclassified XP has no proven source."
  if result.unobserved>0 then result.coverage=result.coverage.." Unobserved baseline intervals: "..result.unobserved.."." end
- if realm=="" then result.coverage=result.coverage.." Realm is unknown; only the separate unknown-realm history is shown." end
+ if realm=="" then
+  result.coverage=result.coverage..(scopeOverride=="" and " Unscoped history only: region/realm identity was not observed; these gains stay separate." or " Region/realm scope is unknown; only separate unscoped history is shown.")
+ end
  if result.pending then result.coverage=result.coverage.." Source evidence may reconcile for up to 3 seconds." end
  return result
 end
+function ns.GetXPSummary(since,untilTime,thisChar) return Summary(since,untilTime,thisChar) end
+function ns.GetXPUnscopedSummary(since,untilTime,thisChar) return Summary(since,untilTime,thisChar,"") end
 function ns.GetXPSession()
  Current();local s=session;local out={xp=s and s.xp or 0,seconds=0,rate=0,coverage="Current login's observed XP only."}
  if s then out.seconds=math.max(0,(s.ended or Mono() or s.start)-s.start);out.rate=out.seconds>0 and out.xp*3600/out.seconds or 0
