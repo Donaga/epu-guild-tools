@@ -74,3 +74,26 @@ Completed one independent bounded slice, **D01**, in its own checkout/branch:
 - No live WoW smoke, merge, release, CurseForge upload, installed-addon update, bot configuration change or volunteer rollout occurred. Both PRs remain candidates pending recorded live validation.
 
 This adds one implementation candidate to the seven in PR #117: **eight candidates across two draft PRs**, not eight shipped improvements. E06 remains checklist preparation only. The next bounded session may tackle E02 or E03, keeping changes independent and preserving the review gates.
+
+
+## 06:00 continuation - E02 helper-side progress slice
+
+Started approximately 06:01 Eastern on 2026-12-10. Latest main remained `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64`. PR #117 was draft/open at `0c754aa7f24c4936de157bc1e378131089d5fb42` and PR #118 at `5b762fa586429a8924c40083f954fb825e5b736a`; each had all six exact-head checks successful before new work began.
+
+Completed a bounded **partial E02** slice:
+
+- Checkout: `C:/Users/Owner/.codex/worktrees/roadmap-sync-progress/epu-guild-tools`.
+- Branch: `feat/helper-sync-progress`.
+- Draft [PR #119](https://github.com/Donaga/epu-guild-tools/pull/119), **stacked on `feat/roadmap-foundation` / PR #117**, not an independent merge against main.
+- Final source head for this session: `02ddd69242ed9e18be85ae2e85c40ab57193a4d1`.
+- New **Sync progress** button combines seven recorded stages: signed bot queue, feed verification, local staging, saved game handling, approved saved export, local upload and signed bot receipt. Shows UTC observation timestamps and ages; incomplete handling is WAIT/PARTIAL.
+- Uses existing records only. The view does not write shared files, contact Discord, import data, reload the game, grant permissions or change the signed bridge protocol.
+- Explicit proof limits: bot queues are feed snapshots; local writes do not prove cloud delivery; saved handling can include rejected/stale actions and is not proof of every revision/outcome; a bot upload receipt does not prove a Discord message edit.
+- Local state must match the selected connection before the GUI uses old staging/upload receipts. Reports omit names, IDs, message contents, private paths and keys.
+- **20 new isolated progress/signature/privacy/read-only/connection-binding checks pass**. Existing helper diagnostics, updater failure/redaction and actual display-free Tk callback tests pass; shared bridge regressions pass.
+- Final-source GitHub runs: 48532450351 (push) / 48532462050 (pull request), pending at this log revision. Check exact final head before the report; earlier successful heads do not prove this one.
+- Live GUI/WoW/native cloud-provider checks NOT RUN. No merge, stable release, installed application update, private-config change or volunteer rollout.
+
+**E02 is not complete**: this helper-side snapshot view does not add an in-game/guild-wide live timeline or new central Discord application receipts. Current total remains **eight implementation candidates plus one partial E02 slice across three draft PRs**; none is a shipped roadmap improvement. E06 remains checklist preparation only.
+
+This is the second and final scheduled overnight build session. Do not extend the overnight schedule. The separate 08:00 report should verify all three PRs/current checks and explain remaining live gates before any stable promotion.
