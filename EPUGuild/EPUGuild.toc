@@ -94,3 +94,5 @@ ReloadAdvice.lua
 ReloadAdviceUI.lua
 Walkthroughs.lua
 WalkthroughsUI.lua
+RestockTargets.lua
+RestockTargetsUI.lua
