@@ -461,28 +461,83 @@ end
 
 -- Trend buckets use exclusive end times, just like the summary. Calendar days
 -- are constructed at local midnight rather than assuming every day is 24 hours.
-function ns.GoldTrendBins(period, charOnly, now)
-  now=now or time()
+function ns.GoldTrendBins(period, charOnly, now, page)
+  now=SafeNum(now) or time()
+  if now~=now or now<0 or now==math.huge then now=time() end
   local hourly=period=="day"
   local count=hourly and 24 or period=="month" and 30 or 7
-  local out={}
-  local current=date("*t",now); current.min,current.sec=0,0
-  local hourStart=time(current)
-  for offset=count-1,0,-1 do
-    local startAt,endAt
-    if hourly then startAt=hourStart-offset*3600; endAt=startAt+3600
-    else
-      local d=date("*t",now); d.day=d.day-offset; d.hour,d.min,d.sec,d.isdst=0,0,0,nil
-      startAt=time(d)
-      local nextDay=date("*t",startAt); nextDay.day=nextDay.day+1; nextDay.isdst=nil
-      endAt=time(nextDay)
-    end
-    local sum=ns.GetGoldSummary(startAt,charOnly,endAt)
-    out[#out+1]={starts=startAt,ends=endAt,inc=sum.income,exp=sum.expense,net=sum.net,
-      transferIn=sum.transferIn,transferOut=sum.transferOut,
-      label=date(hourly and "%H" or count==7 and "%a" or "%d",startAt)}
+  page=SafeNum(page) or 0
+  if page~=page or page<0 or page==math.huge then page=0 end
+  page=math.floor(page)
+  local records,err=ns.GoldHistoryExportRows(charOnly)
+  local earliest
+  for _,r in ipairs(records or {}) do
+    if r.starts>=0 and r.starts<=now and (not earliest or r.starts<earliest) then earliest=r.starts end
   end
-  return out
+  local function Bounds(p,offset)
+    if hourly then
+      -- Storage hours are epoch-aligned, including clients with half-hour zones.
+      local starts=now-now%3600-(p*count+offset)*3600
+      assert(starts>=0)
+      return starts,starts+3600
+    end
+    local d=date("*t",now);d.day=d.day-p*count-offset;d.hour,d.min,d.sec,d.isdst=0,0,0,nil
+    local starts=time(d)
+    assert(type(starts)=="number" and starts>=0)
+    local nextDay=date("*t",starts);nextDay.day=nextDay.day+1;nextDay.isdst=nil
+    local ends=time(nextDay);assert(type(ends)=="number" and ends>starts)
+    return starts,ends
+  end
+  local valid,first=pcall(Bounds,0,count-1)
+  if not valid then return {},{page=0,canNewer=false,canOlder=false,error="This client cannot represent the requested date range."} end
+  local limit=earliest and math.max(0,math.ceil((first-earliest)/(count*(hourly and 3600 or 86400)))+2) or 0
+  page=math.min(page,limit)
+  while page>0 do
+    local ok,previous=pcall(Bounds,page-1,count-1)
+    if not ok or previous>earliest then break end
+    page=page-1
+  end
+  local out,meta={},{page=page,earliest=earliest,canNewer=page>0,canOlder=false,error=err,ignoredFuture=0}
+  for offset=count-1,0,-1 do
+    local ok,startAt,endAt=pcall(Bounds,page,offset)
+    if not ok or not startAt or not endAt then
+      meta.error="This client cannot represent that historical date range. Choose Current period."
+      return {},meta
+    end
+    out[#out+1]={starts=startAt,ends=endAt,inc=0,exp=0,net=0,transferIn=0,transferOut=0,
+      available=records~=nil,coverage=records and "no_records" or "invalid_data",precision={},
+      label=date(hourly and (date("%M",startAt)=="00" and "%H" or "%H:%M") or count==7 and "%a" or "%d",startAt)}
+  end
+  meta.starts,meta.ends=out[1].starts,out[#out].ends
+  meta.canOlder=earliest~=nil and earliest<meta.starts
+  for _,r in ipairs(records or {}) do
+    if r.starts>now then meta.ignoredFuture=meta.ignoredFuture+1
+    else
+      for _,bin in ipairs(out) do
+        local overlap=r.ends and r.starts<bin.ends and r.ends>bin.starts or not r.ends and r.starts>=bin.starts and r.starts<bin.ends
+        if overlap then
+          bin.precision[r.precision]=true
+          if r.ends and (r.starts<bin.starts or r.ends>bin.ends) then
+            bin.available=false;bin.coverage="coarse_overlap"
+          else
+            if bin.coverage=="no_records" then bin.coverage="recorded" end
+            if r.transfer then bin.transferIn=bin.transferIn+r.income;bin.transferOut=bin.transferOut+r.expense
+            else bin.inc=bin.inc+r.income;bin.exp=bin.exp+r.expense end
+          end
+        end
+      end
+    end
+  end
+  meta.unavailable,meta.noRecords=0,0
+  for _,bin in ipairs(out) do
+    if not bin.available then
+      bin.knownInc,bin.knownExp=bin.inc,bin.exp
+      bin.inc,bin.exp,bin.net,bin.transferIn,bin.transferOut=nil,nil,nil,nil,nil
+      meta.unavailable=meta.unavailable+1
+    else bin.net=bin.inc-bin.exp end
+    if bin.coverage=="no_records" then meta.noRecords=meta.noRecords+1 end
+  end
+  return out,meta
 end
 local function ExactMoney(n)
   local sign=n<0 and "-" or ""
@@ -496,13 +551,23 @@ local function TrendTooltip(hit)
   GameTooltip:SetText(date("%a %b %d, %Y %H:%M %Z",d.starts))
   GameTooltip:AddLine("Until "..date("%b %d %H:%M %Z",d.ends).." (local time)",.7,.7,.7)
   GameTooltip:AddLine(d.all and "All alts on this realm" or "This character",.8,.8,.8)
+  if not d.available then
+    GameTooltip:AddLine("Exact amounts unavailable for this bucket.",1,.82,0,true)
+    GameTooltip:AddLine(d.coverage=="coarse_overlap" and "A stored hour/day crosses this range. It cannot be split or repeated as finer history; use a wider period." or "Saved history could not be read safely; keep the data and ask for help.",.8,.8,.8,true)
+    GameTooltip:Show();return
+  end
+  local precision={}
+  if d.precision.transaction then precision[#precision+1]="retained transactions" end
+  if d.precision.hour then precision[#precision+1]="hourly summaries" end
+  if d.precision.day then precision[#precision+1]="daily archive" end
+  GameTooltip:AddLine(#precision>0 and ("Recorded sources: "..table.concat(precision,", ")) or "No saved observations for this bucket; coverage is unknown.",.7,.7,.7,true)
   GameTooltip:AddLine("Gold in: "..ExactMoney(d.inc),.29,.87,.50)
   GameTooltip:AddLine("Gold out: "..ExactMoney(d.exp),1,.42,.42)
   GameTooltip:AddLine("Net: "..(d.net>0 and "+" or "")..ExactMoney(d.net),1,1,1)
   if d.transferIn>0 or d.transferOut>0 then
     GameTooltip:AddLine("Transfers excluded: "..ExactMoney(d.transferIn).." in / "..ExactMoney(d.transferOut).." out",.7,.7,.7)
   end
-  if d.inc==0 and d.exp==0 then GameTooltip:AddLine("No recorded income or spending",.7,.7,.7) end
+  if d.inc==0 and d.exp==0 then GameTooltip:AddLine("No recorded income or spending; this does not prove no activity.",.7,.7,.7,true) end
   if d.ends>time() then GameTooltip:AddLine("Current period: totals so far",1,.82,0) end
   GameTooltip:Show()
 end
@@ -553,6 +618,7 @@ function ns.OpenGoldTracker()
           local btn = pool:Button(it[1], it[2], 22, it[4])
           btn:SetPoint("TOPLEFT", x, y)
           btn:SetScript("OnClick", function() it[3](); win:Refresh() end)
+          if it[5]~=nil then btn:SetEnabled(it[5]) end
           x = x + it[2] + 6
         end
         y = y - 28
@@ -570,7 +636,7 @@ function ns.OpenGoldTracker()
         { "7 Days", 62, function() timeframe = "week" end, timeframe == "week" and "accent" or nil },
         { "30 Days", 66, function() timeframe = "month" end, timeframe == "month" and "accent" or nil },
         { "All", 44, function() timeframe = "all" end, timeframe == "all" and "accent" or nil },
-        { scopeAll and "All Alts" or "This Char", 82, function() scopeAll = not scopeAll end },
+        { scopeAll and "All Alts" or "This Char", 82, function() scopeAll = not scopeAll; win.goldTrendPage=0 end },
         { "Graph: " .. graphMode, 84, function()
           local modes = { "both", "bar", "pie", "off" }
           local idx = 1
@@ -705,13 +771,23 @@ function ns.OpenGoldTracker()
         if trendPeriod~="day" and trendPeriod~="month" then trendPeriod="week" end
         Heading("Gold trend (Green = In, Red = Out)")
         Row({
-          { "24 hours", 80, function() db.trendPeriod="day" end, trendPeriod=="day" and "accent" or nil },
-          { "7 days", 72, function() db.trendPeriod="week" end, trendPeriod=="week" and "accent" or nil },
-          { "30 days", 76, function() db.trendPeriod="month" end, trendPeriod=="month" and "accent" or nil },
+          { "24 hours", 80, function() db.trendPeriod="day";win.goldTrendPage=0 end, trendPeriod=="day" and "accent" or nil },
+          { "7 days", 72, function() db.trendPeriod="week";win.goldTrendPage=0 end, trendPeriod=="week" and "accent" or nil },
+          { "30 days", 76, function() db.trendPeriod="month";win.goldTrendPage=0 end, trendPeriod=="month" and "accent" or nil },
         })
-        local dayTotals=ns.GoldTrendBins(trendPeriod,not scopeAll)
+        local dayTotals,range=ns.GoldTrendBins(trendPeriod,not scopeAll,nil,win.goldTrendPage)
+        win.goldTrendPage=range.page
+        Row({
+          { "Previous period", 116, function() win.goldTrendPage=range.page+1 end, nil, range.canOlder },
+          { "Current period", 112, function() win.goldTrendPage=0 end, nil, range.canNewer },
+          { "Next period", 104, function() win.goldTrendPage=math.max(0,range.page-1) end, nil, range.canNewer },
+        })
+        local rangeLabel=pool:Font(10,C.muted,"trend-range")
+        rangeLabel:SetPoint("TOPLEFT",0,y)
+        rangeLabel:SetText(range.error or (date("%b %d %Y %H:%M",range.starts).." to "..date("%b %d %Y %H:%M",range.ends).." (local time)"))
+        y=y-20
         local maxDay=1
-        for _,d in ipairs(dayTotals) do maxDay=math.max(maxDay,d.inc,d.exp) end
+        for _,d in ipairs(dayTotals) do maxDay=math.max(maxDay,d.inc or 0,d.exp or 0) end
         local trendBox, trendPool = pool:Frame("trend")
         trendBox:SetSize(480, 96)
         trendBox:SetPoint("TOPLEFT", 0, y)
@@ -722,20 +798,21 @@ function ns.OpenGoldTracker()
           local step=464/#dayTotals
           local barW=math.min(16,(step-5)/2)
           local gx = 8 + (i - 1) * step + (step-2*barW-2)/2
-          local incH = dt.inc > 0 and math.max(3, math.floor((dt.inc / maxDay) * 64)) or 2
-          local expH = dt.exp > 0 and math.max(3, math.floor((dt.exp / maxDay) * 64)) or 2
+          local inc,exp=dt.inc or 0,dt.exp or 0
+          local incH = inc > 0 and math.max(3, math.floor((inc / maxDay) * 64)) or 2
+          local expH = exp > 0 and math.max(3, math.floor((exp / maxDay) * 64)) or 2
           local incBar = trendPool:Texture("ARTWORK", "in")
-          incBar:SetColorTexture(0.29, 0.87, 0.50, dt.inc > 0 and 0.95 or 0.2)
+          incBar:SetColorTexture(0.29, 0.87, 0.50, dt.available and (inc > 0 and 0.95 or 0.2) or 0)
           incBar:SetSize(barW, incH)
           incBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx, 22)
           local expBar = trendPool:Texture("ARTWORK", "out")
-          expBar:SetColorTexture(1.00, 0.42, 0.42, dt.exp > 0 and 0.95 or 0.2)
+          expBar:SetColorTexture(1.00, 0.42, 0.42, dt.available and (exp > 0 and 0.95 or 0.2) or 0)
           expBar:SetSize(barW, expH)
           expBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx + barW + 2, 22)
           local dLbl = trendPool:Font(10, C.muted)
           dLbl:SetPoint("BOTTOM", trendBox, "BOTTOMLEFT", gx + barW + 1, 5)
           local every=trendPeriod=="day" and 3 or trendPeriod=="month" and 5 or 1
-          dLbl:SetText((i==1 or i==#dayTotals or (i-1)%every==0) and dt.label or "")
+          dLbl:SetText(not dt.available and "?" or (i==1 or i==#dayTotals or (i-1)%every==0) and dt.label or "")
           local hit=trendPool:Frame("trend-hit")
           hit:SetSize(step,96)
           hit:SetPoint("BOTTOMLEFT",trendBox,"BOTTOMLEFT",8+(i-1)*step,0)
@@ -748,8 +825,9 @@ function ns.OpenGoldTracker()
         end
         local hint=pool:Font(10,C.muted,"trend-hint")
         hint:SetPoint("TOPLEFT",0,y-98)
-        hint:SetText("Hover or click a column for exact amounts. Local time; transfers excluded.")
-        y = y - 120
+        hint:SetText("Hover/click for sources and coverage. ? = finer totals unavailable; blank buckets do not prove no activity.\nLocal time; transfers excluded. "..(range.noRecords or 0).." buckets without saved observations."
+          ..((range.ignoredFuture or 0)>0 and (" "..range.ignoredFuture.." future-dated records excluded.") or ""))
+        y = y - 136
       end
 
       Heading("Export saved history")
