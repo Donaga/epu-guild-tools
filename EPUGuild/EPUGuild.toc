@@ -97,7 +97,6 @@ ReloadAdvice.lua
 ReloadAdviceUI.lua
 Walkthroughs.lua
 WalkthroughsUI.lua
-<<<<<<< HEAD
 MentorMatching.lua
 MentorMatchingUI.lua
 PersonalInventoryUI.lua
@@ -111,7 +110,8 @@ TrainingPlannerUI.lua
 RecipeWishlist.lua
 RecipeWishlistUI.lua
 PersonalSaleEvidence.lua
-=======
+ReviewedRequests.lua
+KitBuilder.lua
+KitBuilderUI.lua
 RestockTargets.lua
 RestockTargetsUI.lua
->>>>>>> 352bdc3
