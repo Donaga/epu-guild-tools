@@ -104,7 +104,7 @@ function ns.OpenReadabilitySettings()
       f:SetPoint('TOPLEFT',18,-y); f:SetWidth(524); f:SetHeight(height)
       f:SetWordWrap(true); f:SetNonSpaceWrap(true); f:SetJustifyV('TOP'); f:SetText(text or ''); w[key]=f
     end
-    Text('scope',12,48,64,'Choose a text size for this character. Applies to the main EPU window and Gold Tracker. Other independent panels keep their own text settings.')
+    Text('scope',12,48,64,'Text size applies to the main EPU window and Gold Tracker. Contrast applies only to participating main controls. Independent panels keep their settings.')
     for i,choice in ipairs(choices) do
       local id=choice.id
       local b=ns.ReadabilityButton(w,choice.label,164,32)
