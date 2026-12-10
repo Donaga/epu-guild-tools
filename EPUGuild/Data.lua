@@ -866,8 +866,13 @@ local function ModernProfessions()
   if not GetProfessions or not GetProfessionInfo then return nil end
   for _, index in pairs({ GetProfessions() }) do
     if index then
-      local name, _, skill = GetProfessionInfo(index)
-      if name and skill then profs[name] = skill end
+      local name, _, skill, _, _, _, skillLine = GetProfessionInfo(index)
+      -- Share recognized professions under the existing canonical keys. Local
+      -- display names can differ (e.g. Bergbau), while guild consumers use Mining.
+      -- Unknown IDs retain their supplied name; never guess a translation.
+      local canonical=type(skillLine)=="number" and not (issecretvalue and issecretvalue(skillLine))
+        and ns.GUIDE_PROFESSIONS and ns.GUIDE_PROFESSIONS[skillLine]
+      if name and skill then profs[canonical or name] = skill end
     end
   end
   return profs
