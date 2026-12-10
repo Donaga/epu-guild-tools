@@ -38,7 +38,7 @@ def settings(home):
         if (not isinstance(data,dict) or type(data.get('schema')) is not int or data['schema']!=1
                 or not isinstance(data.get('connections'),dict) or len(data['connections'])>100):return {}
         return {k:v for k,v in data['connections'].items() if isinstance(k,str) and re.fullmatch('[0-9a-f]{64}',k) and type(v) is bool}
-    except (OSError,ValueError):return {}
+    except (OSError,ValueError,RecursionError):return {}
 
 
 def enabled(home,config):
@@ -55,7 +55,7 @@ def set_enabled(home,config,value):
 
 
 def stamp(value,now):
-    return int(value) if type(value) in (int,float) and math.isfinite(value) and 0<value<=now else None
+    return int(value) if type(value) in (int,float) and 0<value<=now and math.isfinite(value) else None
 
 
 def version(value):
@@ -64,7 +64,7 @@ def version(value):
 
 def validate(packet,scope,now):
     issued=stamp(packet.get('issued'),now)
-    if issued is None or now-issued>MAX_AGE or type(packet.get('sequence')) is not int:return None
+    if issued is None or now-issued>MAX_AGE or type(packet.get('sequence')) is not int or not 0<packet['sequence']<2**63:return None
     payload=packet.get('payload')
     if not isinstance(payload,dict) or type(payload.get('schema')) is not int or payload['schema']!=1 or payload.get('scope')!=scope:return None
     if payload.get('enabled') is False:
@@ -90,8 +90,8 @@ def _write(config,local,payload,now):
     sequence=max(int(now*1000),prior_sequence+1 if type(prior_sequence) is int and prior_sequence>0 else 1)
     try:
         existing=_packet(config,config['folder'])
-        sequence=max(sequence,existing['sequence']+1)
-    except (OSError,ValueError,TypeError,KeyError):pass
+        if validate(existing,key,now) is not None:sequence=max(sequence,existing['sequence']+1)
+    except (OSError,ValueError,TypeError,KeyError,RecursionError):pass
     packet=bridge.envelope(config['helper'],config['guild'],DIRECTION,payload,config['secret'],sequence)
     if len(bridge.canonical(packet))>MAX_BYTES:raise ValueError('Health observation too large')
     bridge.atomic(Path(config['folder'])/FILENAME,packet)
@@ -117,7 +117,7 @@ def publish(config,local,running_version,consent=False):
         snapshot=upload['payload']['snapshot']
         if isinstance(snapshot,dict) and snapshot.get('character') in set(config['characters']).intersection(payload['characters']) and bridge.guild_matches(snapshot.get('guild_key'),config['guild']):
             observations.update(upload_at=stamp(upload['issued'],now),game_save_at=stamp(snapshot.get('saved'),now))
-    except (OSError,ValueError,TypeError,KeyError):pass
+    except (OSError,ValueError,TypeError,KeyError,RecursionError):pass
     return _write(config,local,dict(schema=1,scope=key,enabled=True,helper_version=version(running_version),observations=observations),now)
 
 
@@ -137,7 +137,7 @@ def read_report(guild,helper,entry,now=None):
         try:
             packet=_packet(config,folder);payload=validate(packet,key,now)
             if payload is not None:found.append((packet,payload))
-        except (OSError,ValueError,TypeError,KeyError):continue
+        except (OSError,ValueError,TypeError,KeyError,RecursionError):continue
     if not found:return None
     packet,payload=max(found,key=lambda row:row[0]['sequence'])
     if not payload['enabled']:return dict(status='WITHDRAWN')

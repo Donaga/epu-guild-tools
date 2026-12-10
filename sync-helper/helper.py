@@ -226,7 +226,7 @@ def startup(enabled):
 def sync_cycle(config,local):
     message=bridge.helper_cycle(config,local)
     try:helper_health.publish(config,local,app_update.VERSION,helper_health.enabled(HOME,config))
-    except (OSError,ValueError,TypeError,KeyError):message+=' Optional helper observations could not be updated.'
+    except (OSError,ValueError,TypeError,KeyError,RecursionError):message+=' Optional helper observations could not be updated.'
     return message
 
 def gui(background=False,paused=False,launch_token=None,smoke=False):

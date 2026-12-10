@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory(prefix='epu-health-') as directory, patch.objec
     for label,data in [('wrong-schema',{'schema':True,'connections':{health.scope_key(cfg):True}}),('string-consent',{'schema':1,'connections':{health.scope_key(cfg):'true'}}),('unknown-schema',{'schema':2,'connections':{health.scope_key(cfg):True}})]:
         bridge.atomic(home/health.SETTINGS,data)
         check('malformed preference never opts in '+label,not health.enabled(home,cfg))
+    (home/health.SETTINGS).write_text('['*1500+'0'+']'*1500)
+    check('deep malformed local preference cannot enable or interrupt syncing',not health.enabled(home,cfg))
     health.set_enabled(home,cfg,True)
     check('explicit consent is private and connection-specific',health.enabled(home,cfg) and not health.enabled(home,other) and 'PRIVATE_' not in (home/health.SETTINGS).read_text())
     check('key rotation and scope change require fresh opt-in',not health.enabled(home,dict(cfg,secret='NEW_PRIVATE_KEY_'*5)) and not health.enabled(home,dict(cfg,characters=['PRIVATE_NEW_CHARACTER'])))
@@ -69,11 +71,13 @@ with tempfile.TemporaryDirectory(prefix='epu-health-') as directory, patch.objec
     with patch.object(bridge.time,'time',return_value=NOW-1):
         check('future report remains unknown',health.read_report(cfg['guild'],cfg['helper'],organizer['sync_helpers'][cfg['helper']]) is None)
     changed=copy.deepcopy(payload);changed['schema']=2
-    for name,value in [('unknown-schema',changed),('private-extra',dict(payload,note='PRIVATE_NOTE')),('invalid-version',dict(payload,helper_version='PRIVATE_VERSION')),('changed-scope',dict(payload,scope='0'*64)),('future-source',dict(payload,observations=dict(payload['observations'],feed_at=NOW+10)))]:
+    for name,value in [('unknown-schema',changed),('private-extra',dict(payload,note='PRIVATE_NOTE')),('invalid-version',dict(payload,helper_version='PRIVATE_VERSION')),('changed-scope',dict(payload,scope='0'*64)),('future-source',dict(payload,observations=dict(payload['observations'],feed_at=NOW+10))),('oversized-time',dict(payload,observations=dict(payload['observations'],feed_at=10**1000)))]:
         bridge.atomic(folders[0]/health.FILENAME,bridge.envelope(cfg['helper'],cfg['guild'],health.DIRECTION,value,cfg['secret'],12))
         check('signed malformed report rejected '+name,health.read_report(cfg['guild'],cfg['helper'],organizer['sync_helpers'][cfg['helper']]) is None)
     (folders[0]/health.FILENAME).write_bytes(before.replace(b'"enabled":true',b'"enabled":false'))
     check('tampered signature rejected',health.read_report(cfg['guild'],cfg['helper'],organizer['sync_helpers'][cfg['helper']]) is None)
+    (folders[0]/health.FILENAME).write_text('['*1500+'0'+']'*1500)
+    check('bounded deeply nested report is ignored without disrupting other rows',health.read_report(cfg['guild'],cfg['helper'],organizer['sync_helpers'][cfg['helper']]) is None and fleet.collect(organizer)[1]['health_report']=='HELPER_REPORTED')
     (folders[0]/health.FILENAME).write_text('{partial')
     check('interrupted report does not disrupt independent helper',health.read_report(cfg['guild'],cfg['helper'],organizer['sync_helpers'][cfg['helper']]) is None and fleet.collect(organizer)[1]['health_report']=='HELPER_REPORTED')
     disabled=dict(enabled=False,characters=cfg['characters'],entries=[])
