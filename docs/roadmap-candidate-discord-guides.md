@@ -9,7 +9,7 @@ Copy only one role's fenced block after the organiser approves the exact package
 ```text
 **EPU member guide — unreleased 0.44 candidate; draft, do not post yet**
 
-Start with `/epu`. Only use these candidate controls with the package your organiser has approved.
+Start with `/epu` in your organiser-approved candidate package.
 
 • **Request supplies:** open Bank, select an item, then **Request item**. Enter quantity/note and choose **Request**. Open the request and check the full **Mail to:** name. If **Change recipient** is offered, choose the toon and **Save changes**. Pending or approved is not delivered; check your mail before requesting again.
 
@@ -19,6 +19,8 @@ Start with `/epu`. Only use these candidate controls with the package your organ
 
 **Useful next tools:** `/epu tools` opens Find a tool. Search **Recipe wishlist** for missing recipes, **Training plan** for observed costs, or **My other inventory** for recorded stock. Optional sources can be missing or stale. Use `/epu walkthrough` for step-by-step help; `/epureadability` for text size and participating main-control contrast.
 
+Craft inputs UNKNOWN? Ask the chosen crafter to reopen their profession on the current client and rescan. Variable/optional recipes may still need manual review.
+
 Setup/help: https://github.com/Donaga/epu-guild-tools/blob/feat/roadmap-integration/docs/install-and-support.md
 ```
 
@@ -27,7 +29,7 @@ Setup/help: https://github.com/Donaga/epu-guild-tools/blob/feat/roadmap-integrat
 ```text
 **EPU officer guide — unreleased 0.44 candidate; draft, do not post yet**
 
-Use your approved character and existing guild permissions. Candidate tools do not grant authority.
+Use your approved character and existing permissions.
 
 • **Deliveries:** `/epu deliveries` groups remaining bank requests by recipient. Choose **Review / resume** (or **Review draft**) and recheck the full recipient, recorded approval, remaining quantities, carried items and blockers. At a mailbox, review the fresh combined plan, then use **Prepare draft**. Inspect the native mail recipient/attachments and press **Send** yourself. Preparing a draft is not delivery. **Resume review** restores a choice, not proof of a previous send.
 
@@ -36,6 +38,8 @@ Use your approved character and existing guild permissions. Candidate tools do n
 • **Restock:** `/epu restock` → choose an item → **Review / refresh**. Edit or **Reject proposal**. **Apply minimum** sets a standing threshold; **Apply goal** sets a one-time target, replacing the item's existing policy. Delivery history is an incomplete proxy, not measured consumption. Item details show stock accounting separately.
 
 • **Calendar:** EPU events are not automatically published. On the organising character, open **WoW calendar** → **Prepare WoW draft**, review, then press WoW's **Create**. Keep the EPU marker. Open the linked event and **Refresh open event** to review attendees. Check **Signup sources**; edits/cancellations need review in both calendars. Permissions and locks still apply.
+
+Craft materials use the chosen crafter's observed base yield/reagents on a matching client. UNKNOWN blocks exact quantities; confirm inputs manually. No talent/proc or profit guarantees.
 
 More tools only when needed: `/epu tools`; guided steps: `/epu walkthrough`.
 Help: https://github.com/Donaga/epu-guild-tools/blob/feat/roadmap-integration/docs/install-and-support.md
