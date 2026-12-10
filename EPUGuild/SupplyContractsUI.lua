@@ -24,7 +24,7 @@ function ns.OpenSupplyContracts(id)
       else self.summary:SetText('No contracts observed. Refresh page 1 to ask online authors.');self.evidence:SetText('') end
       self.pledge:SetEnabled(v and v.status=='open' and not v.overdue and not v.conflict or false)
       self.withdraw:SetEnabled(v and v.status=='open' and not v.overdue or false)
-      self.verify:SetEnabled(v and v.status=='open' and ns.IsBankTrusted(ns.me) and #v.receipts>0 or false)
+      self.verify:SetEnabled(v and not v.conflict and v.status=='open' and ns.IsBankTrusted(ns.me) and #v.receipts>0 or false)
       self.revoke:SetEnabled(v and ns.IsBankTrusted(ns.me) and self.proof and self.proof.status=='verified' or false)
       self.complete:SetEnabled(v and v.status=='open' and ns.IsBankTrusted(ns.me) and v.remaining==0 and v.pendingEvidence==0 and not v.conflict or false)
       self.cancel:SetEnabled(v and v.status=='open' and ns.IsBankTrusted(ns.me) or false)

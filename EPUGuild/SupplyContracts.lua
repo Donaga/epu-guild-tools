@@ -235,7 +235,7 @@ function ns.SupplyContractView(id)
 end
 function ns.VerifySupplyReceipt(id,receipt,context,preview)
   local s=State();local c=s and s.c[id]
-  if not c or not Current(id,context) or c.status~='open' or not ns.IsBankTrusted(ns.me) then return nil,'Current officer and unchanged open contract required.' end
+  if not c or s.conflicts['c'..id] or not Current(id,context) or c.status~='open' or not ns.IsBankTrusted(ns.me) then return nil,'Current officer and unchanged, nonconflicting open contract required.' end
   local token=type(preview)=='table' and issued[preview]
   local donation=ns.G().donations[receipt];local pledge=token and donation and s.p[id..'\030'..donation.who]
   if not token or token.kind~='receipt' or token.contract~=id or token.receipt~=receipt or token.actor~=ns.me or token.character~=ns.cdb or token.guild~=ns.GuildKey()

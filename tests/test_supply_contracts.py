@@ -106,5 +106,16 @@ A.ex('__ns.OpenSupplyContracts(id2);w:Render();w.quantity:SetText("4");w.pledge:
 ok('C07 global off is preserved','__ns.NotificationPolicyDetails("reminders",id2,"supplycontract").policy=="off"')
 A.ex('__ns.CommunityState().mode="instant";__ns.CommunityState().categories.reminders="digest"')
 ok('C07 reminder digest preference preserved','__ns.NotificationPolicyDetails("reminders",id2,"supplycontract").policy=="digest"')
+A.ex("""
+proposal=__ns.PreviewSupplyContract(2589);forkID=__ns.CreateSupplyContract(proposal,'Conflict receipt',2,__ns.Now()+3600,__ns.GB_KEY)
+__ns.PledgeSupplyContract(forkID,2,false,__ns.SupplyContractContext(forkID))
+__ns.G().donations.forkReceipt={who=__ns.me,item=2589,n=2,to=__ns.GB_KEY,t=__ns.Now()}
+forkView=__ns.SupplyContractView(forkID);forkRow=nil
+for _,row in ipairs(forkView.receipts)do if row.id=='forkReceipt'then forkRow=row end end
+__ns.MergeSupplyContract(__ns.me,{1,__ns.GuildKey(),'c',forkID,{forkView.created,forkView.item,3,forkView.deadline,forkView.recipient,forkView.title,'open',forkView.t}})
+""")
+ok('new contract conflict rejects previously reviewed receipt allocation','not __ns.VerifySupplyReceipt(forkID,"forkReceipt",forkView.context,forkRow) and #__ns.SupplyContractView(forkID).verified==0')
+A.ex('__ns.OpenSupplyContracts(forkID)')
+ok('conflicting contract has no enabled verification action','not EPUGuildSupplyContracts.verify:IsEnabled()')
 ok('no Lua errors','(__errors or 0)==0')
 sys.exit(1 if check.failed else 0)

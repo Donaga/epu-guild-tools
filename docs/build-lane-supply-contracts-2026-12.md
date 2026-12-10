@@ -25,8 +25,12 @@ Exact protocol/authority/limits are in [guild-supply-contracts.md](guild-supply-
 
 ## Exact remaining root integration hooks
 
-1. Review and explicitly add **EPUGuild/SupplyContracts.lua** and **EPUGuild/SupplyContractsUI.lua** to the root-owned `docs/release-gates/roadmap-0.44-v1.json` source inventory; preserve its D12 live evidence requirement. The three red CI suites correctly refuse unreviewed module additions. No waiver, profile edit or pipeline change was made in this lane.
+1. **Source scope approved by root and applied:** exactly **EPUGuild/SupplyContracts.lua** and **EPUGuild/SupplyContractsUI.lua** were added to `docs/release-gates/roadmap-0.44-v1.json`; D12 acceptance now explicitly covers own pledges, officer-verified retained donation evidence and repair. Existing SyncTimeline.lua/SyncTimelineUI.lua/GatheringRouteEligibility.lua entries are preserved. No inventory regeneration, manual PASS, waiver, check removal or pipeline change. After this approval, all128 pilot-filter checks pass; the prior three gate failures above are historical evidence of the enforced review boundary.
 2. Optional shared launcher entry: `ns.OpenSupplyContracts()` (standalone `/epu supplies` already works). Root owns WorkflowTools/UI/CommunityUI and static launcher documentation.
 3. Compose the focused delta, run the updated complete suite/CI, then perform authorized live acceptance separately. No merge, release, install, reload, Discord/calendar/send or live data exercise occurred here.
 
 C08/C09/C11/B11 branches and activity review PR183 remain preserved. C09 historical adapters remain explicitly blocked by absent verified API/Forever mapping, unrelated to this implemented D12 contract.
+
+## Follow-up scope and conflict review
+
+Root-approved source-scope head `19da9b6e3af40e767c487d57a18003ac3faab19a`: full synthetic suite **5,654 PASS/114s**, all suites pass. A subsequent concrete review found local receipt allocation needed to reject a contract that became conflicted after review (credit was already excluded). The backend and actual UI now reject that allocation; two regression checks cover stale reviewed evidence and the disabled action. Updated focused total: **98 checks**. No protocol/schema change.
