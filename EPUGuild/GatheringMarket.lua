@@ -207,6 +207,57 @@ local function VendorPrice(item)
   if type(price) == "number" and price > 0 then return price end
 end
 
+-- Evidence is per metric. A price timestamp is never reused for demand or
+-- sell-through, and querying an API now does not make its underlying data fresh.
+local function MetricEvidence(source, value, scope, info, timestamp, ageDays)
+  return {available = value ~= nil, source = source, scope = scope,
+    sourceAt = type(timestamp) == "number" and timestamp or nil,
+    sourceDate = type(timestamp) == "string" and timestamp or nil,
+    ageDays = ageDays, snapshot = info.snapshot == true, queriedAt = ns.Now()}
+end
+
+local function IngredientEvidence(recipe, costs)
+  local out = {}
+  for i = 1, #recipe.reagents, 2 do
+    local item = recipe.reagents[i]
+    local cached = costs[item]
+    out[#out + 1] = {item = item, quantity = recipe.reagents[i + 1],
+      metric = type(cached) == "table" and cached.evidence or nil}
+  end
+  return out
+end
+
+-- Read-only presentation contract for the shared market tooltip owner.
+function ns.MarketEvidenceLines(row, now)
+  local lines = {}
+  if type(row) ~= "table" then return lines end
+  now = Number(now, 1, 5e9) or ns.Now()
+  local function describe(label, metric)
+    if type(metric) ~= "table" or not metric.available then
+      lines[#lines + 1] = label .. " evidence: unavailable"
+      return
+    end
+    local freshness = "source age unknown"
+    if metric.timeless then freshness = "reference table; current vendor availability unconfirmed"
+    elseif metric.sourceAt then
+      local age = now - metric.sourceAt
+      if age < -300 then freshness = "source timestamp is in the future; freshness unconfirmed"
+      else freshness = string.format("source age %d minutes%s", math.floor(math.max(0, age) / 60), age > STALE_SECONDS and " (stale)" or "") end
+    elseif metric.ageDays then freshness = string.format("scan age %.1f days%s", metric.ageDays, metric.ageDays >= 1 and " (stale)" or "")
+    elseif metric.sourceDate then freshness = "source date supplied; precise age unknown" end
+    if metric.snapshot then freshness = "bundled snapshot; " .. freshness end
+    lines[#lines + 1] = label .. " evidence: " .. metric.source .. " / " .. metric.scope .. " / " .. freshness
+  end
+  local evidence = row.metricEvidence or {}
+  describe("Price", evidence.price)
+  describe("Units/day", evidence.volume)
+  describe("Sell-through", evidence.sellThrough)
+  for _, ingredient in ipairs(row.ingredientEvidence or {}) do
+    describe("Ingredient " .. tostring(ingredient.item), ingredient.metric)
+  end
+  return lines
+end
+
 -- Returns the unit price and a table describing where it came from.
 -- Selling uses the current lowest listing: the profit available right now.
 -- Ingredients use the lowest listing (or the budget price), or a vendor when cheaper.
@@ -254,6 +305,20 @@ local function Market(source, item, reagent)
   if reagent then
     local vendor = VendorPrice(item)
     if vendor and (not price or vendor <= price) then price, info.vendor = vendor, true end
+  end
+  local title = source == "ledger" and "AHledger" or source == "tsm" and "TSM" or "Auctionator"
+  local priceScope = source == "tsm" and (reagent or info.basis == "average") and "regional average"
+    or source == "tsm" and "realm listing"
+    or source == "auctionator" and "your scanned market"
+    or "source market; realm/region scope unconfirmed"
+  info.metricEvidence = {
+    price = MetricEvidence(title, price, priceScope, info, info.updated, info.ageDays),
+    volume = MetricEvidence(title, info.volume, source == "tsm" and "regional estimate" or "source market estimate; scope unconfirmed", info),
+    sellThrough = MetricEvidence(title, info.rate, source == "tsm" and "regional estimate" or "source market estimate; scope unconfirmed", info),
+  }
+  if info.vendor then
+    info.metricEvidence.price = MetricEvidence("EPU vendor table", price, "reference vendor cost", {})
+    info.metricEvidence.price.timeless = true
   end
   return price, info
 end
@@ -307,6 +372,7 @@ function ns.GatheringMarketRows(source, skill, profession)
         item = item, name = ns.ItemName(item, true), skill = required, price = price, gatherProfession = profession,
         volume = info.volume, rate = info.rate, market = info.market, updated = info.updated, snapshot = info.snapshot,
         basis = info.basis, listed = info.listed, ageDays = info.ageDays, supplyDays = SupplyDays(info), score = score,
+        metricEvidence = info.metricEvidence,
         unconfirmed = catalog.thresholds and required == nil or nil,
       }
       row.tag = Verdict(row)
@@ -320,8 +386,11 @@ local function RecipeCost(source, recipe, reagentPrice, costs)
   local cost = 0
   for i = 1, #recipe.reagents, 2 do
     local reagent, quantity = recipe.reagents[i], recipe.reagents[i + 1]
-    if costs[reagent] == nil then costs[reagent] = Market(source, reagent, reagentPrice) or false end
-    local unit = costs[reagent]
+    if costs[reagent] == nil then
+      local price, info = Market(source, reagent, reagentPrice)
+      costs[reagent] = {price = price, evidence = info.metricEvidence.price}
+    end
+    local unit = costs[reagent].price
     if not unit then return nil end
     cost = cost + unit * quantity
   end
@@ -367,6 +436,7 @@ function ns.CraftingMarketRows(source, professions, buySort, pendingItems, skill
               item = item, name = ns.ItemName(item, true), price = price, volume = volume, rate = info.rate, market = info.market,
               updated = info.updated, snapshot = info.snapshot, basis = info.basis, listed = info.listed, ageDays = info.ageDays,
               supplyDays = SupplyDays(info), diff = diff,
+              metricEvidence = info.metricEvidence, ingredientEvidence = IngredientEvidence(recipe, costs),
               profession = name, skill = skill, quantity = recipe.quantity, cost = cost, revenue = revenue, recipe = recipe,
               score = profit, payout = payout, profit = profit, buySort = buySort,
               roi = profit and cost > 0 and profit / cost * 100 or nil,
@@ -454,6 +524,7 @@ function ns.GuildCraftingRows(source, buySort, pendingItems)
             item = item, name = ns.ItemName(item, true), price = price, volume = volume, rate = market.rate,
             market = market.market, updated = market.updated, snapshot = market.snapshot, basis = market.basis,
             listed = market.listed, ageDays = market.ageDays, supplyDays = SupplyDays(market),
+            metricEvidence = market.metricEvidence, ingredientEvidence = IngredientEvidence(recipe, costs),
             profession = e.prof, skill = best, quantity = quantity, cost = cost, revenue = price and price * quantity,
             recipe = recipe, payout = payout, profit = profit, score = profit, buySort = buySort, guild = true,
             crafters = crafters, roi = profit and cost > 0 and profit / cost * 100 or nil,
@@ -792,6 +863,7 @@ local function Tooltip(button)
   end
   GameTooltip:AddLine("Sell-through: " .. (row.rate and string.format("%.1f%%", row.rate * 100) or "Unavailable"), 1, 1, 1)
   if row.market then GameTooltip:AddLine(row.market) end
+  for _, line in ipairs(ns.MarketEvidenceLines(row)) do GameTooltip:AddLine(line, .7, .7, .7, true) end
   if row.gph then GameTooltip:AddLine("Gross at your route yield: " .. Gold(row.gph) .. "/hr") end
   local age = DataAge(row)
   if age then GameTooltip:AddLine(age) end
