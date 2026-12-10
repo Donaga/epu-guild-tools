@@ -95,3 +95,17 @@ snapshot, automatic import, live restore, forced reload or automatic deletion.
 An interrupted write can leave incomplete output; use Verify before relying on it.
 New helper module packaging and live GUI/client recovery still require their
 release validation gates. See `docs/saved-data-recovery.md` in the source repo.
+
+## Sync walkthrough (candidate)
+
+**Sync walkthrough**, beside **Check setup**, opens a reusable read-only guide through the existing controls:
+
+1. Check setup and character approval.
+2. Choose **Test cloud round trip** yourself in the main helper, then recheck its recorded signed acknowledgement.
+3. Save game data with login/reload/logout at a safe time you choose.
+4. Inspect **Sync progress** for local staging and game handling.
+5. Check the recorded upload receipt and read the limits.
+
+The guide does not click those actions for you. Opening, paging, refreshing, reviewing or closing it creates no probe, network request, backup, saved-state update or game reload. Missing observations stay unknown/waiting. A handled queue ID may be stale/rejected, a local write is not cloud delivery, and a bot receipt does not prove individual Discord edits.
+
+Cloud app online/available-offline status is not inferred from local files: check OneDrive or Google Drive itself. The guide only renders fixed check/stage labels, states and observation ages; names, paths, connection IDs and secrets are excluded. Reviewing instructions is explicitly not end-to-end sync proof. The guide closes without persisting progress.

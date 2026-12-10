@@ -6,6 +6,7 @@ if not getattr(sys,'frozen',False):
 import shared_bridge as bridge
 import app_update
 import recovery
+import sync_walkthrough
 
 HOME=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'EPUGuildSync'
 def read(path):
@@ -283,6 +284,24 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
         if busy:
             messagebox.showinfo('Sync progress','Wait for the current sync check to finish.',parent=root);return
         messagebox.showinfo('Sync progress - recorded observations',format_sync_progress(sync_progress(folder.get(),wow.get(),local,context=config or saved)),parent=root)
+    def walkthrough_observations():
+        # No probes, writes or sync cycle: only the existing recorded readers.
+        import hashlib
+        scope=config or saved
+        try:current=connection(folder.get(),wow.get())
+        except (OSError,ValueError,TypeError,KeyError):current={}
+        same=isinstance(scope,dict) and bool(current) and all(scope.get(k)==current.get(k) for k in ('helper','guild','secret','account','characters'))
+        same=same and Path(scope.get('folder','')).resolve()==Path(folder.get()).resolve() and Path(scope.get('wow_path','')).resolve()==Path(wow.get()).resolve()
+        state=dict(local) if same else {}
+        identity={'folder':str(Path(folder.get()).resolve()),'wow':str(Path(wow.get()).resolve()),
+            'helper':current.get('helper'),'guild':current.get('guild'),'secret':current.get('secret'),
+            'account':current.get('account'),'characters':current.get('characters')}
+        token=hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
+        return {'context_token':token,'observed_at':time.time(),
+            'diagnostics':diagnose(folder.get(),wow.get(),state,probe=False),
+            'stages':sync_progress(folder.get(),wow.get(),state,context=scope)}
+    def show_sync_walkthrough():
+        sync_walkthrough.show(root,walkthrough_observations,lambda:busy)
     def recovery_action(action):
         nonlocal busy
         if busy or checking_update or root.grab_current() is not None:
@@ -338,6 +357,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     ttk.Button(diagnostics,text='Check setup',command=check_setup).pack(side='left')
     ttk.Button(diagnostics,text='Sync progress',command=show_sync_progress).pack(side='left',padx=8)
     ttk.Button(diagnostics,text='Test cloud round trip',command=lambda:check_setup(True)).pack(side='left',padx=8)
+    ttk.Button(diagnostics,text='Sync walkthrough',command=show_sync_walkthrough).pack(side='left',padx=8)
     ttk.Button(buttons,text='Start syncing',command=start).pack(side='left')
     ttk.Button(buttons,text='Pause',command=stop).pack(side='left',padx=8)
     ttk.Button(buttons,text='Minimize',command=root.iconify).pack(side='right')
