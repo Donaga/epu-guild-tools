@@ -132,18 +132,19 @@ check('30 Days explains that older changes are kept as totals', 'kept\nas hourly
 inc30 = expected(now - 30 * 86400 - (now - 30 * 86400) % 3600)[0]
 check('30 Days shows the full income', A.ev('(function() local s = __ns.GetGoldSummary(%d, false) return s.income end)()' % (now - 30 * 86400)) == inc30)
 
-# Totals older than 90 days are dropped at login; nothing newer is touched.
+# Old hourly detail becomes permanent daily summaries at login.
 A.ex('__ns.db.goldTracker.hourly[%d] = {[""] = {["Chris Baker"] = {loot = {500, 0}}}}' % (today - 100 * 86400 - 3600))
 before = A.ev('__ns.GetGoldSummary(%d, false).income' % (today - 95 * 86400))
 A.ex('__fire("PLAYER_LOGIN")')
-check('totals older than 90 days are dropped', A.ev('__ns.db.goldTracker.hourly[%d]' % (today - 100 * 86400 - 3600)) is None)
+check('old hourly detail is removed after archiving', A.ev('__ns.db.goldTracker.hourly[%d]' % (today - 100 * 86400 - 3600)) is None)
+check('All totals include archived history',A.ev('__ns.GetGoldSummary(0,false).fromDaily') is True)
 check('newer totals are kept', A.ev('__ns.GetGoldSummary(%d, false).income' % (today - 95 * 86400)) == before)
 
 # Clear History clears the totals too.
 A.ex('''for _, w in ipairs(EPUGuildGoldTracker.pool.used) do
   if w.GetText and w:GetText() == "Clear History" and w:GetScript("OnClick") then w:GetScript("OnClick")(w) end end''')
 check('Clear History clears the hourly totals too',
-      A.ev('next(__ns.db.goldTracker.hourly) == nil and #__ns.db.goldTracker.entries == 0'))
+      A.ev('next(__ns.db.goldTracker.hourly) == nil and next(__ns.db.goldTracker.daily) == nil and #__ns.db.goldTracker.entries == 0'))
 check('and every figure is back to nothing', summary(0) == (0, 0, 0, 0))
 check('nothing went wrong', not A.ev('__errors'))
 

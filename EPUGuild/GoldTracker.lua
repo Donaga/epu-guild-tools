@@ -54,17 +54,20 @@ end
 -- off the list are added into hourly totals (db.hourly[hourStart][realm][who]
 -- [category] = { income, spending }), kept for HOURLY_DAYS, so the Today,
 -- 7 Days and 30 Days figures, the 7-day graph and the budget still count them.
+-- Expired hourly buckets become permanent daily summaries, preserving realm,
+-- character and category. Only Clear History or a saved-data reset removes them.
 -- Only the transaction list is limited to the entries themselves.
 local MAX_ENTRIES = 2000
 local HOURLY_DAYS = 90
 local HOUR = 3600
 
 local function DB()
-  if not ns.db then return { entries = {}, hourly = {}, budgets = {} } end
+  if not ns.db then return { entries = {}, hourly = {}, daily = {}, budgets = {} } end
   ns.db.goldTracker = ns.db.goldTracker or {}
   local db = ns.db.goldTracker
   db.entries = db.entries or {}
   db.hourly = db.hourly or {}
+  db.daily = db.daily or {}
   db.budgets = db.budgets or {}
   if db.budgets.enabled == nil then db.budgets.enabled = false end
   if db.budgets.dailyGold == nil then db.budgets.dailyGold = 50 end
@@ -179,10 +182,32 @@ local function FoldEntry(db, e)
   if delta >= 0 then cb[1] = cb[1] + delta else cb[2] = cb[2] - delta end
 end
 
+local function ArchiveHour(db,h,hb)
+  local d=date("*t",h); d.hour,d.min,d.sec,d.isdst=0,0,0,nil
+  local ds=time(d)
+  local nextDay=date("*t",ds); nextDay.day=nextDay.day+1; nextDay.isdst=nil
+  local day=db.daily[ds]
+  if not day then day={ends=time(nextDay),totals={}}; db.daily[ds]=day end
+  for realm,rb in pairs(hb) do
+    day.totals[realm]=day.totals[realm] or {}
+    for who,wb in pairs(rb) do
+      local chars=day.totals[realm]; chars[who]=chars[who] or {}
+      for cat,cb in pairs(wb) do
+        local cats=chars[who]; cats[cat]=cats[cat] or {0,0}
+        cats[cat][1]=cats[cat][1]+(cb[1] or 0)
+        cats[cat][2]=cats[cat][2]+(cb[2] or 0)
+      end
+    end
+  end
+end
 local function PruneHourly(db)
   local cutoff = time() - HOURLY_DAYS * 86400
-  for h in pairs(db.hourly) do
-    if type(h) ~= "number" or h + HOUR <= cutoff then db.hourly[h] = nil end
+  for h,hb in pairs(db.hourly) do
+    if type(h) ~= "number" then db.hourly[h] = nil
+    elseif h + HOUR <= cutoff then
+      ArchiveHour(db,h,hb)
+      db.hourly[h] = nil
+    end
   end
 end
 
@@ -201,7 +226,7 @@ local function TrimEntries(db)
     PruneHourly(db)
   end
 end
-ns.GoldTrackerLimits = { entries = MAX_ENTRIES, hourlyDays = HOURLY_DAYS }
+ns.GoldTrackerLimits = { entries = MAX_ENTRIES, hourlyDays = HOURLY_DAYS, dailyExpiry = false }
 
 local function TodayStart()
   local d = date("*t")
@@ -243,22 +268,34 @@ function ns.GetGoldSummary(sinceTime, charOnly, untilTime)
       list[#list + 1] = e
     end
   end
-  -- An hour counts when it overlaps the timeframe; midnight starts an hour,
-  -- so Today, single days and the budget come out exact.
-  for h, hb in pairs(db.hourly) do
-    if type(h) == "number" and h + HOUR > since and h < untilT then
-      for rk, rb in pairs(hb) do
-        if RealmMatches(rk, realm) then
-          for who, wb in pairs(rb) do
-            if not charOnly or who == ns.me then
-              for cat, cb in pairs(wb) do
-                local inc, exp = cb[1] or 0, cb[2] or 0
-                if inc > 0 or exp > 0 then fromTotals = true; Add(cat, inc, exp) end
+  local fromDaily=false
+  local dailyPartial=false
+  local function AddTotals(hb,archived)
+    for rk,rb in pairs(hb) do
+      if RealmMatches(rk,realm) then
+        for who,wb in pairs(rb) do
+          if not charOnly or who==ns.me then
+            for cat,cb in pairs(wb) do
+              local inc,exp=cb[1] or 0,cb[2] or 0
+              if inc>0 or exp>0 then
+                fromTotals=true; if archived then fromDaily=true end
+                Add(cat,inc,exp)
               end
             end
           end
         end
       end
+    end
+  end
+  -- Hour/day aggregates count if they overlap. Partial archived-day queries
+  -- are explicitly marked: totals have daily precision, not invented hours.
+  for h,hb in pairs(db.hourly) do
+    if type(h)=="number" and h+HOUR>since and h<untilT then AddTotals(hb,false) end
+  end
+  for ds,day in pairs(db.daily) do
+    if ds<untilT and day.ends>since then
+      AddTotals(day.totals,true)
+      if since>ds or untilT<day.ends then dailyPartial=true end
     end
   end
   return {
@@ -269,6 +306,8 @@ function ns.GetGoldSummary(sinceTime, charOnly, untilTime)
     transferOut = moveOut,   -- to your other characters and the guild bank
     byCat = byCat,
     entries = list,
+    fromDaily = fromDaily,
+    dailyPartial = dailyPartial,
     fromTotals = fromTotals, -- some of it came from hourly totals of older entries
   }
 end
@@ -336,6 +375,57 @@ local function RecordDelta(delta, cat, amount)
   TrimEntries(db)
   CheckBudgetAlerts()
   if win and win:IsShown() and win.Refresh then win:Refresh() end
+end
+
+-- Trend buckets use exclusive end times, just like the summary. Calendar days
+-- are constructed at local midnight rather than assuming every day is 24 hours.
+function ns.GoldTrendBins(period, charOnly, now)
+  now=now or time()
+  local hourly=period=="day"
+  local count=hourly and 24 or period=="month" and 30 or 7
+  local out={}
+  local current=date("*t",now); current.min,current.sec=0,0
+  local hourStart=time(current)
+  for offset=count-1,0,-1 do
+    local startAt,endAt
+    if hourly then startAt=hourStart-offset*3600; endAt=startAt+3600
+    else
+      local d=date("*t",now); d.day=d.day-offset; d.hour,d.min,d.sec,d.isdst=0,0,0,nil
+      startAt=time(d)
+      local nextDay=date("*t",startAt); nextDay.day=nextDay.day+1; nextDay.isdst=nil
+      endAt=time(nextDay)
+    end
+    local sum=ns.GetGoldSummary(startAt,charOnly,endAt)
+    out[#out+1]={starts=startAt,ends=endAt,inc=sum.income,exp=sum.expense,net=sum.net,
+      transferIn=sum.transferIn,transferOut=sum.transferOut,
+      label=date(hourly and "%H" or count==7 and "%a" or "%d",startAt)}
+  end
+  return out
+end
+local function ExactMoney(n)
+  local sign=n<0 and "-" or ""
+  n=math.floor(math.abs(n))
+  return string.format("%s%dg %ds %dc",sign,math.floor(n/10000),math.floor(n%10000/100),n%100)
+end
+local function TrendTooltip(hit)
+  local d=hit.goldTrend
+  if not d then return end
+  GameTooltip:SetOwner(hit,"ANCHOR_RIGHT")
+  GameTooltip:SetText(date("%a %b %d, %Y %H:%M %Z",d.starts))
+  GameTooltip:AddLine("Until "..date("%b %d %H:%M %Z",d.ends).." (local time)",.7,.7,.7)
+  GameTooltip:AddLine(d.all and "All alts on this realm" or "This character",.8,.8,.8)
+  GameTooltip:AddLine("Gold in: "..ExactMoney(d.inc),.29,.87,.50)
+  GameTooltip:AddLine("Gold out: "..ExactMoney(d.exp),1,.42,.42)
+  GameTooltip:AddLine("Net: "..(d.net>0 and "+" or "")..ExactMoney(d.net),1,1,1)
+  if d.transferIn>0 or d.transferOut>0 then
+    GameTooltip:AddLine("Transfers excluded: "..ExactMoney(d.transferIn).." in / "..ExactMoney(d.transferOut).." out",.7,.7,.7)
+  end
+  if d.inc==0 and d.exp==0 then GameTooltip:AddLine("No recorded income or spending",.7,.7,.7) end
+  if d.ends>time() then GameTooltip:AddLine("Current period: totals so far",1,.82,0) end
+  GameTooltip:Show()
+end
+local function HideTrendTooltip(hit)
+  if GameTooltip:IsOwned(hit) then GameTooltip:Hide() end
 end
 
 function ns.OpenGoldTracker()
@@ -518,21 +608,17 @@ function ns.OpenGoldTracker()
           y = y - bh - 6
         end
 
-        -- 7-Day Income vs Expense Trend Bars
-        local dayTotals = {}
-        local maxDay = 1
-        local now = time()
-        for dOff = 6, 0, -1 do
-          local d = date("*t", now - dOff * 86400)
-          d.hour, d.min, d.sec = 0, 0, 0
-          local ds = time(d)
-          local de = ds + 86400
-          local daySum = ns.GetGoldSummary(ds, not scopeAll, de)
-          local inc, exp = daySum.income, daySum.expense
-          maxDay = math.max(maxDay, inc, exp)
-          dayTotals[#dayTotals + 1] = { label = date("%a", ds), inc = inc, exp = exp }
-        end
-        Heading("7-Day Trend (Green = In, Red = Out)")
+        local trendPeriod=db.trendPeriod or "week"
+        if trendPeriod~="day" and trendPeriod~="month" then trendPeriod="week" end
+        Heading("Gold trend (Green = In, Red = Out)")
+        Row({
+          { "24 hours", 80, function() db.trendPeriod="day" end, trendPeriod=="day" and "accent" or nil },
+          { "7 days", 72, function() db.trendPeriod="week" end, trendPeriod=="week" and "accent" or nil },
+          { "30 days", 76, function() db.trendPeriod="month" end, trendPeriod=="month" and "accent" or nil },
+        })
+        local dayTotals=ns.GoldTrendBins(trendPeriod,not scopeAll)
+        local maxDay=1
+        for _,d in ipairs(dayTotals) do maxDay=math.max(maxDay,d.inc,d.exp) end
         local trendBox, trendPool = pool:Frame("trend")
         trendBox:SetSize(480, 96)
         trendBox:SetPoint("TOPLEFT", 0, y)
@@ -540,29 +626,44 @@ function ns.OpenGoldTracker()
         tBg:SetColorTexture(0.10, 0.12, 0.16, 0.85)
         tBg:SetAllPoints()
         for i, dt in ipairs(dayTotals) do
-          local gx = 18 + (i - 1) * 66
+          local step=464/#dayTotals
+          local barW=math.min(16,(step-5)/2)
+          local gx = 8 + (i - 1) * step + (step-2*barW-2)/2
           local incH = dt.inc > 0 and math.max(3, math.floor((dt.inc / maxDay) * 64)) or 2
           local expH = dt.exp > 0 and math.max(3, math.floor((dt.exp / maxDay) * 64)) or 2
           local incBar = trendPool:Texture("ARTWORK", "in")
           incBar:SetColorTexture(0.29, 0.87, 0.50, dt.inc > 0 and 0.95 or 0.2)
-          incBar:SetSize(16, incH)
+          incBar:SetSize(barW, incH)
           incBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx, 22)
           local expBar = trendPool:Texture("ARTWORK", "out")
           expBar:SetColorTexture(1.00, 0.42, 0.42, dt.exp > 0 and 0.95 or 0.2)
-          expBar:SetSize(16, expH)
-          expBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx + 19, 22)
+          expBar:SetSize(barW, expH)
+          expBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx + barW + 2, 22)
           local dLbl = trendPool:Font(10, C.muted)
-          dLbl:SetPoint("BOTTOM", trendBox, "BOTTOMLEFT", gx + 17, 5)
-          dLbl:SetText(dt.label)
+          dLbl:SetPoint("BOTTOM", trendBox, "BOTTOMLEFT", gx + barW + 1, 5)
+          local every=trendPeriod=="day" and 3 or trendPeriod=="month" and 5 or 1
+          dLbl:SetText((i==1 or i==#dayTotals or (i-1)%every==0) and dt.label or "")
+          local hit=trendPool:Frame("trend-hit")
+          hit:SetSize(step,96)
+          hit:SetPoint("BOTTOMLEFT",trendBox,"BOTTOMLEFT",8+(i-1)*step,0)
+          hit:EnableMouse(true)
+          dt.all=scopeAll; hit.goldTrend=dt
+          hit:SetScript("OnEnter",TrendTooltip)
+          hit:SetScript("OnMouseDown",TrendTooltip)
+          hit:SetScript("OnLeave",HideTrendTooltip)
+          hit:SetScript("OnHide",HideTrendTooltip)
         end
-        y = y - 104
+        local hint=pool:Font(10,C.muted,"trend-hint")
+        hint:SetPoint("TOPLEFT",0,y-98)
+        hint:SetText("Hover or click a column for exact amounts. Local time; transfers excluded.")
+        y = y - 120
       end
 
       Heading("Spending Budget")
       Row({
         { (b.enabled and "[x] " or "[ ] ") .. "Enable Budget", 130, function() b.enabled = not b.enabled end },
         { (b.warnChat and "[x] " or "[ ] ") .. "Chat Alert", 110, function() b.warnChat = not b.warnChat end },
-        { "Clear History", 104, function() db.entries = {}; db.hourly = {} end },
+        { "Clear History", 104, function() db.entries = {}; db.hourly = {}; db.daily = {} end },
       })
       if b.enabled then
         Row({
@@ -606,7 +707,7 @@ function ns.OpenGoldTracker()
       if sum.fromTotals then
         local note = pool:Font(11, C.muted, "older")
         note:SetPoint("TOPLEFT", 4, y + 2)
-        note:SetText(string.format("Only the last %d gold changes are listed one by one. Older ones are kept\nas hourly totals for %d days, so they still count in the figures above.", MAX_ENTRIES, HOURLY_DAYS))
+        note:SetText(string.format("Only the last %d gold changes are listed one by one. Older ones are kept\nas hourly totals for %d days, then as daily summaries with no automatic expiry. They still count in the figures above.", MAX_ENTRIES, HOURLY_DAYS))
         y = y - 32
       end
       if #sum.entries == 0 then
@@ -628,6 +729,11 @@ function ns.OpenGoldTracker()
           y = y - 18
         end
       end
+      local retention=pool:Font(11,C.muted,"retention")
+      retention:SetPoint("TOPLEFT",0,y); retention:SetWidth(480); retention:SetWordWrap(true)
+      retention:SetText("History: last 2,000 transactions; 90 days of hourly totals; daily summaries never expire automatically. Clear History deletes all of these."
+        .. (sum.dailyPartial and " This range overlaps part of an archived day; archived totals have daily precision." or ""))
+      y=y-48
       child:SetHeight(math.max(440, -y + 20))
     end
   end
