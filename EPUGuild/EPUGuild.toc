@@ -75,3 +75,5 @@ WorkflowTools.lua
 NoticeRoutingUI.lua
 TodayTasks.lua
 TodayTasksUI.lua
+Walkthroughs.lua
+WalkthroughsUI.lua
