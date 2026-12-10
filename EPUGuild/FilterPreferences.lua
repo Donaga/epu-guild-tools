@@ -89,3 +89,13 @@ function ns.ClearPageFilters(page, state)
   if pages then pages[page]=nil end
   return true
 end
+
+-- Pure validation for reviewed settings profiles. Nil means reset this one
+-- known field to its schema default; no store/UI mutation is performed here.
+function ns.ValidatePageFilterValue(page,key,value)
+  local schema=schemas[page];local valid=schema and schema.fields[key]
+  if not valid then return false end
+  if value==nil then return true,schema.defaults[key] end
+  if not Public(value) or not valid(value) then return false end
+  return true,value
+end
