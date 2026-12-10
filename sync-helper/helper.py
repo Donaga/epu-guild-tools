@@ -134,7 +134,7 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
         at=stamp(gd.db.get('syncHelperExported'))
         if at is not None:export_at=max(export_at or 0,at)
     handled=len(ids & observed)
-    add('Saved game handling','IDLE' if not ids else 'OBSERVED' if exports else 'WAIT',
+    add('Saved game handling','IDLE' if not ids else 'OBSERVED' if handled==len(ids) else 'PARTIAL' if handled else 'WAIT',
         str(handled)+' of '+str(len(ids))+' queue ID(s) have saved handling receipts. This can include rejected/stale actions; it does not confirm every revision or outcome. '
         +'Login or /reload imports; a later /reload or logout saves the result.',export_at)
     add('Saved game export','OBSERVED' if export_at else 'WAIT',
@@ -156,6 +156,8 @@ def format_sync_progress(rows):
     for row in rows:
         at=row.get('at')
         when=('\nObserved timestamp: '+time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime(at))) if at is not None else '\nTimestamp: unavailable'
+        age=row.get('age_seconds')
+        if age is not None:when+=' ('+str(age)+' seconds ago)'
         blocks.append(row['status']+' - '+row['stage']+'\n'+row['detail']+when)
     return '\n\n'.join(blocks)
 

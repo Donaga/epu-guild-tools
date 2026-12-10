@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
  before={p.name:p.read_bytes() for p in folder.iterdir()};state_before=json.dumps(local,sort_keys=True)
  with patch.object(bridge.core,'find_saved_variables',return_value=[root/'fake.lua']),patch.object(bridge.core,'load_guild_data',return_value=gd):
   r=rows(local)
-  check('saved handling reports partial IDs without claiming application',r['Saved game handling']['status']=='OBSERVED' and '1 of 2' in r['Saved game handling']['detail'] and 'rejected/stale' in r['Saved game handling']['detail'])
+  check('saved handling reports partial IDs without claiming application',r['Saved game handling']['status']=='PARTIAL' and '1 of 2' in r['Saved game handling']['detail'] and 'rejected/stale' in r['Saved game handling']['detail'])
   check('saved export timestamp is distinct from upload time',r['Saved game export']['at']==now-60 and r['Local upload']['at']==now-20)
   check('formatted observations have explicit UTC timestamps',' UTC' in helper.format_sync_progress(list(r.values())))
   text=json.dumps(r)
