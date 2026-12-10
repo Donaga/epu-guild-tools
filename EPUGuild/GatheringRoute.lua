@@ -156,27 +156,31 @@ local function Points(map, item, profession)
   profession = profession or (item and ns.GatherItemProfession(item)) or 182
   local kind = TYPES[profession]
   if not kind then return points end
-  local function Add(x, y)
+  local function Add(x, y, source)
     if not Coordinate(x) or not Coordinate(y) then return end
     local key = math.floor(x * 2000 + .5) * 2001 + math.floor(y * 2000 + .5)
-    if seen[key] then return end
-    seen[key] = true
-    points[#points + 1] = {x = x, y = y}
+    local point = seen[key]
+    if not point then
+      point = {x = x, y = y, mapID = map, sources = {}}
+      seen[key] = point
+      points[#points + 1] = point
+    end
+    point.sources[source] = true
   end
-  local function AddCatalog(catalog)
+  local function AddCatalog(catalog, source)
     for id, spots in pairs((catalog and catalog[map]) or {}) do
       if (item and id == item) or (not item and ns.GatherItemProfession(id) == profession) then
-        for _, point in ipairs(spots) do Add(point[1], point[2]) end
+        for _, point in ipairs(spots) do Add(point[1], point[2], source) end
       end
     end
   end
-  AddCatalog(ns[kind.catalog])
-  AddCatalog(ns.cdb and ns.cdb.herbSpots)   -- the member's own recorded spots, herbs and ores alike
+  AddCatalog(ns[kind.catalog], "bundled")
+  AddCatalog(ns.cdb and ns.cdb.herbSpots, "personal")   -- the member's own recorded spots, herbs and ores alike
   for who, r in pairs(SpotStore() or {}) do
     local shared = who ~= ns.me and ns.InGuild(who) and type(r.s) == "table" and r.s[map]
     for id, list in pairs(shared or {}) do
       if (item and id == item) or (not item and ns.GatherItemProfession(id) == profession) then
-        for i = 1, #list - 1, 2 do Add(list[i], list[i + 1]) end
+        for i = 1, #list - 1, 2 do Add(list[i], list[i + 1], "guild") end
       end
     end
   end
@@ -184,7 +188,7 @@ local function Points(map, item, profession)
   local nodes = profession == 186 and MINING_NODES[STONE_ORE[item] or item]
   if ns.OptionalAddonAvailable("gathermate.nodes") and ns.OptionalAddonAvailable("gathermate.decode")
       and (not item or kind.matchNames or nodes) then
-    local before = #points
+    local external = {}
     local ran = pcall(function()
       local name = item and kind.matchNames and ns.ItemName(item, true)
       local ok, iterator, state, initial = ns.CallOptionalAddon("gathermate.nodes", map, kind.gatherMate, true)
@@ -197,23 +201,59 @@ local function Points(map, item, profession)
         end
         if matches then
           local decoded, x, y = ns.CallOptionalAddon("gathermate.decode", key)
-          if decoded then Add(x, y) end
+          if decoded then external[#external + 1] = {x = x, y = y} end
         end
       end
     end)
     if not ran then
-      -- Deferred iterator errors cannot remove EPU's own known route points.
-      for i = #points, before + 1, -1 do points[i] = nil end
+      -- Commit neither points nor source tags from a failed deferred iterator.
       ns.OptionalAddonDeferredFailure("gathermate.nodes")
+    else
+      for _, point in ipairs(external) do Add(point.x, point.y, "gathermate") end
     end
   end
   return points
 end
 
+local function Version(addon)
+  local ok, value = pcall(function()
+    local getter = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    if type(getter) == "function" then return getter(addon, "Version") end
+  end)
+  if not ok or (issecretvalue and issecretvalue(value)) or type(value) ~= "string"
+    or #value > 80 or not value:match("^[%w%.%-%_]+$") then return "unknown" end
+  return value
+end
+
+local function SourceEvidence(points, map)
+  local counts = {bundled = 0, personal = 0, guild = 0, gathermate = 0}
+  for _, point in ipairs(points) do
+    for source in pairs(point.sources) do counts[source] = counts[source] + 1 end
+  end
+  local clientInterface
+  if type(GetBuildInfo) == "function" then
+    local ok, _, _, _, interface = pcall(GetBuildInfo)
+    if ok and not (issecretvalue and issecretvalue(interface)) and ns.PositiveInt(interface) then clientInterface = interface end
+  end
+  return {mapID = map, mapNamespace = "UiMapID", mapRevision = "unknown", dataRevision = "unknown",
+    clientInterface = clientInterface, counts = counts, uniquePoints = #points,
+    gatherMateVersion = counts.gathermate > 0 and Version("GatherMate2") or "not used",
+    historical = true, routesExchange = "not verified"}
+end
+
 function ns.GatheringRoutePreview(item, profession)
   local _, _, map = Position()
   local info = map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
-  return map and Points(map, item, profession) or {}, info and info.name or "this area", map
+  local points = map and Points(map, item, profession) or {}
+  return points, info and info.name or "this area", map, SourceEvidence(points, map)
+end
+
+function ns.GatheringRouteSourceReport()
+  if not route then return ns.Print("Start a route first to inspect its source snapshot.") end
+  local s = route.sourceEvidence
+  ns.Print(string.format("Route sources: %d unique recorded locations; bundled %d, personal %d, guild %d, GatherMate2 %d (addon %s). Counts overlap at shared coordinates. UiMapID %d; client interface %s; map revision unknown; data revision unknown. Historical locations, not live nodes. Routes exchange not verified.",
+    s.uniquePoints, s.counts.bundled, s.counts.personal, s.counts.guild, s.counts.gathermate,
+    s.gatherMateVersion, s.mapID, tostring(s.clientInterface or "unknown")))
 end
 
 function ns.RecordGatheringSpot(item)
@@ -446,6 +486,7 @@ function ns.GatheringRouteCommand(action, item, profession)
     Update()
     return
   end
+  if action == "sources" then return ns.GatheringRouteSourceReport() end
   if action == "stop" then return Stop(route and "Route stopped.") end
   if action == "ore" or action == "ores" or action == "mining" then action, profession = "start", 186 end
   if action == "herb" or action == "herbs" then action, profession = "start", 182 end
@@ -487,9 +528,11 @@ function ns.GatheringRouteCommand(action, item, profession)
   if not hud then MakeHUD() end
   ns.GatheringSessionStop("New route started")
   route = {item = item, map = map, width = width, height = height, points = points, visited = 0, skipped = 0, avoids = {},
+    sourceEvidence = SourceEvidence(points, map),
     name = item and ns.ItemName(item, true) or kind.name}
   Next(route, x, y)
   hud:Show()
+  ns.GatheringRouteSourceReport()
   Update()
   return true
 end
