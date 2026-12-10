@@ -26,3 +26,6 @@ Opt-out stops future reports and attempts a signed withdrawal. Newest valid sequ
 E11 handoff remains separate: profile PR189 head9fb255e CI48589145231 success; packaging consumer PR191 final4d9d4db CI48589534006 success. Clean workflow wiring commit9aa5eb4 can be applied after root's newer packaging prerequisites without replacing their guards.
 
 **Live E06, real consent/private configuration/provider data, native UI layout, actual cloud roundtrip, packaged execution, Discord sends, workflow dispatch, publishing, promotion and deployment remain NOT RUN.** This completes a reviewable optional report source pipeline, not a live fleet-health workflow.
+
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/197. Initial publication head: 2b2f41d0c77f12a6eaa6ecbc697e06b84a09094a. Subsequent publication-record commits are documentation only.
+
