@@ -1287,7 +1287,7 @@ UI.state = {
   needs = { filter = "all" },
   bank = { cat = nil, stock = 'all', quality = nil, mode = nil, sort = 'category', where = nil },
   crafters = { filter = "all", prof = nil },
-  recipes = { category = nil, prof = nil, online = false, designated = false, crafter = nil, skillup = false },
+  recipes = { level = nil, usable = false, category = nil, prof = nil, online = false, designated = false, crafter = nil, skillup = false },
   roster = { filter = "online", role = nil, review = nil },
   sync = { filter = "guild", status = "all", sort = "recent" },
 }
@@ -2253,6 +2253,78 @@ function ns.RecipeCategory(e)
   if classID then return subtype or itemType or "Other" end
   return "Item info pending"
 end
+local RECIPE_LEVELS = {
+  {label="Any level",value=false}, {label="My level",value="mine"},
+  {label="Next 5 levels",value="soon"},
+}
+for lo=1,51,10 do RECIPE_LEVELS[#RECIPE_LEVELS+1]={label="Level "..lo.."-"..(lo+9),value=lo} end
+local function Public(v) return not (issecretvalue and issecretvalue(v)) end
+function ns.RecipeRequiredLevel(e)
+  if not e.item then return nil end
+  local name, _, _, _, level = GetItemInfo(e.item)
+  if not Public(name) or not name or not Public(level) or type(level)~="number" then return nil end
+  return level
+end
+function ns.RecipeLevelMatches(e, choice)
+  if not choice then return true end
+  local req = ns.RecipeRequiredLevel(e)
+  if not req then return false end
+  local level = UnitLevel("player") or 1
+  if choice=="mine" then return req<=level end
+  if choice=="soon" then return req>level and req<=level+5 end
+  if type(choice)=="number" then return req>=choice and req<=choice+9 end
+  return false
+end
+local function RedRequirement(color)
+  if not Public(color) or not color then return nil end
+  local r,g,b=color.r,color.g,color.b
+  if color.GetRGB then
+    local ok; ok,r,g,b=pcall(color.GetRGB,color)
+    if not ok then return nil end
+  end
+  if not Public(r) or not Public(g) or not Public(b) then return nil end
+  if type(r)~="number" or type(g)~="number" or type(b)~="number" then return nil end
+  return r>.7 and g<.35 and b<.35
+end
+-- Read the game's character-specific tooltip requirements, including untrained
+-- proficiencies and profession requirements. Do not call CanUseItem: the API is
+-- AllowedWhenUntainted and may be blocked from addon code. Unknown is not usable.
+function ns.RecipeUseStatus(e)
+  if not e.item then return nil,"Service: check the target item's requirements" end
+  local req=ns.RecipeRequiredLevel(e)
+  if not req then return nil,"Item information not loaded" end
+  if req>(UnitLevel("player") or 1) then return false,"Requires level "..req end
+  local _,_,_,_,_,_,_,_,loc,_,_,classID=GetItemInfo(e.item)
+  if not Public(classID) or not Public(loc) then return nil,"Item requirements unavailable" end
+  if not (classID==0 or classID==1 or classID==2 or classID==4 or classID==6 or classID==9 or classID==11 or (loc and loc~="")) then
+    return false,"Material or crafting reagent"
+  end
+  local api=C_TooltipInfo and C_TooltipInfo.GetItemByID
+  if not api then return nil,"Character requirements unavailable" end
+  local ok,data=pcall(api,e.item)
+  if not ok or not Public(data) or type(data)~="table" or not Public(data.lines) or type(data.lines)~="table" or #data.lines<2 then
+    return nil,"Character requirements not loaded"
+  end
+  local checked=false
+  for i,line in ipairs(data.lines) do
+    -- The title color is item quality, never a requirement.
+    if i>1 then
+      for _,side in ipairs({"left","right"}) do
+        local text=line[side.."Text"]
+        if not Public(text) then return nil,"Character requirements unavailable" end
+        if type(text)=="string" and text~="" then
+          checked=true
+          local red=RedRequirement(line[side.."Color"])
+          if red==nil then return nil,"Character requirement colors unavailable" end
+          if red then return false,text end
+        end
+      end
+    end
+  end
+  if not checked then return nil,"Character requirements not loaded" end
+  return true,"Requirements met"
+end
+
 local function RecipeCategories(prof)
   local counts, items = {}, {{label="All categories", value=false}}
   for _, e in ipairs(ns.RecipeIndex()) do
@@ -2273,11 +2345,12 @@ Views.recipes = {
   label = "Recipes", icon = "Interface\\Icons\\INV_Misc_Book_09",
   filtered = function()
     local st=UI.state.recipes
-    return st.prof or st.category or st.online or st.designated or st.crafter or st.skillup
+    return st.prof or st.category or st.level or st.usable or st.online or st.designated or st.crafter or st.skillup
   end,
   clearFilters = function()
     local st=UI.state.recipes
     st.prof,st.category,st.crafter,st.online,st.designated,st.skillup=nil,nil,nil,false,false,false
+    st.level,st.usable=nil,false
   end,
   tools = function(bar)
     UI.profChip = DropChip(bar, 116, "Pick a profession", function()
@@ -2299,6 +2372,14 @@ Views.recipes = {
     end, function() return UI.state.recipes.category or false end, function(v)
       UI.state.recipes.category = v or nil; UI:ResetListScroll()
     end)
+    UI.recipeLevelChip = DropChip(bar, 110, "Required character level of the crafted item; not crafting skill", function()
+      return RECIPE_LEVELS
+    end, function() return UI.state.recipes.level or false end, function(v)
+      UI.state.recipes.level=v or nil; UI:ResetListScroll()
+    end)
+    UI.recipeUsableChip = bar:Add(Btn(bar, "Usable now", 84, 22), "left", function()
+      UI.state.recipes.usable=not UI.state.recipes.usable; UI:ResetListScroll(); UI:Refresh()
+    end, "Only finished items whose tooltip requirements this character meets now. Checks level, class, trained armor/weapon skills and profession requirements. Materials, services and unconfirmed items are left out; this does not rate upgrades.")
     UI.onlineChip = bar:Add(Btn(bar, "Online", 56, 22), "left", function()
       UI.state.recipes.online = not UI.state.recipes.online; UI:Refresh()
     end, "Only recipes someone online right now can make")
@@ -2314,13 +2395,14 @@ Views.recipes = {
   end,
   rows = function(g, q)
     local st, out = UI.state.recipes, {}
-    local total=0
+    local total,unknown=0,0
     for _, e in ipairs(ns.RecipeIndex()) do
       local name = e.item and ns.ItemName(e.item, true) or e.name
       local shareable=ns.IsBoP(e.item or 0)~=true
       if shareable then total=total+1 end
       if shareable and (not st.prof or e.prof == st.prof)
-        and (not st.category or ns.RecipeCategory(e) == st.category) then
+        and (not st.category or ns.RecipeCategory(e) == st.category)
+        and ns.RecipeLevelMatches(e,st.level) then
         local crafters, anyOnline, anyDes, anySkill, hasCrafter = {}, false, false, false, st.crafter == nil
         for _, c in ipairs(e.crafters) do
           local des = ns.IsDesignated(c.who, c.prof)
@@ -2333,8 +2415,14 @@ Views.recipes = {
         end
         local names = {}
         for _, c in ipairs(crafters) do names[#names + 1] = c.who end
-        if hasCrafter and (not st.online or anyOnline) and (not st.designated or anyDes) and (not st.skillup or anySkill)
-          and Match(q, name, e.prof, table.concat(names, " ")) then
+        local inScope=hasCrafter and (not st.online or anyOnline) and (not st.designated or anyDes) and (not st.skillup or anySkill)
+          and Match(q, name, e.prof, table.concat(names, " "))
+        local usable=true
+        if inScope and st.usable then
+          usable=ns.RecipeUseStatus(e)
+          if usable==nil then unknown=unknown+1 end
+        end
+        if inScope and usable then
           table.sort(crafters, function(a, b)
             if a.des ~= b.des then return a.des end
             if a.on ~= b.on then return a.on end
@@ -2347,12 +2435,13 @@ Views.recipes = {
           end
           if #crafters > 4 then shown[#shown + 1] = "+" .. (#crafters - 4) .. " more" end
           local key = e.key
+          local required=ns.RecipeRequiredLevel(e)
           out[#out + 1] = {
             key = "rec:" .. key, item = e.item,
             icon = e.item and ns.ItemIcon(e.item) or "Interface\\Icons\\Trade_Engraving",
             qcolor = e.item and QColor(Quality(e.item)) or C.line,
             titleColor = e.item and QColor(Quality(e.item)) or C.white,
-            title = name, sub = e.prof .. "  ·  " .. table.concat(shown, ", "),
+            title = name, sub = e.prof .. " / " .. (required and (required>0 and ("Requires level "..required.." / ") or "No level requirement / ") or "") .. table.concat(shown, ", "),
             right = #crafters .. (#crafters == 1 and " crafter" or " crafters"), sort = name,
             onClick = function() UI:OpenDetails("recipe", key) end,
           }
@@ -2360,7 +2449,7 @@ Views.recipes = {
       end
     end
     table.sort(out, function(a, b) return a.sort < b.sort end)
-    UI.recipeTotal = #out
+    UI.recipeTotal,UI.recipeUnknown = #out,unknown
     if #out > MAX_LIST then
       for i = #out, MAX_LIST + 1, -1 do out[i] = nil end
     end
@@ -2369,6 +2458,7 @@ Views.recipes = {
   footer = function()
     local n = UI.recipeTotal or 0
     if n > MAX_LIST then return "Showing " .. MAX_LIST .. " of " .. n .. " recipes. Search or pick a profession to narrow it down." end
+    if UI.state.recipes.usable then return n.." recipes usable now. "..(UI.recipeUnknown or 0).." unconfirmed items/services omitted. Materials excluded; not an upgrade rating." end
     return n .. " recipes. Green = online, " .. SkillMark("o") .. " = they'd get a skill point making it. BoP items are left out."
   end,
   empty = "No recipes match. Crafters share theirs by opening their profession window once.",
@@ -4939,6 +5029,9 @@ function UI:Refresh()
     end
     if v == Views.recipes then
       local st = self.state.recipes
+      self.recipeUsableChip:SetOn(st.usable)
+      for _, option in ipairs(RECIPE_LEVELS) do if option.value==(st.level or false) then self.recipeLevelChip:SetLabel(option.label) end end
+      self.recipeLevelChip:SetOn(st.level~=nil)
       self.recipeCategoryChip:SetLabel(st.category or "All categories")
       self.recipeCategoryChip:SetOn(st.category ~= nil)
       self.skillChip:SetOn(st.skillup)
