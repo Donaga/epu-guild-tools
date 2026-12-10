@@ -37,3 +37,10 @@ Item-link format reference: [Warcraft Wiki ItemLink](https://warcraft.wiki.gg/wi
 This is partial B08: audit, evidence API, recipe-review integration data and native mail warnings. Exact variant fulfillment and recipe UI are not complete. No saved schema/protocol migration, Data.lua scanner changes, shared UI/navigation edits, live actions, merge or release.
 
 Because prerequisite PR #137 is not yet in foundation, this candidate is stacked on `feat/recipe-exclusion-review` to keep unrelated inherited UI changes out of its review. Root must integrate the prerequisite first, then retarget/apply this candidate onto foundation and rerun combined checks. Preserve `ItemEvidence.lua` load order and the single B05 `.output` annotation when integrating the UI lane.
+
+## Publication evidence
+
+Implementation/test head: `081db7aa80abe83e74f946e07c8394fc387f9a13`.
+Draft PR: [#148](https://github.com/Donaga/epu-guild-tools/pull/148), stacked on `feat/recipe-exclusion-review` / PR #137. The following documentation-only commit records this evidence without changing the tested source. Guide registry/catalog check PASS. Query the current PR head and checks before integration.
+
+Worktree: `C:/Users/Owner/.codex/worktrees/roadmap-item-variants/epu-guild-tools`; branch `feat/item-variant-evidence`. B07 and all other checkouts remain preserved. No merge, release, deployment or live-client actions.
