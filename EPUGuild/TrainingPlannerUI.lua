@@ -58,6 +58,7 @@ function ns.OpenTrainingPlanner()
         local evidence=row.source=='native' and ('Native trainer quote; observed '..(row.age and (math.floor(row.age/60)..' minutes ago') or 'at an unconfirmed time'))
           or ("What's Training API v1 estimate; read "..(row.age and (math.floor(row.age/60)..' minutes ago') or 'at an unconfirmed time')..'; underlying data age unknown')
         Line(Money(row.cost)..' / '..evidence..'.',C.muted)
+        if not row.sourceActive then Line('The latest optional source no longer reports this row. Historical selection is kept; its price and availability are unconfirmed.',C.gold) end
         Line((row.known==true and 'Learned; excluded from selected cost.' or row.known==nil and 'Learned state unavailable; excluded from cost subtotal.' or row.ambiguous and 'Conflicting duplicate quote prices; price unavailable.' or ('Source availability: '..row.status..(row.level and (' / source level '..row.level) or '')..'; confirm requirements at the trainer.')),C.muted)
       end
       child:SetHeight(math.max(440,-y+16))

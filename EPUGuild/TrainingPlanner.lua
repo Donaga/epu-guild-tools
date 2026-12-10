@@ -90,11 +90,12 @@ function ns.ImportTrainingEstimates()
   local rows,unsupported={},0
   local ok=pcall(function()
     local list=api.GetSpells();assert(Public(list) and type(list)=='table' and #list<=2000)
-    local known={};for _,key in ipairs({'KNOWN','KNOWN_PET','WEAPON_KNOWN'}) do local v=Text(api.Status[key]);if v then known[v]=true end end
+    local skipped={};for _,key in ipairs({'PET','KNOWN_PET','IGNORED_PET','IGNORED','WEAPON_IGNORED'}) do local v=Text(api.Status[key]);if v then skipped[v]=true end end
+    local known={};for _,key in ipairs({'KNOWN','WEAPON_KNOWN'}) do local v=Text(api.Status[key]);if v then known[v]=true end end
     assert(Text(api.Status.KNOWN) and Text(api.Status.AVAILABLE))
     for _,record in ipairs(list) do
       local id=Public(record) and type(record)=='table' and Number(record.id,1,1000000000)
-      if id and Public(record.quest) and Public(record.isItem) and record.quest~=true and record.isItem~=true then
+      if id and not skipped[Text(record.status)] and Public(record.quest) and Public(record.isItem) and record.quest~=true and record.isItem~=true then
         local source=api.GetSource(id)
         if Public(source) and type(source)=='table' and (Text(source.kind)=='trainer' or Text(source.kind)=='weaponMaster') then
           local status=Text(record.status)
@@ -103,7 +104,7 @@ function ns.ImportTrainingEstimates()
           if cost~=sourceCost then cost=nil end
           AddQuote(rows,{id=id,name=Text(record.name) or ('Spell '..id),rank=Text(record.subText) or '',cost=cost,
             sourceKnown=known[status]==true,observedStatus=(status==Text(api.Status.AVAILABLE) or status==Text(api.Status.WEAPON_AVAILABLE)) and 'available' or 'unknown',
-            level=Number(record.level,1,1000),source='wt',at=ns.Now()})
+            level=Number(record.level,1,1000),source='wt',sourceActive=true,at=ns.Now()})
         else unsupported=unsupported+1 end
       else unsupported=unsupported+1 end
     end
@@ -111,6 +112,7 @@ function ns.ImportTrainingEstimates()
   if not ok then return false,"What's Training returned incompatible data; previous personal quotes were kept." end
   local s=Store(true)
   if not s then return false,'Personal planner storage is unavailable or an unsupported version.' end
+  for _,q in pairs(s.wt) do q.sourceActive=false end
   for id,q in pairs(rows) do s.wt[id]=q end
   s.wtReadAt=ns.Now();s.wtUnsupported=unsupported
   return true,"Read WT_API v1 player estimates. Prices use its selected faction; underlying source-data age is unknown."
@@ -142,10 +144,11 @@ function ns.TrainingPlanSummary(now)
     local q=s.native[id] or s.wt[id]
     local known=Known(id,s)
     local selected=s.selected[id]==true
-    local cost=Number(q.cost,0,1000000000000)
+    local active=q.source~='wt' or q.sourceActive~=false
+    local cost=active and Number(q.cost,0,1000000000000) or nil
     local at=Number(q.at,1,5000000000)
     local row={id=id,name=Text(q.name) or ('Spell '..id),rank=Text(q.rank) or '',source=q.source=='native' and 'native' or 'wt',cost=cost,selected=selected,known=known,
-      status=Text(q.observedStatus) or 'unknown',level=Number(q.level,1,1000),ambiguous=q.ambiguous==true,
+      sourceActive=active,status=active and (Text(q.observedStatus) or 'unknown') or 'unknown',level=Number(q.level,1,1000),ambiguous=q.ambiguous==true,
       age=at and at<=now and now-at or nil,at=at}
     if selected then
       out.selected=out.selected+1
@@ -158,7 +161,7 @@ function ns.TrainingPlanSummary(now)
           else out.quotedSubtotal=out.quotedSubtotal+cost end
         end
       end
-      if known~=true and q.observedStatus~='available' then out.requirementsUnconfirmed=out.requirementsUnconfirmed+1 end
+      if known~=true and row.status~='available' then out.requirementsUnconfirmed=out.requirementsUnconfirmed+1 end
     end
     out.rows[#out.rows+1]=row
   end
