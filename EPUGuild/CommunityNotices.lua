@@ -60,12 +60,12 @@ function ns.NotificationPolicy(category,key,kind)
 end
 -- Session-only route audit contains no title, message, person name or item key.
 local routeHistory={}
-local function RecordRoute(category,policy,reason)
+local function RecordRoute(category,policy,reason,message)
   local guild=ns.GuildKey(); if not guild then return end
   routeHistory[guild]=routeHistory[guild] or {}
   local list=routeHistory[guild]
   table.insert(list,1,{category=ns.NOTICE_CATEGORIES[category] and category or 'requests',policy=policy,
-    reason=reason,message=reasonText[reason] or 'Routing preference applied.',at=ns.Now()})
+    reason=reason,message=message or reasonText[reason] or 'Routing preference applied.',at=ns.Now()})
   while #list>30 do table.remove(list) end
 end
 function ns.NotificationRoutingHistory()
@@ -97,7 +97,7 @@ function ns.RoutePersonalNotice(title,text,icon,context,replay)
   local policy,reason=decision.policy,decision.reason
   -- Permission and explicit mute/off reasons remain primary after a role or
   -- preference change, even if this revision was handled earlier.
-  if policy=='off' then RecordRoute(category,policy,reason);return false end
+  if policy=='off' then RecordRoute(category,policy,reason,decision.message);return false end
   local identity="\029"..token.."\030"..revision
   local duplicate=type(s.seen[identity])=='table' and s.seen[identity].revision==revision
   if not duplicate then
@@ -118,7 +118,7 @@ function ns.RoutePersonalNotice(title,text,icon,context,replay)
       category=category,kind=context.kind,key=context.key,revision=revision}
     Trim(s.inbox,100); ns.Changed()
   end
-  RecordRoute(category,policy,reason)
+  RecordRoute(category,policy,reason,reason==decision.reason and decision.message or nil)
   return policy=="instant"
 end
 function ns.DeferOverflowNotice(title,text,icon,context)
