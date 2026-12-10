@@ -4,7 +4,7 @@ A guild helper for **E Pluribus Unum** on WoW: Forever. It covers the time befor
 
 ## Install
 
-For the current stable download, exact folder layout and helper setup, use the [install/support guide](https://github.com/Donaga/epu-guild-tools/blob/fix/xp-pilot-layout/docs/install-and-support.md). Stable is **0.43.3** as checked 2026-12-10; this checkout's **0.45.1** is an unreleased candidate with live checks pending.
+For the current stable download, exact folder layout and helper setup, use the [install/support guide](https://github.com/Donaga/epu-guild-tools/blob/feat/quest-readiness/docs/install-and-support.md). Stable is **0.43.3** as checked 2026-12-10; this checkout's **0.46.0** is an unreleased candidate with live checks pending.
 
 **Recommended:** install it with the CurseForge app from https://www.curseforge.com/wow/addons/epu-guild-tools (click **Install**, pick your Forever install). The app keeps it updated. WowUp (Install from URL with the GitHub link) and the EPU updater work too; use just one.
 
@@ -17,7 +17,7 @@ Everyone in the guild should install it. The more members who have it, the more 
 
 ## Historical migration note: 0.10
 
-This is retained for old installations. Current Discord linking/setup is described in the [companion guide](https://github.com/Donaga/epu-guild-tools/blob/main/epu-discord/README.md#linking-and-classrank-roles-023) and the [current support guide](https://github.com/Donaga/epu-guild-tools/blob/fix/xp-pilot-layout/docs/install-and-support.md).
+This is retained for old installations. Current Discord linking/setup is described in the [companion guide](https://github.com/Donaga/epu-guild-tools/blob/main/epu-discord/README.md#linking-and-classrank-roles-023) and the [current support guide](https://github.com/Donaga/epu-guild-tools/blob/feat/quest-readiness/docs/install-and-support.md).
 
 Update the addon for everyone and update the Discord companion on the officer PC together, then `/reload` and `/epu sync`. Log onto each alt once to confirm its main/alt relationship. Unverified claims from older clients are no longer used as proof of ownership. Existing Discord links need `/link` followed by officer approval using `/approve_link user: character:`; each character is verified separately.
 
@@ -394,6 +394,6 @@ Fully quit and restart WoW after installing 0.42, which adds WorkflowTools.lua.
 - **Market > Evidence**: compare price freshness and available sales evidence. Source demand/sell-through values are estimates, not a history of your own completed sales; even stronger evidence does not guarantee profit.
 - **Notification settings > Use a preset**, or `/epu noticepresets`: Quiet uses digest, Social uses instant alerts, Organiser uses digest with instant event alerts/reminders. Existing quiet hours, mutes and sharing options remain in effect.
 
-0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.1 XP history candidate in this checkout is not published and is not part of that pilot.
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.46.0 quest evidence candidate in this checkout is not published and is not part of that pilot.
 
-The 0.45.0 pilot is already published; this checkout contains its 0.45.1 follow-up candidate.
+The 0.45.1 pilot is already published; this checkout contains the separate unreleased 0.46.0 quest-evidence candidate.

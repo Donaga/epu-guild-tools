@@ -2,9 +2,9 @@
 
 Updated 2026-12-10 during the user-authorized continuous parallel build. This ledger covers all 60 items so independent chats do not silently duplicate or forget work. Root owns integration and the launcher. Five user-authorized app chats and isolated native worktrees supplied source candidates and independent consumer/release reviews.
 
-**Nothing in this roadmap batch has shipped. Stable remains 0.43.3.** Candidate means code exists with the stated tests; it does not mean live-client acceptance or rollout. Building means active or assigned implementation, not a completion claim. Partial candidates explicitly retain missing acceptance work. Planned items remain unbuilt. Follow the source/proof details in build-progress-2026-12.md and each build-lane/contract document; query exact GitHub heads before promotion.
+**Stable remains 0.43.3. Opt-in pilots 0.44.0, 0.45.0 and 0.45.1 have been published; the 0.46.0 quest-evidence source candidate is unreleased.** Candidate means code exists with the stated tests; it does not mean live-client acceptance or rollout. Building means active or assigned implementation, not a completion claim. Partial candidates explicitly retain missing acceptance work. Planned items remain unbuilt. Follow the source/proof details in build-progress-2026-12.md and each build-lane/contract document; query exact GitHub heads before promotion.
 
-No stable merge/release/deployment until recorded live gates. External integrations also need current API/license/source verification where applicable. Missing host/client access is an explicit acceptance limitation, not a simulated pass. No automatic reloads, live destructive tests or unsolicited Discord sends.
+No stable merge, release promotion or guild-wide deployment until recorded live gates. External integrations also need current API/license/source verification where applicable. Missing host/client access is an explicit acceptance limitation, not a simulated pass. No automatic reloads, live destructive tests or unsolicited Discord sends.
 
 | ID | Item | State | Candidate / owner | Remaining work or gate |
 |---|---|---|---|---|
@@ -40,7 +40,7 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | C06 | Actionable personal event preparation | Candidate | #138/#149 | Actual personal preparation evidence/navigation built; native data gates |
 | C07 | Relevant reminders with event snooze | Candidate | #152 | Actual event snooze/relevant reminders built; real clock/presentation gates |
 | C08 | Guide coverage and uncertainty labels | Candidate | #130 | Coverage/uncertainty labels built; catalog unchanged; live guide layout |
-| C09 | Optional Questie/Attune readiness adapters | Blocked runtime adapter | #141 research | No verified historical Questie/Attune completion API and Forever ID mapping; no guessed adapter |
+| C09 | Optional Questie/Attune readiness adapters | Partial source candidate; live NOT RUN | 0.46.0 quest evidence | Native completion/session Questie evidence and explicit current-character Attune 16001-51 snapshot; automatic readiness and Forever chain mappings remain excluded |
 | C10 | Mentor/learner matching | Candidate | #173/#181/#183 | Consent/replay/character-context guards built; live transport/contact gates |
 | C11 | Event-time availability polls | Candidate | #153/#162 | Explicit availability poll and canonical activity built; mixed old clients strip proof: rollout gate |
 | C12 | Casual-session planner | Candidate | #175/#183 | Private session planner/relevance and actual event-preparation routing built; live destination gates |
@@ -73,6 +73,6 @@ Latest verified combined source: `04a0fc2a3b656d6cfbed15b5dee5f90a9fd88b4f`, **6
 
 ## Source completion versus release acceptance
 
-Of the 60 roadmap entries, **57 have source candidates**. D10 has the implemented EPU-owned route exchange/navigation scope, with its external Routes adapter blocked by an unverified contract. E06 has prepared tooling/checklists but actual live execution remains NOT RUN. C09 has research only: supported historical completion and authoritative Forever readiness mappings were not verified. This is not a claim that 60 items are production-ready.
+Of the 60 roadmap entries, **57 have source candidates**. D10 has the implemented EPU-owned route exchange/navigation scope, with its external Routes adapter blocked by an unverified contract. E06 has prepared tooling/checklists but actual live execution remains NOT RUN. C09 now adds a narrower read-only quest evidence source candidate in 0.46.0; automatic readiness and authoritative Forever chain mappings remain excluded. The original 57 source candidates therefore remain distinct from this partial C09 implementation. This is not a claim that 60 items are production-ready.
 
 All feasible scoped source work is composed, including bounded interactive queue priority, and final combined automated verification/source-audit packaging passed. Remaining work is the explicitly blocked external adapter contracts and actual live acceptance. No source test or inaccessible third-party page can substitute for native client/provider/host acceptance.
