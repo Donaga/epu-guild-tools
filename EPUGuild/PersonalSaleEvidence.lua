@@ -107,7 +107,7 @@ end
 -- Copies rendered public market evidence, never retaining the mutable Market row.
 function ns.PersonalSaleMarketReview(row)
   if type(row) ~= "table" or not Number(row.item, 10000000) then return nil end
-  local lines = {"MARKET COMPARISON — displayed Market row snapshot (not refreshed)",
+  local lines = {"MARKET COMPARISON â€” displayed Market row snapshot (not refreshed)",
     "Market quote per unit: " .. (Number(row.price, 1e12) and ns.MoneyText(row.price, true) or "unavailable"),
     "Market units/day: " .. (Number(row.volume, 1e12) and tostring(row.volume) or "unavailable")
       .. "; market sell-through: " .. (Number(row.rate, 1) and string.format("%.1f%%", row.rate * 100) or "unavailable")}
