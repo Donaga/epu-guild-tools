@@ -59,18 +59,21 @@ A.ex('__ns.G().requests.craft.delivered=5;__capture();__refresh()')
 ok('zero remaining output leaves direct demand only', 'plan.units==0 and plan.crafts==0 and ledger.requested==2 and free==10 and __unchanged()')
 
 # Every uncertainty scenario must propagate through real downstream consumers.
-def unknown(label,mutation):
+def unknown(label,mutation,manual=False):
     A.ex('__reset();'+mutation+';__capture();__refresh();applied,applyReason=__ns.ApplyRestockTarget(proposal,20,"goal")')
     ok(label+' has no exact material plan', 'not plan.known and #plan.materials==0 and type(plan.reason)=="string"')
     ok(label+' exposes unknown availability instead of false free stock', '#uncertainty>0 and free==0 and not ledger.availabilityKnown and not ledger.reconciled and #ledger.unknownMaterials>0')
     ok(label+' blocks real kit allocation and policy apply', 'kit.count==0 and kit.rows[1].request==0 and not applied')
     ok(label+' retains uncertainty inside the restock report', 'proposal~=nil and proposal.partial and #proposal.ledger.unknownMaterials>0 and not proposal.ledger.reconciled')
-    ok(label+' prioritizes the explicit craft reason and actionable refusal', 'proposal.confidence:find(plan.reason,1,true)~=nil and applyReason:find(plan.reason,1,true)~=nil and applyReason:find("rescan",1,true)~=nil')
+    guidance='applyReason:find("manually with the crafter",1,true)~=nil and applyReason:find("rescan",1,true)==nil' if manual else 'applyReason:find("rescan",1,true)~=nil'
+    ok(label+' prioritizes the explicit craft reason and correct next step', 'proposal.confidence:find(plan.reason,1,true)~=nil and applyReason:find(plan.reason,1,true)~=nil and '+guidance)
     ok(label+' stays read-only through refused action', '__unchanged()')
 
 unknown('legacy proof absent','__ns.G().recipes[__ns.me].profs.Tailoring.outputEvidence=nil')
 unknown('bounded export omits selected recipe','__proof().recipes["item:30001"]=nil')
-unknown('variable observed yield','local p=__proof().recipes["item:30001"];p.state="variable";p.minimum=2;p.maximum=4;p.quantity=nil')
+unknown('variable observed yield','local p=__proof().recipes["item:30001"];p.state="variable";p.minimum=2;p.maximum=4;p.quantity=nil',manual=True)
+unknown('optional ingredients','__proof().recipes["item:30001"].state="options"',manual=True)
+unknown('ambiguous output observation','__proof().recipes["item:30001"].state="ambiguous"',manual=True)
 unknown('wrong source guild','__proof().guild="Other Guild"')
 unknown('wrong source character','__proof().who="Tyler Baker"')
 unknown('wrong profession binding','__proof().profession="Alchemy"')
@@ -83,10 +86,10 @@ unknown('legacy proof envelope version','__proof().version=0')
 unknown('actual build API unavailable','GetBuildInfo=nil')
 unknown('actual build API fails','GetBuildInfo=function() error("synthetic unavailable") end')
 unknown('live client changed after export','__clientBuild="60002"')
-unknown('unconfirmed recipe source','__ns.G().unconf.recipes={[__ns.me]=true}')
-unknown('incomplete paired ingredients','__proof().recipes["item:30001"].reagents={}')
-unknown('same output conflicting profession reagents','local p=__clone(__ns.G().recipes[__ns.me].profs.Tailoring);p.outputEvidence.profession="Alchemy";p.outputEvidence.recipes["item:30001"].reagents["item:2589"]=4;__ns.G().recipes[__ns.me].profs.Alchemy=p')
-unknown('same output conflicting profession yield','local p=__clone(__ns.G().recipes[__ns.me].profs.Tailoring);p.outputEvidence.profession="Alchemy";p.outputEvidence.recipes["item:30001"].quantity=2;__ns.G().recipes[__ns.me].profs.Alchemy=p')
+unknown('unconfirmed recipe source','__ns.G().unconf.recipes={[__ns.me]=true}',manual=True)
+unknown('incomplete paired ingredients','__proof().recipes["item:30001"].reagents={}',manual=True)
+unknown('same output conflicting profession reagents','local p=__clone(__ns.G().recipes[__ns.me].profs.Tailoring);p.outputEvidence.profession="Alchemy";p.outputEvidence.recipes["item:30001"].reagents["item:2589"]=4;__ns.G().recipes[__ns.me].profs.Alchemy=p',manual=True)
+unknown('same output conflicting profession yield','local p=__clone(__ns.G().recipes[__ns.me].profs.Tailoring);p.outputEvidence.profession="Alchemy";p.outputEvidence.recipes["item:30001"].quantity=2;__ns.G().recipes[__ns.me].profs.Alchemy=p',manual=True)
 unknown('second matching profession lacks proof','local p=__clone(__ns.G().recipes[__ns.me].profs.Tailoring);p.outputEvidence=nil;__ns.G().recipes[__ns.me].profs.Alchemy=p')
 A.ex('''
 __reset();local p=__clone(__ns.G().recipes[__ns.me].profs.Tailoring);p.outputEvidence.profession='Alchemy';__ns.G().recipes[__ns.me].profs.Alchemy=p

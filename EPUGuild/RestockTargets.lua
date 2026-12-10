@@ -49,7 +49,10 @@ local function Build(item,options)
   local partial=ledger.availabilityKnown==false or #ledger.unknownMaterials>0
   local unresolved=ledger.unknownMaterials[1] or (ledger.stockUncertainty and ledger.stockUncertainty[1])
   local reason=unresolved and unresolved.reason or 'Approved craft material quantities are unresolved.'
-  local action='Full target unknown. '..reason..' Review the unresolved craft request, ask its crafter to rescan, then refresh this proposal.'
+  local detail=reason:lower()
+  local needsScan=detail:find('missing',1,true) or detail:find('outdated',1,true) or detail:find('not shared',1,true) or detail:find('reopen',1,true) or detail:find('rescan',1,true)
+  local guidance=needsScan and 'Ask the crafter to rescan the missing or outdated proof, then refresh this proposal.' or 'Review the exact requirements manually with the crafter, then refresh this proposal; the full target remains unknown until the evidence is resolved.'
+  local action='Full target unknown. '..reason..' '..guidance
   local minimum=math.max(ledger.requested,math.ceil(h.units*7/28))
   local target=math.max(minimum,ledger.requested+kit.units+math.ceil(h.units*14/28))
   local out={version=1,item=item,history=h,ledger=ledger,kit=kit,minimum=minimum,target=target,partial=partial,demandMessage=partial and action or nil,
