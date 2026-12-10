@@ -97,6 +97,23 @@ function ns.CalendarSignupSnapshot(id)
   local s=key and snapshots[key.."\031"..id]
   if r and s and s.signature==Signature(r) and GetTime()-s.at<180 then return s end
 end
+-- Read-only provenance for the participant UI. Expired observations remain
+-- available as history here, but CalendarSignupSnapshot alone grants authority.
+function ns.CalendarSignupEvidence(id)
+  local g=ns.CasualStore(); local r=g and g.guildEvents[id]; local guild=ns.GuildKey()
+  local snap=r and guild and snapshots[guild.."\031"..id]
+  if not snap then return {state="missing",sessionOnly=true,expiresAfterSeconds=180} end
+  local age=math.max(0,math.floor(GetTime()-snap.at))
+  local matches=snap.signature==Signature(r)
+  local state=not matches and "mismatch" or (ns.CalendarSignupSnapshot(id) and "fresh" or "expired")
+  local rows={}
+  for who,record in pairs(snap.rows) do
+    rows[who]={who=who,state=record.state,role=record.role,note=record.note}
+  end
+  return {state=state,at=snap.at,ageSeconds=age,expiresAfterSeconds=180,
+    expiresInSeconds=state=="fresh" and math.max(0,180-age) or 0,
+    signatureMatches=matches,sessionOnly=true,rows=rows}
+end
 -- This is evidence about what this client observed, not a synchronized
 -- publication flag. Closed/deleted remote events cannot be inferred from silence.
 function ns.EventCalendarCopyStatus(id)
