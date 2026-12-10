@@ -5,7 +5,7 @@ ADDON = os.path.join(HERE, "..", "EPUGuild").replace(os.sep, "/")
 ROSTER = [("Chris Baker","Officer",1),("Tyler Baker","Member",3),("Epu Bank","Bank",4),("Newbie Stone","Initiate",4),("Chris Stone","Member",3),("Pip Baker","Member",3)]
 
 class Client:
-    def __init__(self, name):
+    def __init__(self, name, setup=None):
         self.rt = L.LuaRuntime(unpack_returned_tuples=True)
         self.name = name
         self.rt.execute(open(os.path.join(HERE, "stubs.lua")).read())
@@ -13,6 +13,8 @@ class Client:
         g = self.rt.globals()
         self.rt.execute('__name, __rankName, __rankIndex = "%s", "%s", %d' % (name, rank[1], rank[2]))
         self.rt.execute("__roster = {" + ",".join('{"%s","%s",%d}'%r for r in ROSTER) + "}")
+        if setup:
+            self.rt.execute(setup)
         self.rt.execute(f'__load("{ADDON}")')
         if os.environ.get("EPU_TEST_SEED"):
             self.rt.execute("math.randomseed(%d)" % int(os.environ["EPU_TEST_SEED"]))
@@ -57,3 +59,12 @@ def tick_until(predicate, timeout=30, step=0.25):
         elapsed += step
     return bool(predicate())
 
+
+
+def fixed_output_fixture(client,who,profession,key,reagents,yield_count=1):
+    """Install scoped synthetic observed evidence; never override the real planner."""
+    client.ex("GetBuildInfo=function() return '1.60.1','60001','synthetic',16001 end;WOW_PROJECT_ID=1")
+    pairs=','.join('["item:%s"]=%s'%(id,n) for id,n in reagents.items())
+    client.ex("""local who,prof,key='%s','%s','%s';local g=__ns.G();local rec=g.recipes[who];local p=rec.profs[prof];p.at=__ns.Now()
+p.outputEvidence={version=1,who=who,profession=prof,guild=__ns.GuildKey(),at=p.at,client=__ns.CraftClientContext(),recipes={[key]={key=key,state='fixed',source='trade',name='Synthetic observed recipe',quantity=%s,reagents={%s}}}}
+__ns.db.gameClientContext=__ns.CraftClientContext()"""%(who,profession,key,yield_count,pairs))

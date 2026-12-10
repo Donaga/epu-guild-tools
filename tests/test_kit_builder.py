@@ -136,7 +136,7 @@ check('actual alternate-recipient Have controls produce explicit reviewed counts
 C.ex('__oldChoose=__choose;EPUGuildKitBuilder:Choose("example:firstaid");__oldChoose("Chris Baker")')
 check('obsolete recipient menu cannot redirect replacement template',C.ev('EPUGuildKitBuilder.recipient=="Pip Baker"'))
 C.ex('__ns.G().requests={unknown={who="Tyler Baker",crafter="Tyler Baker",key="spell:Unshared",item=30002,qty=3,status="approved",mats="bank",t=__now,u=__now}};__r=__preview()')
-check('unknown approved bank craft demand is not presented as complete availability',C.ev('__r.rows[1].request==0') and 'unshared' in C.ev('__r.rows[1].reason'))
+check('unknown approved bank craft demand is not presented as complete availability',C.ev('__r.rows[1].request==0') and 'uncertain' in C.ev('__r.rows[1].reason'))
 C.ex('__ns.G().requests={};__r=__ns.PreviewReviewedRequests(__ns.me,{{item=2589,qty=1,mode="bank"},{item=4306,qty=1,mode="bank"}},"Explicit batch");__r.rows[2].qty=90')
 check('direct batch review rejects changed child quantity atomically',C.ev('__ns.CommitReviewedRequests(__r)')[0] is None and C.ev('__nreq()==0'))
 C.ex('__slot=C_Container.GetContainerItemInfo;C_Container.GetContainerItemInfo=function() return {itemID=2589,stackCount=999} end;issecretvalue=function(v) return v==999 end;__r=__preview()')

@@ -65,7 +65,7 @@ def public_snapshot(gd,character,officer=False):
             for record in value.values():
                 if isinstance(record,dict) and isinstance(record.get('r'),dict):record['r']=[v for _,v in sorted(record['r'].items(),key=lambda kv:int(kv[0]))]
         g[field]=value
-    return safe({'character':character,'guild_key':gd.key,'saved':gd.db.get('syncHelperExported',0),'game':g,'itemNames':gd.db.get('itemNames') or {},'itemClass':gd.db.get('itemClass') or {}})
+    return safe({'character':character,'guild_key':gd.key,'saved':gd.db.get('syncHelperExported',0),'game':g,'itemNames':gd.db.get('itemNames') or {},'itemClass':gd.db.get('itemClass') or {},'gameClientContext':core.game_client_context(gd.db.get('gameClientContext'))})
 def restore_keys(snapshot):
     """JSON object keys are strings; the existing guild reader expects item IDs as ints."""
     s=copy.deepcopy(snapshot)
@@ -117,9 +117,17 @@ def merge_public(base,cfg):
     uploads=read_helper_uploads(cfg)
     if not base:return base,''
     db=copy.deepcopy(base.db); gd=core.GuildData(db,base.key); g=gd.g
+    # Read-time provenance only. Never let one courier overwrite another
+    # recipe's client context, or inherit confidence when a winning upload
+    # omits it. No helper permissions or shared game record is changed.
+    previous=db.get('recipeClientContexts') or {}
+    if not isinstance(previous,dict): previous={}
+    contexts={k:None for k in previous if isinstance(k,str) and len(k)<=80}
+    db['recipeClientContexts']=contexts
     for helper,packet in uploads:
         s=restore_keys(packet['payload']['snapshot'])
         if s['guild_key']!=base.key:continue
+        source_context=core.game_client_context(s.get('gameClientContext'))
         saved=s.get('saved',0)
         if type(saved) in (int,float) and saved<=time.time()+300 and saved>max(float(db.get('syncHelperExported') or 0),float(g.get('bridgeRosterAt') or 0)):
             members=(s.get('game') or {}).get('members')
@@ -137,7 +145,14 @@ def merge_public(base,cfg):
                 if not isinstance(r,dict):continue
                 stamp='v' if field=='bank' else ('u' if field=='requests' else 't')
                 rev=r.get(stamp,0); old=target.get(key) or {}
-                if isinstance(rev,(int,float)) and 0<=rev<=time.time()+300 and rev>float(old.get(stamp) or 0):target[key]=r
+                if isinstance(rev,(int,float)) and 0<=rev<=time.time()+300:
+                    old_revision=float(old.get(stamp) or 0)
+                    if rev>old_revision:
+                        target[key]=r
+                        if field=='recipes': contexts[key]=copy.deepcopy(source_context)
+                    elif field=='recipes' and rev==old_revision:
+                        expected=contexts[key] if key in contexts else core.game_client_context(db.get('gameClientContext'))
+                        if expected!=source_context or canonical(r)!=canonical(old): contexts[key]=None
         if (cfg.get('sync_helpers',{}).get(helper) or {}).get('officer'):
             merge_officer_fields(g,(s.get('game') or {}))
         # Only public item metadata is supplemented. Identity/alt proofs,

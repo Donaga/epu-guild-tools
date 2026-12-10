@@ -24,14 +24,17 @@ g.requests={
 g.mats={['item:100']={r={2589,2,2589,1,4306,4}}}
 g.donations={a={item=2589,n=50,who='Tyler Baker',to='Alt',t=1},
  b={item=2589,n=500,void=true,t=2},c={item=2589,n=500,dup=true,t=3},d={item=4306,n=300,t=4}}
-before=__ns.Canonical(g); outbound=__ns.Canonical(__out)
+g.recipes[__ns.me]={profs={Tailoring={items={100}}}}
+''')
+fixed_output_fixture(A,'Chris Baker','Tailoring','item:100',{2589:3,4306:4})
+A.ex('''local g=__ns.G();before=__ns.Canonical(g); outbound=__ns.Canonical(__out)
 l=__ns.BankItemLedger(2589); rows=__ns.BankItemLedgerRows(2589)
 ''')
 def ok(label, expr): check(label,A.ev(expr))
 ok('physical excludes retired holders', 'l.physical==50')
 ok('pending, approved and legacy open item requests use remaining', 'l.itemRequested==16')
 ok('approved bank craft uses remaining crafts and all reagent entries', 'l.craftRequested==9')
-ok('canonical totals reconcile', 'l.requested==25 and l.available==25 and l.reconciled')
+ok('canonical totals reconcile', 'l.requested==25 and l.available==0 and not l.reconciled and l.knownReconciled and not l.availabilityKnown')
 ok('no shortage when held stock covers demand', 'l.shortage==0')
 ok('filled delivery remains visible without deduction', "(function() for _,r in ipairs(l.requests) do if r.id=='f' then return r.delivered==9 and r.deduction==0 end end end)()" )
 ok('unshared approved materials are explicitly unknown', "#l.unknownMaterials==1 and l.unknownMaterials[1].id=='j'")
@@ -41,9 +44,9 @@ ok('rendering and ledger do not mutate guild state', '__ns.Canonical(__ns.G())==
 ok('rendering and ledger do not send messages', '__ns.Canonical(__out)==outbound')
 ok('stable rendering on repeated calls', '__ns.Canonical(rows)==__ns.Canonical(__ns.BankItemLedgerRows(2589))')
 ok('rendered rows link requests and donations', "(function() local r,d=0,0; for _,v in ipairs(rows) do if v.detailKind=='request' then r=r+1 elseif v.detailKind=='donation' then d=d+1 end end return r==#l.requests+1 and d==3 end)()")
-ok('rendered arithmetic and stock source evidence present', "rows[1].text:find('50 physical',1,true)~=nil and #l.evidence>0")
+ok('rendered arithmetic and stock source evidence present', "rows[1].text:find('50 recorded',1,true)~=nil and #l.evidence>0")
 A.ex("__ns.G().bank.Alt.items[2589]=0; __ns.G().bank[__ns.GB_KEY].items[2589]=5; l=__ns.BankItemLedger(2589)")
-ok('overcommitted stock clamps availability and exposes shortage', 'l.available==0 and l.shortage==20 and l.reconciled')
+ok('overcommitted stock clamps availability and exposes shortage', 'l.available==0 and l.shortage==20 and not l.reconciled and l.knownReconciled')
 A.ex("__ns.G().requests.b.delivered=8; l=__ns.BankItemLedger(2589)")
 ok('new delivery reduces remaining once on refresh', 'l.itemRequested==11 and l.requested==20')
 A.ex("__ns.G().gbTabs[1].items[2589]=500; l=__ns.BankItemLedger(2589)")
