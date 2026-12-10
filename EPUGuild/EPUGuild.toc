@@ -90,3 +90,5 @@ EventReminders.lua
 EventReminderUI.lua
 ReloadAdvice.lua
 ReloadAdviceUI.lua
+Walkthroughs.lua
+WalkthroughsUI.lua
