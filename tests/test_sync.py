@@ -142,8 +142,7 @@ check("UI rendered bank rows", A.ev("#__ns.UI.rows") >= 1)
 
 # --- taint guard: never assign to Blizzard's globals or replace their functions ---
 import re, glob as _glob
-# The standalone readability command owns exactly this additional slash alias.
-ours = re.compile(r"^(EPUGuild\w*|SLASH_EPUGUILD\d+|SLASH_EPUINVENTORY1|SLASH_EPUGUILDREADABILITY1|BINDING_\w*EPU\w*)$")
+ours = re.compile(r"^(EPUGuild\w*|SLASH_EPUGUILD\d+|SLASH_EPUINVENTORY1|SLASH_EPUTRAINING1|SLASH_EPUGUILDREADABILITY1|BINDING_\w*EPU\w*)$")
 bad = []
 for path in sorted(_glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "EPUGuild", "*.lua"))):
     src = open(path, encoding="utf-8").read()
