@@ -279,6 +279,7 @@
     "epu-discord/event_sync.py",
     "epu-discord/group_board.py",
     "epu-discord/helper_fleet.py",
+    "epu-discord/helper_health.py",
     "epu-discord/import_evidence.py",
     "epu-discord/links_roles.py",
     "epu-discord/saved_backup.py",

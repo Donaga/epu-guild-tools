@@ -13,12 +13,12 @@ import stat
 import sys
 import zipfile
 
-BOT = ('bot.py','connection_wizard.py','epu_core.py','event_sync.py','group_board.py','helper_fleet.py',
+BOT = ('bot.py','connection_wizard.py','epu_core.py','event_sync.py','group_board.py','helper_fleet.py','helper_health.py',
        'import_evidence.py','links_roles.py','saved_backup.py','self_update.py','shared_bridge.py',
        'supervise.py','testkit.py','Install-Autostart.ps1','README.md','requirements.txt','start.bat','config.example.json')
 UPDATER = ('Install-EPU.ps1','Update-EPU.ps1','Update EPU Guild Tools.bat','Update automatically at startup.bat','README.txt')
 HELPER = ('helper.py','app_update.py','recovery.py','sync_walkthrough.py','import_outcomes.py','README.md','helper-version.json')
-HELPER_SHARED = ('shared_bridge.py','epu_core.py','saved_backup.py','import_evidence.py')
+HELPER_SHARED = ('helper_health.py','shared_bridge.py','epu_core.py','saved_backup.py','import_evidence.py')
 MAX_FILE = 4*1024*1024
 MAX_TOTAL = 32*1024*1024
 
