@@ -117,6 +117,14 @@ A.ex('__made=EPUGuildTrainingPlanner.pool:Made();for i=1,20 do EPUGuildTrainingP
 check('repeated plan refreshes reuse pooled controls',A.ev('EPUGuildTrainingPlanner.pool:Made()==__made'))
 check('no training purchasing or protected action was attempted',A.ev('__purchases')==0)
 check('planner remains character-private and absent from shared guild fields',A.ev('__ns.G().trainingPlanner==nil and __ns.db.trainingPlanner==nil and __ns.cdb.trainingPlanner~=nil'))
+# Actual E05 registration/quarantine consumer path.
+check('training capabilities register inertly as untested contracts',A.ev('__ns.OptionalAddonCapability("training.wt.ready").contractVersion==1 and __ns.OptionalAddonCapability("training.wt.source").tested'))
+A.ex('__reads=0;WT_API.GetSpells=function() __reads=__reads+1;error("private adapter failure") end;__ok=__ns.ImportTrainingEstimates();__ok2=__ns.ImportTrainingEstimates()')
+check('same failing optional function is quarantined across explicit reads',A.ev('not __ok and not __ok2 and __reads==1 and __ns.OptionalAddonCapability("training.wt.spells").status=="disabled"'))
+check('quarantine does not disable source or native trainer capture',A.ev('__ns.OptionalAddonCapability("training.wt.source").status=="available" and __ns.CaptureTrainingQuotes()'))
+A.ex('WT_API.GetSpells=function() return {} end;__ok=__ns.ImportTrainingEstimates()')
+check('a replaced optional function recovers without resetting on draw',A.ev('__ok and __ns.OptionalAddonCapability("training.wt.spells").status=="available"'))
+check('unknown registry key cannot become optional training evidence',A.ev('not __ns.CallOptionalAddon("training.wt.invented")'))
 # Conflicting duplicate optional records keep known evidence and unknown price.
 A.ex("""
 WT_API.GetSpells=function() return {{id=301,name='Duplicate Known',cost=100,status='known'},{id=301,name='Duplicate Known',cost=200,status='available'}} end
@@ -132,5 +140,13 @@ check('observed native quote takes priority over optional price estimates',A.ev(
 A.ex('__captured=__ns.cdb.trainingPlanner;__ns.cdb.trainingPlanner={v=999,private="preserve me"};__ok=__ns.SetTrainingPlanCap(1);__invalid=__ns.TrainingPlanSummary()')
 check('unknown personal schema is preserved rather than replaced',A.ev('not __ok and __invalid.storageUnavailable and __ns.cdb.trainingPlanner.v==999 and __ns.cdb.trainingPlanner.private=="preserve me"'))
 A.ex('__ns.cdb.trainingPlanner=__captured')
+# Re-evaluate the actual module on an older base without registration API.
+B=Client('Tyler Baker');clients[B.name]=B
+B.ex('__ns.RegisterOptionalAddonCapability=nil;__fallbackCalls=0;WT_API={version=1,Status={KNOWN="known",AVAILABLE="available"},IsReady=function() return true end,GetSpells=function() __fallbackCalls=__fallbackCalls+1;return {} end,GetSource=function() return {} end}')
+B.rt.execute('(function(...) '+open(os.path.join(ADDON,'TrainingPlanner.lua'),encoding='utf-8').read()+" end)('EPUGuild',__ns)")
+B.ex('__ok=__ns.ImportTrainingEstimates()')
+check('older base still uses explicit protected optional reads',B.ev('__ok and __fallbackCalls==1'))
+B.ex('WT_API.GetSpells=function() error("private old-base failure") end;__ok,__message=__ns.ImportTrainingEstimates()')
+check('older base optional exceptions remain contained and redacted',B.ev('not __ok') and 'private' not in B.ev('__message'))
 check('no runtime errors',(A.ev('__errors') or 0)==0)
 sys.exit(1 if check.failed else 0)
