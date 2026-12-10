@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.43.1
+
+- **Recipe search stays visible:** changing the search returns the list to the top. Shorter filter results clamp the old scroll position, fixing a blank list even when the header reports matching recipes.
+- **Recipe categories:** pick a profession, then filter its shared recipes by output category, including bags, armor slots, weapon types, consumables and materials. Enchantments/services and items awaiting game metadata have explicit categories. Switching profession clears the category; Clear filters resets both. Existing online, guild-crafter, skill-up and character filters still combine with category and search.
+- No new addon files; `/reload` is sufficient after updating from 0.43.0.
+
 ## 0.43.0
 
 - **The Windows sync helper updates itself.** Open this helper once to install a stable local copy and desktop shortcut. It checks this repository's latest published release on startup and every 30 minutes while running. Verified updates install when the window is minimized and the current sync has finished, or with **Restart to update**. A checkbox turns automatic checks off; **Check for updates** is available manually.
