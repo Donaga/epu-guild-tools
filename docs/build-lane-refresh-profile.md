@@ -5,7 +5,7 @@ Status: measured backend optimization candidate. This is a narrow A06 slice, not
 - Base: `b132b616691b890ae67d24890b7ec833a81036f5` / `feat/roadmap-usability`.
 - Branch/worktree: `feat/bank-catalog-refresh-cost`, `C:/Users/Owner/.codex/worktrees/roadmap-refresh-profile/epu-guild-tools`.
 - Final implementation head: `acfcbe488f06e982269c693ddfd05c9e5a298a72`.
-- Draft PR: pending creation; target `feat/roadmap-usability` to keep the patch focused.
+- Draft PR: [#142](https://github.com/Donaga/epu-guild-tools/pull/142), target `feat/roadmap-usability` to keep the patch focused.
 
 ## Demonstrated work and change
 
@@ -36,7 +36,7 @@ Deterministic work checks are stronger: the large fixture goes from **25 donatio
 - Existing widget-pool/window-memory suite: **14 PASS**. Existing sync-performance suite: **9 PASS**, including digest equivalence and sliced work.
 - Existing autosync suite: **44 PASS** after correcting malformed-entry handling.
 - Guide registry check: **PASS**.
-- Final full suite: running; recorded below when complete.
+- Final full suite: **3,232 checks PASS in 55 seconds** on implementation head `acfcbe488f06e982269c693ddfd05c9e5a298a72`, with isolated Python 3.12.8/Lua 5.1 and UTF-8. The earlier malformed-entry regression is fixed; this is a complete fresh final-source suite. GitHub checks should be queried on the current draft head.
 - No shared UI.lua, CommunityUI.lua, GuildVault, guide, GatheringRoute, navigation, or other-lane module changed. Only BankCatalog.lua plus profiling/test/documentation files changed.
 - Integration needs no rendering hook or TOC change: existing BankCatalog consumers receive the same fresh result. Root should integrate the two implementation commits (or the focused draft), retaining other lanes' unrelated BankCatalog edits if any.
 - Live bank page timings, live frame counts, secret/protected API behavior, enlarged/narrow UI and pilot: **NOT RUN**. Changed-section rendering and broader recipe/tooltip profiling remain outside this measured slice.
