@@ -121,6 +121,7 @@ def merge_public(base,cfg):
     # recipe's client context, or inherit confidence when a winning upload
     # omits it. No helper permissions or shared game record is changed.
     previous=db.get('recipeClientContexts') or {}
+    if not isinstance(previous,dict): previous={}
     contexts={k:None for k in previous if isinstance(k,str) and len(k)<=80}
     db['recipeClientContexts']=contexts
     for helper,packet in uploads:

@@ -747,7 +747,7 @@ class GuildData:
         def unknown(reason): return dict(known=False, reason=reason)
         def whole(value, maximum=1000000):
             return type(value) in (int,float) and math.isfinite(value) and 0 < value <= maximum and value == int(value)
-        if not isinstance(key,str) or not 0 < len(key) <= 180 or crafter not in self.members:
+        if not isinstance(key,str) or not 0 < len(key) <= 180 or not isinstance(crafter,str) or not 0<len(crafter)<=80 or crafter not in self.members:
             return unknown('Choose a current guild crafter and recipe.')
         if (self.g.get('unconf') or {}).get('recipes',{}).get(crafter):
             return unknown('Recipe source is unconfirmed; wait for the crafter/officer sync.')
@@ -838,7 +838,10 @@ class GuildData:
         return dict(held=held,requested=asked,available=0 if unknown else max(0,held-asked),availabilityKnown=not unknown,unknownMaterials=unknown)
 
     def bank_availability_text(self,item_id,queued=()):
-        evidence=self.bank_request_stock_evidence(item_id,queued)
+        return self._bank_availability_text(self.bank_request_stock_evidence(item_id,queued))
+
+    @staticmethod
+    def _bank_availability_text(evidence):
         if not evidence['availabilityKnown']:
             return f"{evidence['held']} recorded in bank; available quantity UNKNOWN: approved craft output/material evidence is missing"
         return f"{evidence['held']} in bank, {evidence['available']} available after open requests"
@@ -890,9 +893,8 @@ class GuildData:
     def requestable_items(self, queued=()):
         out = []
         for item_id, name in self.bank_catalog().items():
-            held, asked, free = self.bank_request_stock(item_id, queued)
             evidence=self.bank_request_stock_evidence(item_id,queued)
-            out.append(dict(id=item_id,name=name,count=held,requested=asked,available=free,availabilityKnown=evidence["availabilityKnown"],availabilityText=self.bank_availability_text(item_id,queued)))
+            out.append(dict(id=item_id,name=name,count=evidence['held'],requested=evidence['requested'],available=evidence['available'],availabilityKnown=evidence['availabilityKnown'],availabilityText=self._bank_availability_text(evidence)))
         return sorted(out, key=lambda r: (r['available'] == 0, r['count'] == 0, r['name'].lower(), r['id']))
 
     def request_restock(self, rid, request=None, queued=()):
