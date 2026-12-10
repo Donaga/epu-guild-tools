@@ -54,12 +54,12 @@ function ns.ShowRestockTargets(item)
       local r,why=ns.PreviewRestockTarget(itemID,options);w.report=r
       if not r then w.status:SetText(why);return end
       local current,kind=ns.NeedEntry(r.current.value)
-      w.summary:SetText(ns.ItemName(r.item,true)..': '..r.ledger.physical..' physical; '..r.ledger.requested..' existing request deductions; '..r.kit.units..' additional kit units. Current policy '..current..' '..kind..'. Suggested minimum '..r.minimum..'; target '..r.target..'.')
+      w.summary:SetText(ns.ItemName(r.item,true)..': '..r.ledger.physical..' physical; '..r.ledger.requested..' existing request deductions; '..r.kit.units..' additional kit units. Current policy '..current..' '..kind..'. '..(r.partial and ('Partial known-demand baseline: minimum '..r.minimum..'; target '..r.target..'. Full target UNKNOWN.') or ('Suggested minimum '..r.minimum..'; target '..r.target..'.')))
       w.history:SetText(r.history.units..' units / '..r.history.events..' retained delivery events in 28 days; '..r.history.excluded..' request histories excluded; '..r.history.incomplete..' incomplete. '..r.confidence..'. Minimum = max(requests, 7-day proxy); target = max(minimum, requests + kit + 14-day proxy).')
       w.coverage:SetText(r.unknown..' '..r.kit.coverage..' Unknown craft-material lists: '..#r.ledger.unknownMaterials..'. '..table.concat(r.ledger.evidence,' '))
       w.minValue:SetText(tostring(r.minimum));w.targetValue:SetText(tostring(r.target))
       w.minimum:SetEnabled(ns.IsBankTrusted(ns.me));w.target:SetEnabled(ns.IsBankTrusted(ns.me));w.reject:SetEnabled(true)
-      w.status:SetText('Private proposal only. Edit either quantity before applying. Zero does not remove a policy; use the existing needs controls.')
+      w.status:SetText(r.partial and r.demandMessage or 'Private proposal only. Edit either quantity before applying. Zero does not remove a policy; use the existing needs controls.')
     end)
     w.reject=Button(w,'Reject proposal',180,220,-678,function() if w:Allowed() then w:Invalidate();w.summary:SetText('Proposal rejected privately. Review to generate another.');w.history:SetText('');w.coverage:SetText('');w.status:SetText('No policy changed.') end end)
     for _,box in ipairs({w.item,w.recipient,w.have}) do box:SetScript('OnTextChanged',function() if w.report then w:Invalidate() end end) end
