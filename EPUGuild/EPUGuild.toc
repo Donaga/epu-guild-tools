@@ -74,3 +74,4 @@ GuildMap.lua
 LFGList.lua
 WorkflowTools.lua
 BankLedger.lua
+EventPreparation.lua
