@@ -73,6 +73,15 @@ gd.bank_request_stock_evidence=counted
 with patch('time.time',return_value=NOW):rows=gd.requestable_items()
 check('Python requestable catalog calculates stock evidence once per item',len(calls)==len(rows)==1 and rows[0]['availabilityKnown'] and 'available' in rows[0]['availabilityText'])
 
+huge=10**400
+ctx=copy.deepcopy(CTX);ctx['interface']=huge
+check('huge integer client interface fails bounds before finite conversion',core.game_client_context(ctx) is None)
+db=copy.deepcopy(DB);db['guilds'][GUILD]['recipes'][WHO]['profs']['Tailoring']['outputEvidence']['recipes']['item:30001']['quantity']=huge
+check('huge integer observed output fails bounds without overflow',not core.GuildData(db,GUILD).craft_material_plan(REQUEST)['known'])
+for field in ('qty','delivered'):
+    request=copy.deepcopy(REQUEST);request[field]=huge
+    check('huge integer requested '+field+' fails bounds without overflow',not core.GuildData(copy.deepcopy(DB),GUILD).craft_material_plan(request)['known'])
+
 # Execute only the actual callback definitions, never bot startup/config/login.
 source=(ROOT/'epu-discord'/'bot.py').read_text(encoding='utf-8');tree=ast.parse(source)
 selected=[]
