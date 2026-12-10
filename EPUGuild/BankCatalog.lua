@@ -22,13 +22,25 @@ function ns.BankHistory(snapshot,items,holder)
 end
 function ns.BankCatalog()
   local catalog={}; local g=ns.G(); if not g then return catalog end
-  for holder,s in pairs(g.bank) do for id in pairs(ns.BankHistory(s,nil,holder)) do catalog[id]=true end end
+  -- This call owns its totals: no cache survives a stock, retirement, donation,
+  -- metadata, or guild change. Donation history is folded once below, rather
+  -- than rescanned for every holder. Physical counts still exclude retirees.
+  local held={}
+  for _,s in pairs(g.bank) do
+    for id in pairs(ns.BankHistory(s)) do catalog[id]=true end
+    if not s.retired then
+      for id,n in pairs(s.items or {}) do
+        local count=tonumber(n)
+        if count then held[id]=(held[id] or 0)+count end
+      end
+    end
+  end
   -- Donation records can predate the new persistent history field.
   for _,d in pairs(g.donations) do
     if (g.bank[d.to] or d.to==ns.GB_KEY) and ns.PositiveInt(d.item) and (tonumber(d.n) or 0)>0 then catalog[d.item]=true end
   end
   for id in pairs(catalog) do
-    if ns.BankCount(id)<=0 then
+    if (held[id] or 0)<=0 then
       local class=HistoricalItemClass(id)
       -- Keep the history for future restocking, but do not advertise sold-out
       -- gear. Unknown historical items wait for item metadata to load.
