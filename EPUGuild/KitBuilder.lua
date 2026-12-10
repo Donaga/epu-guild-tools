@@ -76,13 +76,17 @@ local function Outstanding(recipient,item)
   for id,r in pairs(ns.G().requests) do
     if type(r)=="table" and ns.IsActiveRequest(r) and r.item==item and (r.to or r.who)==recipient then
       local remaining=ns.Remaining(r);n=n+remaining
-      facts[id]={item=r.item,who=r.who,to=r.to or r.who,qty=r.qty,delivered=r.delivered or 0,status=r.status,t=r.t,u=r.u,crafter=r.crafter}
+      facts[id]={item=r.item,who=r.who,to=r.to or r.who,qty=r.qty,delivered=r.delivered or 0,status=r.status,t=r.t,u=r.u,crafter=r.crafter,key=r.key,mats=r.mats}
     end
   end
   return n,facts
 end
 local function Batches(p)
   local out={p.batch};for _,batch in ipairs(type(p.extraBatches)=="table" and p.extraBatches or {}) do out[#out+1]=batch end;return out
+end
+local function SameReference(r,ref)
+  return type(ref)=="table" and ns.ValidRequest(r) and r.item==ref.item and r.who==ref.who and (r.to or r.who)==ref.to
+    and r.qty==ref.qty and r.t==ref.t and r.crafter==ref.crafter and r.key==ref.key and r.mats==ref.mats
 end
 local function CycleEvidence(p)
   local refs,credit,baseline,facts={},{},{},{}
@@ -101,7 +105,7 @@ local function CycleEvidence(p)
   local g=ns.G()
   for id,ref in pairs(refs) do
     local r=g.requests[id]
-    if type(ref)~="table" or not ns.ValidRequest(r) or r.item~=ref.item or r.who~=ref.who or (r.to or r.who)~=ref.to or r.qty~=ref.qty or r.t~=ref.t
+    if not SameReference(r,ref)
       or type(ref.delivered)~="number" or r.reopenedAt or ns.Unconf(g,"req",id) then unknown=true
     else
       local delivered=r.status=="filled" and r.qty or (r.delivered or 0)
@@ -209,21 +213,24 @@ function ns.KitBuilderProgress(id)
   for _,target in ipairs(p.targets) do
     if type(target)~="table" or type(target.missing)~="number" or type(target.request)~="number" then out.unknownCounts=out.unknownCounts+1 else out.unrequested=out.unrequested+math.max(0,target.missing-target.request) end
   end
-  local ids,seen={},{}
+  local ids,seen,references={},{},{}
   for _,batch in ipairs(Batches(p)) do
     if batch.queued~=true then out.queueUnconfirmed=out.queueUnconfirmed+1 end
-    for _,rid in ipairs(batch.ids or {}) do if not seen[rid] then ids[#ids+1]=rid;seen[rid]=true end end
+    for _,rid in ipairs(batch.ids or {}) do if not seen[rid] then ids[#ids+1]=rid;seen[rid]=true;references[rid]=type(batch.references)=="table" and batch.references[rid] end end
   end
   out.queued=out.queueUnconfirmed==0;out.queueState=out.queued and "Queued locally; guild delivery unconfirmed" or ("Saved locally; "..out.queueUnconfirmed.." batch queue(s) unconfirmed. Retry explicitly.")
   for _,rid in ipairs(ids) do
-    local r=ns.G().requests[rid];local row={id=rid}
-    if ns.ValidRequest(r) and r.who==ns.me and (r.to or r.who)==p.recipient then
+    local r=ns.G().requests[rid];local ref=references[rid];local row={id=rid,expectedItem=ref and ref.item,expectedQty=ref and ref.qty}
+    if SameReference(r,ref) and r.who==ns.me and (r.to or r.who)==p.recipient and not ns.Unconf(ns.G(),"req",rid) and not r.reopenedAt then
       row.item=r.item;row.status=r.status;row.qty=r.qty;row.delivered=math.min(r.qty,tonumber(r.delivered) or 0);row.remaining=ns.Remaining(r)
       -- Filled is the existing shared workflow's explicit completion state.
       if r.status=="filled" then row.delivered=r.qty;row.remaining=0 end
       row.active=ns.IsActiveRequest(r);out.requested=out.requested+r.qty;out.delivered=out.delivered+row.delivered
       if row.active then out.remaining=out.remaining+row.remaining;out.activeRequests=out.activeRequests+1 end
-    else row.status="Unknown or unavailable child record";out.unknown=out.unknown+1 end
+    else
+      row.status="Changed identity/quantity or unavailable child; delivery UNKNOWN";out.unknown=out.unknown+1
+      if ns.ValidRequest(r) and r.who==ns.me and (r.to or r.who)==p.recipient then row.item=r.item;row.actualQty=r.qty end
+    end
     out.rows[#out.rows+1]=row
   end
   out.notDelivered=out.requested-out.delivered

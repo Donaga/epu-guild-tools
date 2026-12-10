@@ -179,14 +179,16 @@ function ns.ShowKitBuilderTracking(id)
       if not self.planID then local all=ns.KitBuilderPlans();self.planID=all[1] and all[1].id end
       local p=self.planID and ns.KitBuilderProgress(self.planID);self.current=p
       self.select:SetLabel(p and (p.title.." → "..p.recipient) or "No local kit tracking")
-      self.summary:SetText(p and ((p.closed and "Archived local cycle. " or "Current local cycle. ")..p.queueState..". Full recipient: "..p.recipient..". Requested "..p.requested.."; recorded delivered "..p.delivered.."; active remaining "..p.remaining.."; unknown child records "..p.unknown..". At first review: "..p.unrequested.." missing units not requested; "..p.unknownCounts.." unknown-count lines. Rejected/cancelled items are not delivered. Recorded delivery does not prove items were collected from mail.") or "No tracked kit is available for this character. Requests may still exist on the Requests page.")
+      self.summary:SetText(p and ((p.closed and "Archived local cycle. " or "Current local cycle. ")..p.queueState..". Full recipient: "..p.recipient..". Known requested quantities "..p.requested.."; recorded delivered "..p.delivered.."; active remaining "..p.remaining.."; unknown child records "..p.unknown..". At first review: "..p.unrequested.." missing units not requested; "..p.unknownCounts.." unknown-count lines. Rejected/cancelled items are not delivered. Recorded delivery does not prove items were collected from mail.") or "No tracked kit is available for this character. Requests may still exist on the Requests page.")
       local pages=p and math.max(1,math.ceil(#p.rows/4)) or 1;self.page=math.max(1,math.min(pages,self.page))
       for i=1,4 do
         local row=self.rows[i]
         if not row then row={};self.rows[i]=row;row.text=Font(self,"",20,-190-(i-1)*80,620,65);row.open=Button(self,"Request",95,665,-190-(i-1)*80,function() end) end
         local r=p and p.rows[(self.page-1)*4+i];row.text:SetShown(r~=nil);row.open:SetShown(r~=nil and r.item~=nil)
         if r then
-          row.text:SetText((r.item and ns.ItemName(r.item,true) or "Unknown item").." · "..r.status..(r.qty and (" · "..r.delivered.." / "..r.qty.." recorded delivered · "..r.remaining.." remaining") or ""))
+          local name=r.expectedItem and ns.ItemName(r.expectedItem,true) or r.item and ns.ItemName(r.item,true) or "Unknown item"
+          if r.item and r.expectedItem and r.item~=r.expectedItem then name=name.." (current record: "..ns.ItemName(r.item,true)..")" end
+          row.text:SetText(name.." · "..r.status..(r.actualQty and (" · original quantity "..(r.expectedQty or "?")..", current "..r.actualQty) or "")..(r.qty and (" · "..r.delivered.." / "..r.qty.." recorded delivered · "..r.remaining.." remaining") or ""))
           local planID=self.planID;local rid=r.id
           row.open:SetScript("OnClick",function()
             if not self:Allowed() or self.planID~=planID then return end
