@@ -87,7 +87,7 @@ def check(path,component,version):
         if len(names)!=len(set(n.casefold() for n in names)): raise ValueError('Duplicate source archive entries')
         expected=set(manifest(component))
         for e in entries:
-            name=e.filename;p=PurePosixPath(name)
+            name=e.orig_filename;p=PurePosixPath(name)
             mode=(e.external_attr>>16)&0xffff
             if name not in expected or p.is_absolute() or '..' in p.parts or '\\' in name or e.is_dir() or stat.S_IFMT(mode) not in (0,stat.S_IFREG): raise ValueError('Unexpected or linked source archive entry')
             if e.flag_bits&1 or not 0<e.file_size<=MAX_FILE: raise ValueError('Encrypted or oversized source archive entry')

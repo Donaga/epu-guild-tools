@@ -52,6 +52,8 @@ with tempfile.TemporaryDirectory() as temp:
  bad=make('bad.zip',[(device if n=='epu-discord/bot.py' else n,data) for n,data in good.items()])
  check('archive rejects special device-like member types',rejects(lambda:p.check(bad,'bot',version)))
  check('archive check rejects malformed version labels',rejects(lambda:p.check(root/'bot.zip','bot','not-a-version')))
+ rawalias=root/'raw-alias.zip';rawalias.write_bytes((root/'bot.zip').read_bytes().replace(b'epu-discord/bot.py',b'epu-discord\\bot.py'))
+ check('raw Windows separator alias of an allowlisted filename is rejected',rejects(lambda:p.check(rawalias,'bot',version)))
  missing={n:d for n,d in good.items() if n!='epu-discord/import_evidence.py'}
  bad=make('bad.zip',missing.items())
  check('receipt source module omission is rejected',rejects(lambda:p.check(bad,'bot',version)))
