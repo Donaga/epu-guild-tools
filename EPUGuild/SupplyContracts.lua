@@ -163,10 +163,17 @@ local function Restock(item,options)
   -- This consumer never applies policy or commits a kit/request.
   local out=Copy(report);ns.RejectRestockTarget(report);return out
 end
+local function UnknownDemand(report)
+  local ledger=report.ledger
+  return ledger.availabilityKnown==false or #(ledger.unknownMaterials or {})>0 or #(ledger.stockUncertainty or {})>0
+end
+local DEMAND_REASON='Approved craft material demand is unknown: recipe/output evidence is unresolved. Review the affected bank craft requests; have their selected crafters reopen and share the profession on the current client, then review again.'
 function ns.PreviewSupplyContract(item,options)
   local s,guild=State();if not s or not ns.IsBankTrusted(ns.me) then return nil,'Current bank officer permission required.' end
   local report,why=Restock(item,options);if not report then return nil,why end
-  local out={item=item,restock=report,suggested=math.max(0,report.target-report.ledger.physical)}
+  local unknown=UnknownDemand(report)
+  local out={item=item,restock=report,demandKnown=not unknown,reason=unknown and DEMAND_REASON or nil}
+  if not unknown then out.suggested=math.max(0,report.target-report.ledger.physical) end
   issued[out]={who=ns.me,character=ns.cdb,guild=guild,at=ns.Now(),fingerprint=ns.Canonical(out),options=options and Copy(options)}
   return out
 end
@@ -175,6 +182,7 @@ function ns.CreateSupplyContract(preview,title,quantity,deadline,recipient)
   if not token or not s or token.who~=ns.me or token.character~=ns.cdb or token.guild~=guild or ns.Now()<token.at or ns.Now()-token.at>180
     or token.fingerprint~=ns.Canonical(preview) or not ns.IsBankTrusted(ns.me) then return nil,'Proposal or permission changed; review again.' end
   local report,why=Restock(preview.item,token.options)
+  if report and not report.ledger.reconciled and UnknownDemand(report) then return nil,DEMAND_REASON end
   if not report or ns.Canonical(report)~=ns.Canonical(preview.restock) or not report.ledger.reconciled then return nil,why or 'Stock, policy, history or kit changed; review again.' end
   local now=ns.Now();local id
   repeat id=ns.me..'\031SC:'..now..':'..math.random(100000,999999) until not s.c[id]
