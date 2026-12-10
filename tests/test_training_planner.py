@@ -57,13 +57,15 @@ __ok=__ns.ImportTrainingEstimates()
 check('unsupported WT contract never calls addon functions',A.ev('not __ok and __wtCalls==0'))
 A.ex("""
 __ready=false
-WT_API={version=1,Status={KNOWN='known',KNOWN_PET='knownPet',WEAPON_KNOWN='knownWeapon',AVAILABLE='available',WEAPON_AVAILABLE='weaponAvailable'},
+WT_API={version=1,Status={KNOWN='known',KNOWN_PET='knownPet',WEAPON_KNOWN='knownWeapon',AVAILABLE='available',WEAPON_AVAILABLE='weaponAvailable',PET='pet',IGNORED='ignored'},
  IsReady=function() return __ready end,
  GetSpells=function() __wtCalls=__wtCalls+1;return {
   {id=201,name='Estimated Ability',subText='Rank 1',cost=400,status='available',level=20},
   {id=202,name='Known Estimate',cost=500,status='known',level=1},
   {id=203,name='Quest Reward',cost=0,status='available',quest=true},
   {id=204,name='Pet Tome',cost=100,status='available',isItem=true},
+  {id=206,name='Pet Ability',cost=100,status='pet'},
+  {id=207,name='Ignored Ability',cost=100,status='ignored'},
   {id=205,name='Item Source',cost=100,status='available'},
   {id='SuccubusTome',name='String Item Key',cost=100,status='available'}} end,
  GetSource=function(id) return {kind=id==205 and 'item' or 'trainer',cost=id==201 and 400 or 500} end}
@@ -72,10 +74,15 @@ __ok=__ns.ImportTrainingEstimates()
 check('unready WT data does not masquerade as an empty complete catalog',A.ev('not __ok and __wtCalls==0'))
 A.ex('__ready=true;__ok,__message=__ns.ImportTrainingEstimates();__ns.SelectTrainingQuote(201,true);__summary=__ns.TrainingPlanSummary()')
 check('compatible explicit WT import keeps estimates distinct from observations',A.ev('__ok and __ns.cdb.trainingPlanner.wt[201].source=="wt"') and 'underlying source-data age is unknown' in A.ev('__message'))
-check('quest pet item and nonnumeric keys are excluded from trainer cost plan',A.ev('__ns.cdb.trainingPlanner.wtUnsupported==4 and __ns.cdb.trainingPlanner.wt[203]==nil and __ns.cdb.trainingPlanner.wt[204]==nil and __ns.cdb.trainingPlanner.wt[205]==nil'))
+check('quest pet item and nonnumeric keys are excluded from trainer cost plan',A.ev('__ns.cdb.trainingPlanner.wtUnsupported==6 and __ns.cdb.trainingPlanner.wt[203]==nil and __ns.cdb.trainingPlanner.wt[204]==nil and __ns.cdb.trainingPlanner.wt[205]==nil and __ns.cdb.trainingPlanner.wt[206]==nil and __ns.cdb.trainingPlanner.wt[207]==nil'))
 check('WT known statuses prevent re-budgeting an already learned spell',A.ev('not __ns.SelectTrainingQuote(202,true)'))
 A.ex('__oldWT=__ns.cdb.trainingPlanner.wt[201];__get=WT_API.GetSpells;WT_API.GetSpells=function() error("PRIVATE TOKEN") end;__ok,__message=__ns.ImportTrainingEstimates();WT_API.GetSpells=__get')
 check('broken optional addon cannot destroy previous personal estimates',A.ev('not __ok and __oldWT==__ns.cdb.trainingPlanner.wt[201]') and 'TOKEN' not in A.ev('__message'))
+A.ex('__get=WT_API.GetSpells;WT_API.GetSpells=function() return {} end;__ok=__ns.ImportTrainingEstimates();__summary=__ns.TrainingPlanSummary()')
+check('successful empty source snapshot keeps selections but withdraws absent prices',A.ev('__ok and __ns.cdb.trainingPlanner.selected[201] and __ns.cdb.trainingPlanner.wt[201].cost==400 and __ns.cdb.trainingPlanner.wt[201].sourceActive==false and __summary.unknownCost==3 and __summary.requirementsUnconfirmed==2'))
+check('absent source row is explicitly unconfirmed in read-only summary',A.ev('(function() for _,r in ipairs(__summary.rows) do if r.id==201 then return r.cost==nil and r.status=="unknown" and not r.sourceActive end end end)()'))
+A.ex('WT_API.GetSpells=__get;__ok=__ns.ImportTrainingEstimates()')
+check('later explicit source read can reactivate the same selection',A.ev('__ok and __ns.cdb.trainingPlanner.wt[201].sourceActive==true and __ns.cdb.trainingPlanner.selected[201]'))
 A.ex('__bank=Enum.SpellBookSpellBank;Enum.SpellBookSpellBank=nil;__summary=__ns.TrainingPlanSummary();Enum.SpellBookSpellBank=__bank')
 check('missing native knowledge API never becomes false knowledge proof',A.ev('__summary.unknownKnowledge>0 and __summary.quotedSubtotal==0'))
 A.ex('__ns.SetTrainingPlanCap(100);__summary=__ns.TrainingPlanSummary()')
