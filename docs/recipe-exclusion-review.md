@@ -20,3 +20,9 @@ The report mirrors current filtering, including strict `roster.online == true`; 
 Use requirements are checked only with Usable now enabled and after every other active filter/search passes, matching actual rendering. Other entries say `useStatus = not_checked`, not usable or unconfirmed. Show excluded bypasses only the final usability decision; it never bypasses BoP, profession/category/level, crafter, online/designated/skill-up or search. Unknown item level under an active level filter remains a level exclusion with `levelKnown = false`.
 
 This is **partial B05** until the shared UI owner adds the explanatory detail view and live validates it. No profession scanner coverage claims, BoP override or unknown-usability permission are added. Tests compare this API against actual `Views.recipes` output/counters under individual and overlapping filters, unknowns, services, BoP, empty catalogs, literal search and row-cap behavior. Live WoW checks remain NOT RUN.
+
+## Player-facing review controls (candidate)
+
+The Recipes toolbar now opens **Why hidden?**. The pane shows reconciled primary counts and a bounded preview of hidden entries that still match the current search. Each visible filter action changes only its named scope. Requirement reveal preserves every other filter/search and never makes BoP outputs shareable. Inspect opens the normal recipe detail; positively bound outputs do not offer the bank-request shortcut. Eleven actual toolbar/detail/action checks pass. Live-client readability/tooltip validation remains NOT RUN.
+
+Final integrated UI validation: **3,249 checks passed in 136 seconds** across the full candidate stack. Eleven real toolbar/panel/action tests cover preserved search, scoped filter changes, requirements reveal, excluded inspection and BoP request-shortcut suppression. This is a B05 implementation candidate; live client validation remains NOT RUN.
