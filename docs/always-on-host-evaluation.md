@@ -39,13 +39,13 @@ Use the current [pricing page](https://aws.amazon.com/lightsail/pricing/) and ac
 
 | Variable | How to calculate/verify |
 |---|---|
-| VM | Actual billed hours Ã— current hourly price, capped by the selected bundle terms; include Windows license terms |
-| Backups | Retained snapshot/disk GB Ã— current regional rate, plus restore transfer; incremental behavior must be confirmed |
-| Storage | Additional allocated GB Ã— current rate; include log growth and state recovery copies |
+| VM | Actual billed hours × current hourly price, capped by the selected bundle terms; include Windows license terms |
+| Backups | Retained snapshot/disk GB × current regional rate, plus restore transfer; incremental behavior must be confirmed |
+| Storage | Additional allocated GB × current rate; include log growth and state recovery copies |
 | Network | Included transfer and excess egress by actual region/destination; unused public IP rules separately |
 | Provider account | Existing/free quota only if actually available; extra Google/Microsoft storage or Workspace plan is separate |
 | Operations | Named operator hours for updates, OAuth reconnect, monitoring and restore rehearsal |
-| Current PC alternative | Incremental measured watts / 1000 Ã— awake hours Ã— local electricity price, plus any hardware/UPS cost |
+| Current PC alternative | Incremental measured watts / 1000 × awake hours × local electricity price, plus any hardware/UPS cost |
 
 Monthly total = VM + backups + storage + excess network + provider subscription + operations + applicable tax. Set a billing alert and spending ceiling only after user-approved account setup; none was configured here. A server shutdown may leave billable storage/IP resources, so include an explicit teardown inventory in a future pilot.
 
