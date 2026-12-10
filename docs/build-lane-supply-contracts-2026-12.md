@@ -34,3 +34,7 @@ C08/C09/C11/B11 branches and activity review PR183 remain preserved. C09 histori
 ## Follow-up scope and conflict review
 
 Root-approved source-scope head `19da9b6e3af40e767c487d57a18003ac3faab19a`: full synthetic suite **5,654 PASS/114s**, all suites pass. A subsequent concrete review found local receipt allocation needed to reject a contract that became conflicted after review (credit was already excluded). The backend and actual UI now reject that allocation; two regression checks cover stale reviewed evidence and the disabled action. Updated focused total: **98 checks**. No protocol/schema change.
+
+## Final runtime verification
+
+Runtime head `e414e530443164af37f3fe3e133c18fb971f4bce`: **5,656 checks PASS locally/125s and CI/57s; all six exact-head CI checks PASS**. Dedicated GitHub job149320685928 confirms all suites passed, including39 transport and59 model/UI D12 checks. The following documentation-only commit records these observed results. Required live gates remain NOT RUN; no receipt of live acceptance or publication is implied.
