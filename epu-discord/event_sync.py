@@ -1,6 +1,6 @@
 """Public EPU event cards. Discord responses remain pending until game receipt."""
 from __future__ import annotations
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 import hashlib,json,re,time,uuid
@@ -50,7 +50,7 @@ def time_zone_choices(query):
     return matches
 
 
-def event_start(value, time_zone=''):
+def event_start(value, time_zone='', occurrence=''):
     """Convert an event's wall time using a named zone or an explicit offset."""
     match = re.fullmatch(
         r'(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?: (UTC|[+-](?:0\d|1[0-3]):[0-5]\d|[+-]14:00))?',
@@ -85,8 +85,44 @@ def event_start(value, time_zone=''):
     if not candidates:
         raise ValueError('That local time is skipped by a clock change. Pick another start time.')
     if len(candidates) > 1:
+        if occurrence == 'earlier':
+            return min(candidates)
+        if occurrence == 'later':
+            return max(candidates)
         raise ValueError('That local time happens twice because the clocks change. Pick another time or enter the UTC offset with the start.')
     return candidates.pop()
+
+def event_time_preview(instant, organizer_zone, viewer_zone, server_offset=None):
+    """Describe one instant in named zones; never infer a future realm offset.
+
+    A supplied server_offset is a current observation in seconds. It does not
+    participate in storing or converting the event start.
+    """
+    if (isinstance(instant, bool) or not isinstance(instant, (int, float))
+            or not isinstance(organizer_zone, str) or not isinstance(viewer_zone, str)):
+        raise ValueError('Use a valid event instant.')
+    try:
+        utc = datetime.fromtimestamp(instant, timezone.utc)
+        organizer = utc.astimezone(ZoneInfo(organizer_zone))
+        viewer = utc.astimezone(ZoneInfo(viewer_zone))
+    except (ValueError, OverflowError, OSError, ZoneInfoNotFoundError):
+        raise ValueError('Use a valid event instant and named time zones.') from None
+    result = {
+        'instant': instant,
+        'utc': utc.strftime('%Y-%m-%d %H:%M UTC'),
+        'organizer': organizer.strftime('%Y-%m-%d %H:%M %z'),
+        'organizer_zone': organizer_zone,
+        'viewer': viewer.strftime('%Y-%m-%d %H:%M %z'),
+        'viewer_zone': viewer_zone,
+        'server': 'Unavailable',
+        'server_basis': 'Current realm offset; future DST may differ',
+    }
+    if server_offset is not None:
+        if (isinstance(server_offset, bool) or not isinstance(server_offset, int)
+                or server_offset % 60 or abs(server_offset) > 14 * 3600):
+            raise ValueError('Use a current realm offset in whole minutes, at most 14 hours.')
+        result['server'] = (utc + timedelta(seconds=server_offset)).strftime('%Y-%m-%d %H:%M')
+    return result
 
 def event_text(value, limit, label, required=False):
     value = ' '.join(value.split())

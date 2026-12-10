@@ -265,15 +265,6 @@ function ns.MergeCommunity(sender,b,trusted)
   return changed
 end
 
--- Local wall-clock input is round-tripped to reject invalid dates and DST gaps.
-function ns.ParseEventLocal(value)
-  local y,m,d,h,min=tostring(value or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$")
-  if not y then return end
-  y,m,d,h,min=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(min)
-  if not Int(y,2000,2100) or not Int(m,1,12) or not Int(d,1,31) or not Int(h,0,23) or not Int(min,0,59) then return end
-  local ok,epoch=pcall(time,{year=y,month=m,day=d,hour=h,min=min,sec=0})
-  if ok and epoch and date("%Y-%m-%d %H:%M",epoch)==value then return epoch end
-end
 -- Convert calendar wall fields to an epoch-like number without the PC timezone.
 local function Civil(c)
   local y,m,d=c.year,c.month,c.monthDay
@@ -283,6 +274,56 @@ local function Civil(c)
   local doy=math.floor((153*(m+(m>2 and -3 or 9))+2)/5)+d-1
   local days=era*146097+yo*365+math.floor(yo/4)-math.floor(yo/100)+doy-719468
   return days*DAY+c.hour*3600+c.minute*60
+end
+-- Resolve local wall clocks against the computer timezone without silently
+-- choosing one occurrence of a repeated autumn clock time. Nearby offsets are
+-- observed from the host; no realm or named-zone/DST rule is invented here.
+function ns.EventLocalChoices(value)
+  local y,m,d,h,min=tostring(value or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$")
+  if not y then return "invalid",{} end
+  y,m,d,h,min=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(min)
+  local wall=Civil({year=y,month=m,monthDay=d,hour=h,minute=min})
+  if not wall then return "invalid",{} end
+  local ok,base=pcall(time,{year=y,month=m,day=d,hour=h,min=min,sec=0})
+  if not ok or type(base)~="number" then return "invalid",{} end
+  local offsets,seen,candidates={},{},{}
+  -- Two days cover transitions near this wall time; six-month probes also
+  -- discover the other seasonal offset when the host normalises a gap.
+  for _,delta in ipairs({0,-2*DAY,2*DAY,-180*DAY,180*DAY}) do
+    local good,fields=pcall(date,"*t",base+delta)
+    if good and type(fields)=="table" then
+      local localWall=Civil({year=fields.year,month=fields.month,monthDay=fields.day,hour=fields.hour,minute=fields.min})
+      if localWall then
+        local offset=localWall-(base+delta-(fields.sec or 0))
+        if math.abs(offset)<=14*3600 then offsets[offset]=true end
+      end
+    end
+  end
+  for offset in pairs(offsets) do
+    local candidate=wall-offset
+    local good,text=pcall(date,"%Y-%m-%d %H:%M",candidate)
+    if good and text==value and not seen[candidate] then
+      seen[candidate]=true; candidates[#candidates+1]=candidate
+    end
+  end
+  table.sort(candidates)
+  if #candidates==0 then
+    -- Impossible calendar dates also fail this round trip. A matching wall
+    -- date with a normalised different clock is a local DST gap.
+    local good,day=pcall(date,"%Y-%m-%d",base)
+    local requested=string.format("%04d-%02d-%02d",y,m,d)
+    return good and day==requested and "gap" or "invalid",candidates
+  end
+  return #candidates>1 and "ambiguous" or "unique",candidates
+end
+function ns.ParseEventLocal(value,occurrence)
+  local status,choices=ns.EventLocalChoices(value)
+  if status=="unique" then return choices[1] end
+  if status=="ambiguous" then
+    if occurrence=="earlier" then return choices[1] end
+    if occurrence=="later" then return choices[#choices] end
+  end
+  return nil
 end
 function ns.ServerClockOffset()
   if not C_DateAndTime or not C_DateAndTime.GetCurrentCalendarTime then return end
@@ -297,6 +338,19 @@ function ns.EventTimes(epoch)
   local localTime=date("%Y-%m-%d %H:%M",epoch)
   local offset=ns.ServerClockOffset()
   return localTime,offset and date("!%Y-%m-%d %H:%M",epoch+offset) or "Unavailable"
+end
+
+-- Preview is derived from the stored instant for this viewer. The realm offset
+-- is explicitly an observation from now, not a claim about future realm DST.
+function ns.EventTimePreview(epoch)
+  if type(epoch)~="number" or epoch~=epoch or epoch==math.huge or epoch==-math.huge then return end
+  local good,localTime=pcall(date,"%Y-%m-%d %H:%M",epoch)
+  local utcOK,utc=pcall(date,"!%Y-%m-%d %H:%M",epoch)
+  if not good or not utcOK then return end
+  local offset=ns.ServerClockOffset()
+  local server=offset and date("!%Y-%m-%d %H:%M",epoch+offset) or "Unavailable"
+  return {instant=epoch,viewerLocal=localTime,utc=utc.." UTC",server=server,
+    serverBasis="Current realm offset; future DST may differ",serverOffset=offset}
 end
 
 function ns.CatchupEntries()
