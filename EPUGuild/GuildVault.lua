@@ -19,6 +19,7 @@
 -- Open it from the Guild bank view button on the main window's Bank page.
 local ADDON, ns = ...
 
+local bankEpoch = 0
 local SIZE, GAP = 36, 4
 local MODES = { { "off", "Off" }, { "beside", "Beside the bank window" }, { "instead", "Instead of the bank window" } }
 local MODE_SHORT = { off = "Off", beside = "Beside", instead = "Instead" }
@@ -48,7 +49,7 @@ function ns.GuildVaultGroupBy() return Opt().group == "tab" and "tab" or "catego
 -- info = { live, tabs (live tab details), pending, seen (newest scan time) }
 function ns.GuildVaultStacks(g)
   g = g or ns.G()
-  local stacks, info = {}, { live = false, tabs = {}, pending = 0, seen = nil }
+  local stacks, info = {}, { live = false, tabs = {}, pending = 0, seen = nil, epoch = bankEpoch }
   local fromLive = {}
   if ns.GuildBankIsOpen and ns.GuildBankIsOpen() and ns.GuildBankLiveStacks then
     local live, tabs, pending = ns.GuildBankLiveStacks()
@@ -292,51 +293,101 @@ local function TakeStack(e, tabs)
   end
 end
 
+-- Guards use current API state, never the rendered permission snapshot alone.
+-- A true action result means requested, not that the server completed a move.
+local function Block(reason)
+  ns.Print(reason)
+  if ns.RefreshGuildVault then ns.RefreshGuildVault() end
+  return false, reason
+end
+
+local function CheckSlot(tab, slot, expected, deposit, id, count, epoch)
+  if not (ns.GuildBankIsOpen and ns.GuildBankIsOpen()) or epoch ~= bankEpoch then
+    return "The guild bank visit changed. Reopen or refresh the vault before trying again."
+  end
+  if not GetGuildBankTabInfo or not GetGuildBankItemInfo or not GetGuildBankItemLink then
+    return "Guild bank permissions or slot data are unavailable."
+  end
+  local name, _, viewable, canDeposit, _, left = GetGuildBankTabInfo(tab)
+  if not viewable then return "You can no longer view this guild bank tab." end
+  if not expected or name ~= expected.name then return "The guild bank tab name changed. Review the refreshed tabs and try again." end
+  local _, tabs = ns.GuildBankLiveStacks()
+  if not tabs[tab] or not tabs[tab].loaded then return "Wait for this guild bank tab to load." end
+  if deposit then
+    if canDeposit ~= true then return "Deposit permission is unavailable for this guild bank tab." end
+  else
+    left = tonumber(left)
+    if not left then return "Withdrawal allowance is unavailable. Wait for the bank to update." end
+    if left == 0 then return "You have no withdrawals left today on this guild bank tab." end
+  end
+  local actual = ns.ItemID(GetGuildBankItemLink(tab, slot))
+  local _, n, locked = GetGuildBankItemInfo(tab, slot)
+  if locked then return "This guild bank slot is locked. Wait and try again." end
+  if actual ~= id or (id and tonumber(n) ~= count) then
+    return "This guild bank slot changed. Review the refreshed items and try again."
+  end
+end
+
 function ns.GuildVaultDeposit()
-  if not (ns.GuildBankIsOpen and ns.GuildBankIsOpen()) then return false end
+  if not (ns.GuildBankIsOpen and ns.GuildBankIsOpen()) then return Block("Open the guild bank before depositing.") end
+  local epoch = bankEpoch
   local kind, id = GetCursorInfo()
-  if kind ~= "item" or not id then return false end
+  if kind ~= "item" or not id then return Block("Pick up an item before depositing.") end
   local stacks, tabs = ns.GuildBankLiveStacks()
   local okc, cat = pcall(ns.ItemCategory, id)
   local plan = ns.GuildBankTabPlan and ns.GuildBankTabPlan() or { home = {} }
   local home = okc and plan.home and plan.home[cat] or nil
-  local maxStack = select(8, GetItemInfo(id))
-  -- GetCursorInfo doesn't say how many are on the cursor: top up any stack
-  -- with room, and the game leaves what doesn't fit on the cursor
-  local count = 1
+  local maxStack = tonumber((select(8, GetItemInfo(id))))
   local current = GetCurrentGuildBankTab and GetCurrentGuildBankTab() or nil
-  local tab, slot = ns.GuildVaultDepositSpot(id, count, tabs, stacks, home, current, tonumber(maxStack))
-  if not tab then
-    ns.Print("No guild bank tab you can deposit in has room for " .. ns.ItemLink(id) .. ".")
-    return false
+  local tab, slot = ns.GuildVaultDepositSpot(id, 1, tabs, stacks, home, current, maxStack)
+  if not tab then return Block("No loaded guild bank tab you can deposit in has room for " .. ns.ItemLink(id) .. ".") end
+  local targetID, targetCount
+  for _, s in ipairs(stacks) do
+    if s.tab == tab and s.slot == slot then targetID, targetCount = s.id, s.n; break end
   end
-  if ns.GuildVaultDepositPreview then
-    local checkedTab,checkedSlot,reason=ns.GuildVaultDepositPreview(id)
-    if not checkedTab then ns.Print(reason or "Wait for the bank to load."); return false end
-    tab,slot=checkedTab,checkedSlot
+  local function Check()
+    local cursorKind, cursorID = GetCursorInfo()
+    if cursorKind ~= "item" or cursorID ~= id then return "The cursor item changed. Review it before depositing." end
+    return CheckSlot(tab, slot, tabs[tab], true, targetID, targetCount, epoch)
   end
+  local reason = Check()
+  if reason then return Block(reason) end
+  if not PickupGuildBankItem then return Block("Guild bank deposit is unavailable.") end
   SetTab(tab)
+  reason = Check()
+  if reason then return Block(reason) end
+  if not GetCurrentGuildBankTab or GetCurrentGuildBankTab() ~= tab then return Block("The guild bank tab did not switch. Try again after it updates.") end
   PickupGuildBankItem(tab, slot)
   ns.Debounce("guildVaultRefresh", 0.3, function() if ns.RefreshGuildVault then ns.RefreshGuildVault() end end)
-  return true, tab, slot
+  return true, tab, slot, "requested"
 end
 
-local function Withdraw(e, info)
-  local s = TakeStack(e, info.tabs)
-  if not s then
-    ns.Print("You have no withdrawals left today on the tabs that hold " .. ns.ItemLink(e.id) .. ".")
-    return
+local function Take(e, info, store)
+  if GetCursorInfo() then return Block("Clear the cursor before taking a guild bank item.") end
+  local reason = "No unchanged, unlocked stack is available. Refresh the vault and try again."
+  local chosen
+  for _, s in ipairs(e.stacks) do
+    if s.slot then
+      local why = CheckSlot(s.tab, s.slot, info.tabs and info.tabs[s.tab], false, e.id, s.n, info.epoch)
+      if not why then chosen = s; break end
+      reason = why
+    end
   end
+  if not chosen then return Block(reason) end
+  local s = chosen
+  local action = store and AutoStoreGuildBankItem or PickupGuildBankItem
+  if not action then return Block("Guild bank withdrawal is unavailable.") end
   SetTab(s.tab)
-  if AutoStoreGuildBankItem then AutoStoreGuildBankItem(s.tab, s.slot) else PickupGuildBankItem(s.tab, s.slot) end
+  reason = CheckSlot(s.tab, s.slot, info.tabs[s.tab], false, e.id, s.n, info.epoch)
+  if reason then return Block(reason) end
+  if GetCursorInfo() then return Block("Clear the cursor before taking a guild bank item.") end
+  if not GetCurrentGuildBankTab or GetCurrentGuildBankTab() ~= s.tab then return Block("The guild bank tab did not switch. Try again after it updates.") end
+  action(s.tab, s.slot)
+  return true, "requested"
 end
 
-local function PickUp(e, info)
-  local s = TakeStack(e, info.tabs)
-  if not s then return end
-  SetTab(s.tab)
-  PickupGuildBankItem(s.tab, s.slot)
-end
+local function Withdraw(e, info) return Take(e, info, true) end
+local function PickUp(e, info) return Take(e, info, false) end
 
 ---------------------------------------------------------------------------
 -- Window
@@ -727,6 +778,7 @@ local function BankChanged()
   local open = ns.GuildBankIsOpen and ns.GuildBankIsOpen() or false
   if open == wasOpen then return end
   wasOpen = open
+  bankEpoch = bankEpoch + 1
   if open then
     C_Timer.After(0.1, ShowAtBank)
   else
@@ -749,6 +801,6 @@ for _, ev in ipairs({ "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED", "PLAYER_
   ns.On(ev, BankChanged)
 end
 for _, ev in ipairs({ "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANK_UPDATE_TABS", "GUILDBANK_UPDATE_MONEY", "GUILDBANK_ITEM_LOCK_CHANGED",
-                      "GET_ITEM_INFO_RECEIVED" }) do
+                      "GUILDBANK_UPDATE_WITHDRAWMONEY", "GUILDBANK_UPDATE_TEXT", "GUILD_ROSTER_UPDATE", "GET_ITEM_INFO_RECEIVED" }) do
   ns.On(ev, function() ns.RefreshGuildVault() end)
 end
