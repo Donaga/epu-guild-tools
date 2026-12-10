@@ -4,9 +4,9 @@
 release. These contracts describe calls already present in this repository;
 they are not a claim that every Forever build supports those addons.
 
-Shopping, bag-marker/widget and gathering-route consumers are wired and tested.
-**E05 remains partial until the market consumer is wired by its shared owner and
-the combined entry points are tested.**
+Shopping, market-price, bag-marker/widget and gathering-route consumers are
+wired and tested. This is an implementation candidate awaiting review, combined
+checks and live-client validation, not a shipped compatibility guarantee.
 No third-party addon was installed or exercised in a live client for this work.
 
 ## Contracts actually observed in current source
@@ -62,11 +62,11 @@ claimed as completion of deferred work.
 ## Consumer wiring and remaining integration
 
 1. OptionalAddons.lua loads after Core.lua (TOC change included).
-2. GatheringMarket.lua: replace `Available` checks with respective price
-   capability; replace raw API `Call` invocations with registry calls and discard
-   the result unless the leading success boolean is true. Keep current per-field
-   validation, vendor fallback, source labels and unavailability handling. Do not
-   let a failed optional age lookup disable working Auctionator prices.
+2. **Wired/tested:** GatheringMarket.lua Available and market API calls use
+   capability contracts; raw results are discarded unless the leading success
+   boolean is true. Existing per-field validation, vendor fallback, source labels
+   and evidence remain. An incompatible/throwing AHledger row-field read is
+   quarantined; failed scan age does not disable working Auctionator prices.
 3. **Wired/tested:** Data.lua HasAuctionator uses `auctionator.shopping`; search conversion uses
    `auctionator.search` and retains item-name fallback. Export invokes shopping
    only after explicit user action. Display the fixed safe failure reason instead
@@ -87,9 +87,13 @@ claimed as completion of deferred work.
 lookup, independent failure quarantine, explicit retry/replaced function
 recovery, no-data handling, NaN/infinity/secret rejection, method self, preserved
 iterator/coordinate multiple returns and no API invocation on inspection.
-16 actual-consumer checks also pass: real shopping export fallback/redaction,
-bag refresh/widget failure isolation, deferred iterator quarantine, standalone
+19 actual-consumer checks also pass: real shopping export fallback/redaction,
+bag refresh/widget failure isolation (including synchronous registration callbacks),
+deferred iterator quarantine, standalone
 route fallback and invalid-coordinate rejection. Existing market suites passed
 103 checks and the UI suite passed 180. The registry-only full suite passed
 3,098 checks; the connected-consumer full rerun is recorded separately below.
+11 additional actual-market checks passed: throwing provider/row lookup,
+malformed globals, API retry quarantine, replacement recovery, independent
+price/scan-age evidence and opening Market with no compatible providers.
 No live-client verification performed.
