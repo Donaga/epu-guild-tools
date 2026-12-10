@@ -16,3 +16,6 @@ The publisher and updater branches from PR172/PR171 compose without a source con
 - No new producer/consumer defect found in this review. The fixture uses simulated evidence required to exercise code; it is not an E06 live record and is never published as one.
 
 The follow-up targets `feat/roadmap-integration` to show only the regression test and this record; it does not re-propose PR171/172 source. Root owns integration and shared UI. No protocol/schema, private configuration or provider-folder mutation. **E06/live-client/actual pilot consent, executable launch, workflow dispatch, publication, deployment and stable promotion remain NOT RUN.**
+
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/179. Initial publication head: a16a33c4a6a92101d4fc6f2e88c72f6372f36eeb. At PR creation the remote integration base was still 620dcbc; until root pushes its local 1684147 integration (or descendant), GitHub also displays those inherited commits. The unique follow-up is test commit ffcae159 plus this record. Root's integration checkout and remote base were not altered by this review.
+
