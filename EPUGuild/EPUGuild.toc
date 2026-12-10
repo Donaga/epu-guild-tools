@@ -88,3 +88,5 @@ TodayTasks.lua
 TodayTasksUI.lua
 EventReminders.lua
 EventReminderUI.lua
+SessionPlanner.lua
+SessionPlannerUI.lua
