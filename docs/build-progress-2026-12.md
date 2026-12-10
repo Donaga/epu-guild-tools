@@ -32,7 +32,7 @@ Seven implementation candidates are in this batch; the checklist is supporting w
 - Final combined full suite: **PASS, 3,068 checks in 58 seconds**, using the isolated Windows test environment with inherited UTF-8. All suites passed.
 - Generated guide registry check: PASS.
 - Windows staged updater/inbox-preservation/recovery checks: PASS (10 checks).
-- GitHub: draft [PR #117](https://github.com/Donaga/epu-guild-tools/pull/117). Initial helper/updater jobs passed; the suite caught an exact changelog-heading mismatch after candidate version stamping. Corrected to the expected `## 0.44.0` heading with an explicit unreleased notice below it; final checks pending this log revision. Query exact current checks before reporting.
+- GitHub: draft [PR #117](https://github.com/Donaga/epu-guild-tools/pull/117). Initial helper/updater jobs passed; the suite caught an exact changelog-heading mismatch after candidate version stamping. Corrected to the expected `## 0.44.0` heading with an explicit unreleased notice below it. All six checks passed on source head `a8f2548d7f1bd2f1abbfcc7c73e410590718f10e` (runs 48496239646 / 48496247436); morning reporting must still query the current head/checks, including any later documentation-only commit.
 - Live WoW / native calendar / actual mail smoke: **NOT RUN**. Mock/stub successes are not live verification.
 - Stable release / CurseForge / volunteer rollout: **NOT DONE**. Do not imply these candidates shipped merely because a PR exists.
 
@@ -54,3 +54,23 @@ Builders used separate branches/worktrees for history safeguards, helper diagnos
 - Checklist E06 documentation: `d71e1d1a8886e90b455834d260e235181090c344`.
 
 See [the full prioritized roadmap](improvement-roadmap-2026-12.md) for dependencies, effort estimates and the complete build plan. Update this log with real observations; do not silently mark the backlog done.
+
+
+## 04:00 continuation - D01 market-demand evidence
+
+Executed at approximately 04:05-04:15 Eastern on 2026-12-10. PR #117 was still draft/open at `a8f2548d7f1bd2f1abbfcc7c73e410590718f10e`, with all six exact-head GitHub checks successful. Main remained `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64`; no correction to its code was required.
+
+Completed one independent bounded slice, **D01**, in its own checkout/branch:
+
+- Checkout: `C:/Users/Owner/.codex/worktrees/roadmap-market-demand/epu-guild-tools`.
+- Branch: `feat/market-demand-evidence`, based on main rather than the pending foundation branch.
+- Draft [PR #118](https://github.com/Donaga/epu-guild-tools/pull/118).
+- Source head: `5b762fa` (query the exact current SHA before reporting).
+- Market volume is explicitly whole-market source evidence, not the player's personal sales capacity. Demand ranking is labelled as a comparison score, not expected personal gold/day.
+- Craft tooltips show selected output as a percentage of estimated market units/day and an explicit small-trial ceiling: **1% of positive reported volume, rounded down, at most three crafts**. This is a conservative risk policy, not measured personal capacity or a forecast. Zero means no whole craft fits; absent/zero/invalid volume stays unavailable.
+- Existing batch input, purchase/craft actions, ranking formulas, and actual source metrics are unchanged. The ceiling is advisory; no automatic buying or crafting was added.
+- Local validation: **18 new demand/input/actual-hover checks pass**, plus the existing personal market suite (70 checks) and guild market suite (33 checks). GitHub full checks are pending at this log revision; verify the final head before the morning report.
+- New tests cover unknown/invalid volume, whole-item quantities, normalized batches, ranking/input non-mutation, and the real tooltip callback.
+- No live WoW smoke, merge, release, CurseForge upload, installed-addon update, bot configuration change or volunteer rollout occurred. Both PRs remain candidates pending recorded live validation.
+
+This adds one implementation candidate to the seven in PR #117: **eight candidates across two draft PRs**, not eight shipped improvements. E06 remains checklist preparation only. The next bounded session may tackle E02 or E03, keeping changes independent and preserving the review gates.
