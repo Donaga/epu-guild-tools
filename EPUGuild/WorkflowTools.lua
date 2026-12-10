@@ -344,7 +344,7 @@ ns.AddPersonalActions=function(kind,key,det)
   if personal then personal(kind,key,det) end
   if kind=="item" or kind=="request" then
     local r=kind=="request" and (ns.G().requests or {})[key]; local item=r and r.item or tonumber(key)
-    if item then det:Section("Stock confidence"); for _,text in ipairs(ns.BankStockEvidence(item)) do det:Text(text) end end
+    if item and not (det.stockEvidenceShown and det.stockEvidenceShown[item]) then det:Section("Stock confidence"); for _,text in ipairs(ns.BankStockEvidence(item)) do det:Text(text) end end
     if r and not r.crafter and ns.IsBankTrusted(ns.me) then det:Section("Delivery blockers"); for _,text in ipairs(ns.RequestBlockers(key)) do det:Text(text) end end
   elseif kind=="fulfillment" then det:Buttons({{"Explain blockers",function() Open("fulfilhelp","all") end}})
   elseif kind=="noticeform" then det:Buttons({{"Use a preset",function() Open("noticepresets","all") end}}) end

@@ -4,7 +4,7 @@ A=Client('Chris Baker'); clients[A.name]=A; tick(20)
 A.ex('''
 __reqlevel={[30000]=0,[30001]=20,[30002]=21,[30003]=25,[30004]=26,[30005]=10,[30006]=10,[30007]=10,[30008]=10}
 __cls={}; for i=30000,30008 do __cls[i]={4,'Armor'} end
-__cls[30000]={1,'Bag'}; __cls[30005]={7,'Cloth'}; __cls[30008]={0,'Potion'}
+__cls[30007]={2,'Swords'}; __cls[30000]={1,'Bag'}; __cls[30005]={7,'Cloth'}; __cls[30008]={0,'Potion'}
 __ns.G().recipes['Chris Baker']={t=__now,profs={Tailoring={rank=200,items={30000,30001,30002,30003,30004,30005,30006,30007,30008},spells={'Enchant Bracer - Health'}}}}
 __ns.recipeIndex=nil
 __white={r=1,g=1,b=1}; __red={r=1,g=.1,b=.1}

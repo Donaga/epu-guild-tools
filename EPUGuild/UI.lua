@@ -1097,6 +1097,7 @@ det.used = { text = 0, box = 0, btn = 0, label = 0, rule = 0, progress = 0 }
 
 function det:Reset(icon, quality, titleText, subtitle, iconCoords)
   self.casualDraft=nil
+  self.stockEvidenceShown={}
   self.textFont=nil
   for k in pairs(self.used) do
     for i = 1, #self.pools[k] do self.pools[k][i]:Hide() end
@@ -1117,6 +1118,17 @@ function det:Reset(icon, quality, titleText, subtitle, iconCoords)
   self.subtitle:SetText(subtitle or "")
   self.y = -math.max(52, 27 + self.title:GetStringHeight()
     + (subtitle and subtitle~="" and self.subtitle:GetStringHeight() or 0))
+end
+
+function det:StockEvidence(item)
+  if not item or not ns.BankStockEvidence then return end
+  self.stockEvidenceShown=self.stockEvidenceShown or {}
+  if self.stockEvidenceShown[item] then return end
+  self.stockEvidenceShown[item]=true
+  self:Section("Stock check")
+  self:Text(ns.BankRequestAvailability(item),C.muted)
+  for _,line in ipairs(ns.BankStockEvidence(item)) do self:Text(line,C.muted) end
+  self:Text("Recorded quantities are estimates; final preparation rechecks your bags or the open bank.",C.muted)
 end
 
 function det:ShowItemSummary(icon, free, held, reserved)
@@ -1287,7 +1299,7 @@ UI.state = {
   needs = { filter = "all" },
   bank = { cat = nil, stock = 'all', quality = nil, mode = nil, sort = 'category', where = nil },
   crafters = { filter = "all", prof = nil },
-  recipes = { level = nil, usable = false, category = nil, prof = nil, online = false, designated = false, crafter = nil, skillup = false },
+  recipes = { showExcluded = false, level = nil, usable = false, category = nil, prof = nil, online = false, designated = false, crafter = nil, skillup = false },
   roster = { filter = "online", role = nil, review = nil },
   sync = { filter = "guild", status = "all", sort = "recent" },
 }
@@ -2286,6 +2298,33 @@ local function RedRequirement(color)
   if type(r)~="number" or type(g)~="number" or type(b)~="number" then return nil end
   return r>.7 and g<.35 and b<.35
 end
+local function CleanRequirementText(text)
+  return text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r",""):match("^%s*(.-)%s*$")
+end
+local function HasFormatPrefix(text,format)
+  if not Public(format) or type(format)~="string" then return false end
+  local prefix=format:match("^(.-)%%") or format
+  prefix=CleanRequirementText(prefix)
+  return prefix~="" and text:sub(1,#prefix)==prefix
+end
+local function RequirementKind(text,itemType,subtype,loc)
+  text=CleanRequirementText(text)
+  -- Use the client's own localized requirement formats where available.
+  for _,format in ipairs({ITEM_MIN_LEVEL or false,ITEM_REQ_SKILL or false,
+      ITEM_REQ_REPUTATION or false,ITEM_CLASSES_ALLOWED or false,ITEM_RACES_ALLOWED or false,
+      ITEM_REQ_ABILITY or false,ITEM_REQ_ARENA_RATING or false}) do
+    if HasFormatPrefix(text,format) then return "requirement" end
+  end
+  if text:match("^Requires[%s:]") or text:match("^Classes:") or text:match("^Races:") then return "requirement" end
+  if text==subtype or text==itemType or (loc and _G[loc] and text==_G[loc]) then return "requirement" end
+  -- Effect text and negative attributes can be red without blocking use.
+  for _,format in ipairs({ITEM_SPELL_TRIGGER_ONEQUIP or false,ITEM_SPELL_TRIGGER_ONUSE or false,
+      ITEM_SPELL_TRIGGER_ONPROC or false}) do
+    if HasFormatPrefix(text,format) then return "effect" end
+  end
+  if text:match("^Equip:") or text:match("^Use:") or text:match("^Chance on hit:")
+      or text:match("^%-%d") then return "effect" end
+end
 -- Read the game's character-specific tooltip requirements, including untrained
 -- proficiencies and profession requirements. Do not call CanUseItem: the API is
 -- AllowedWhenUntainted and may be blocked from addon code. Unknown is not usable.
@@ -2294,8 +2333,8 @@ function ns.RecipeUseStatus(e)
   local req=ns.RecipeRequiredLevel(e)
   if not req then return nil,"Item information not loaded" end
   if req>(UnitLevel("player") or 1) then return false,"Requires level "..req end
-  local _,_,_,_,_,_,_,_,loc,_,_,classID=GetItemInfo(e.item)
-  if not Public(classID) or not Public(loc) then return nil,"Item requirements unavailable" end
+  local _,_,_,_,_,itemType,subtype,_,loc,_,_,classID=GetItemInfo(e.item)
+  if not Public(itemType) or not Public(subtype) or not Public(classID) or not Public(loc) then return nil,"Item requirements unavailable" end
   if not (classID==0 or classID==1 or classID==2 or classID==4 or classID==6 or classID==9 or classID==11 or (loc and loc~="")) then
     return false,"Material or crafting reagent"
   end
@@ -2316,7 +2355,11 @@ function ns.RecipeUseStatus(e)
           checked=true
           local red=RedRequirement(line[side.."Color"])
           if red==nil then return nil,"Character requirement colors unavailable" end
-          if red then return false,text end
+          if red then
+            local kind=RequirementKind(text,itemType,subtype,loc)
+            if kind=="requirement" then return false,CleanRequirementText(text) end
+            if kind~="effect" then return nil,"Unrecognized red tooltip text: "..CleanRequirementText(text) end
+          end
         end
       end
     end
@@ -2350,7 +2393,7 @@ Views.recipes = {
   clearFilters = function()
     local st=UI.state.recipes
     st.prof,st.category,st.crafter,st.online,st.designated,st.skillup=nil,nil,nil,false,false,false
-    st.level,st.usable=nil,false
+    st.level,st.usable,st.showExcluded=nil,false,false
   end,
   tools = function(bar)
     UI.profChip = DropChip(bar, 116, "Pick a profession", function()
@@ -2380,6 +2423,9 @@ Views.recipes = {
     UI.recipeUsableChip = bar:Add(Btn(bar, "Usable now", 84, 22), "left", function()
       UI.state.recipes.usable=not UI.state.recipes.usable; UI:ResetListScroll(); UI:Refresh()
     end, "Only finished items whose tooltip requirements this character meets now. Checks level, class, trained armor/weapon skills and profession requirements. Materials, services and unconfirmed items are left out; this does not rate upgrades.")
+    UI.recipeExcludedChip=bar:Add(Btn(bar,"Show excluded",100,22),"left",function()
+      UI.state.recipes.showExcluded=not UI.state.recipes.showExcluded; UI:ResetListScroll(); UI:Refresh()
+    end,"Explain items hidden by Usable now. Other active filters still apply.")
     UI.onlineChip = bar:Add(Btn(bar, "Online", 56, 22), "left", function()
       UI.state.recipes.online = not UI.state.recipes.online; UI:Refresh()
     end, "Only recipes someone online right now can make")
@@ -2395,7 +2441,7 @@ Views.recipes = {
   end,
   rows = function(g, q)
     local st, out = UI.state.recipes, {}
-    local total,unknown=0,0
+    local total,unknown,excluded,eligible=0,0,0,0
     for _, e in ipairs(ns.RecipeIndex()) do
       local name = e.item and ns.ItemName(e.item, true) or e.name
       local shareable=ns.IsBoP(e.item or 0)~=true
@@ -2417,12 +2463,13 @@ Views.recipes = {
         for _, c in ipairs(crafters) do names[#names + 1] = c.who end
         local inScope=hasCrafter and (not st.online or anyOnline) and (not st.designated or anyDes) and (not st.skillup or anySkill)
           and Match(q, name, e.prof, table.concat(names, " "))
-        local usable=true
+        local usable,useReason=true,nil
         if inScope and st.usable then
-          usable=ns.RecipeUseStatus(e)
+          usable,useReason=ns.RecipeUseStatus(e)
           if usable==nil then unknown=unknown+1 end
+          if usable then eligible=eligible+1 else excluded=excluded+1 end
         end
-        if inScope and usable then
+        if inScope and (usable or st.usable and st.showExcluded) then
           table.sort(crafters, function(a, b)
             if a.des ~= b.des then return a.des end
             if a.on ~= b.on then return a.on end
@@ -2436,12 +2483,13 @@ Views.recipes = {
           if #crafters > 4 then shown[#shown + 1] = "+" .. (#crafters - 4) .. " more" end
           local key = e.key
           local required=ns.RecipeRequiredLevel(e)
+          local exclusion=not usable and ("Excluded: "..(useReason or "Requirements unknown").." / ") or ""
           out[#out + 1] = {
             key = "rec:" .. key, item = e.item,
             icon = e.item and ns.ItemIcon(e.item) or "Interface\\Icons\\Trade_Engraving",
             qcolor = e.item and QColor(Quality(e.item)) or C.line,
             titleColor = e.item and QColor(Quality(e.item)) or C.white,
-            title = name, sub = e.prof .. " / " .. (required and (required>0 and ("Requires level "..required.." / ") or "No level requirement / ") or "") .. table.concat(shown, ", "),
+            title = name, sub = exclusion .. e.prof .. " / " .. (required and (required>0 and ("Requires level "..required.." / ") or "No level requirement / ") or "") .. table.concat(shown, ", "),
             right = #crafters .. (#crafters == 1 and " crafter" or " crafters"), sort = name,
             onClick = function() UI:OpenDetails("recipe", key) end,
           }
@@ -2449,7 +2497,7 @@ Views.recipes = {
       end
     end
     table.sort(out, function(a, b) return a.sort < b.sort end)
-    UI.recipeTotal,UI.recipeUnknown = #out,unknown
+    UI.recipeTotal,UI.recipeUnknown,UI.recipeExcluded,UI.recipeEligible = #out,unknown,excluded,eligible
     if #out > MAX_LIST then
       for i = #out, MAX_LIST + 1, -1 do out[i] = nil end
     end
@@ -2458,7 +2506,8 @@ Views.recipes = {
   footer = function()
     local n = UI.recipeTotal or 0
     if n > MAX_LIST then return "Showing " .. MAX_LIST .. " of " .. n .. " recipes. Search or pick a profession to narrow it down." end
-    if UI.state.recipes.usable then return n.." recipes usable now. "..(UI.recipeUnknown or 0).." unconfirmed items/services omitted. Materials excluded; not an upgrade rating." end
+    if UI.state.recipes.usable then return (UI.recipeEligible or 0).." meet requirements; "..(UI.recipeExcluded or 0).." excluded/unknown "
+      ..(UI.state.recipes.showExcluded and "shown" or "hidden").." ("..(UI.recipeUnknown or 0).." unconfirmed). Other filters still apply." end
     return n .. " recipes. Green = online, " .. SkillMark("o") .. " = they'd get a skill point making it. BoP items are left out."
   end,
   empty = "No recipes match. Crafters share theirs by opening their profession window once.",
@@ -2974,35 +3023,49 @@ local function NewBar(view)
   bar.leftX, bar.rightX = 10, 10
   bar.controls = {}
   function bar:Fit(width)
-    local left, right, lower = 10, 10, 10
-    for _, entry in ipairs(self.controls) do
-      local b=entry.button
-      if b:IsShown() then
-        local padding = b.arrow and 31 or b.icon and 34 or 16
-        local size = math.min(math.max(104,width*0.43), math.max(entry.width,TextWidth(b.text)+padding))
-        b:SetWidth(size)
-        b:ClearAllPoints()
-        if entry.right then
-          b:SetPoint("TOPRIGHT",self,"TOPRIGHT",-right,-6)
-          right=right+size+6
+    width=math.max(40,tonumber(width) or 400)
+    local rightTotal=0
+    for _,entry in ipairs(self.controls) do
+      local button=entry.button
+      if button:IsShown() then
+        local padding=button.arrow and 31 or button.icon and 34 or 16
+        local size=math.min(width-20,math.max(104,width*.43),math.max(entry.width,TextWidth(button.text)+padding))
+        button:SetWidth(size); button:ClearAllPoints()
+        if entry.right then rightTotal=rightTotal+size+6 end
+      end
+    end
+    local pinRight=rightTotal+20<=width
+    local right=10
+    if pinRight then
+      for _,entry in ipairs(self.controls) do
+        local button=entry.button
+        if button:IsShown() and entry.right then
+          button:SetPoint("TOPRIGHT",self,"TOPRIGHT",-right,-6)
+          right=right+button:GetWidth()+6
         end
       end
     end
-    for _, entry in ipairs(self.controls) do
-      local b=entry.button
-      if b:IsShown() and not entry.right then
-        local size=b:GetWidth()
-        if lower>10 or left+size+right>width then
-          b:SetPoint("TOPLEFT",self,"TOPLEFT",lower,-34)
-          lower=lower+size+4
-        else
-          b:SetPoint("TOPLEFT",self,"TOPLEFT",left,-6)
-          left=left+size+4
-        end
+    local row,x=1,10
+    local rowWidths={pinRight and right or 0}
+    local function Place(button)
+      local size=button:GetWidth()
+      local reserve=row==1 and pinRight and right or 10
+      if x+size+reserve>width then row=row+1; x=10; reserve=10 end
+      button:SetPoint("TOPLEFT",self,"TOPLEFT",x,-6-(row-1)*28)
+      rowWidths[row]=math.max(rowWidths[row] or 0,x+size+reserve)
+      x=x+size+4
+    end
+    for _,entry in ipairs(self.controls) do
+      if entry.button:IsShown() and not entry.right then Place(entry.button) end
+    end
+    if not pinRight then
+      for _,entry in ipairs(self.controls) do
+        if entry.button:IsShown() and entry.right then Place(entry.button) end
       end
     end
-    self.row1W, self.row2W = left + right - 10, lower > 10 and lower + 6 or 0   -- for the layout tests
-    return lower>10
+    self.rowCount,self.rowWidths=row,rowWidths
+    self.row1W,self.row2W=rowWidths[1] or 0,rowWidths[2] or 0
+    return row>1
   end
   function bar:Add(w, side, onClick, tip)
     w:SetParent(self)
@@ -4098,6 +4161,7 @@ function UI:FillDetails()
     local recipientLine = det:Text("Mail to: " .. savedRecipient, C.gold)
     if r.by and r.status ~= "pending" then det:Text("Last changed by " .. r.by .. " " .. Ago(r.u), C.muted) end
     det:Text("In bank: " .. ns.BankCount(r.item) .. "   You carry: " .. ns.ItemCount(r.item), C.muted)
+    det:StockEvidence(r.item)
     local waiting=ns.RequestRestock(key)
     if waiting>0 then det:Text('Awaiting restock: '..waiting..' of the remaining '..ns.Remaining(r)..'. Stock is based on the latest shared bank snapshot.',C.gold) end
     det:Gap()
@@ -4385,6 +4449,7 @@ function UI:FillDetails()
     local reserved=held-free
     det:ShowItemSummary(icon, free, held, reserved)
     if asked>reserved then det:Text((asked-reserved).." requested beyond current stock", C.muted) end
+    det:StockEvidence(key)
     if #holders>0 then det:Section("Where it is") end
     for _, h in ipairs(holders) do det:Text(h) end
     if #holders == 0 then det:Text("None in the bank right now.", C.muted) end
@@ -5030,6 +5095,8 @@ function UI:Refresh()
     if v == Views.recipes then
       local st = self.state.recipes
       self.recipeUsableChip:SetOn(st.usable)
+      self.recipeExcludedChip:SetShown(st.usable)
+      self.recipeExcludedChip:SetOn(st.showExcluded)
       for _, option in ipairs(RECIPE_LEVELS) do if option.value==(st.level or false) then self.recipeLevelChip:SetLabel(option.label) end end
       self.recipeLevelChip:SetOn(st.level~=nil)
       self.recipeCategoryChip:SetLabel(st.category or "All categories")
@@ -5097,9 +5164,16 @@ function UI:Refresh()
     return
   end
   if bar and toolbar:IsShown() then
-    local wrap=bar:Fit(self.mainWidth or width)
+    bar:Fit(self.mainWidth or width)
     local syncFiltersVisible=v==Views.sync and self.state.sync.filter~="mine"
-    toolbar:SetHeight(TOOLBAR_H+((wrap or syncFiltersVisible) and 28 or 0))
+    local extraRows=math.max(0,(bar.rowCount or 1)-1)
+    if syncFiltersVisible then
+      bar.status:ClearAllPoints(); bar.sort:ClearAllPoints()
+      bar.status:SetPoint("TOPLEFT",bar,"TOPLEFT",10,-6-(extraRows+1)*28)
+      bar.sort:SetPoint("TOPLEFT",bar,"TOPLEFT",148,-6-(extraRows+1)*28)
+      extraRows=extraRows+1
+    end
+    toolbar:SetHeight(TOOLBAR_H+extraRows*28)
   end
   ShowRows(rows, width, v.icon)
   local filtersOn=v.filtered and v.filtered()
