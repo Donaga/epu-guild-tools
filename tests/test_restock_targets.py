@@ -48,7 +48,7 @@ ok('malformed delivery quantities excluded', 'r.history.units==0 and r.history.e
 A.ex('r=__ns.PreviewRestockTarget(2589,{template="x"})')
 ok('missing kit integration is explicit blocker', 'r==nil')
 A.ex('''
-__ns.PreviewKitBuilder=function(options) return {recipient=options.recipient,title='Upcoming',rows={{item=2589,mode='bank',missing=8,outstanding=6}}} end
+__ns.PreviewKitBuilder=function(options) return {recipient=options.recipient,title='Upcoming',rows={{item=2589,mode='bank',missing=8,outstanding=6,recordedCredit=0,goalCovered=0}}} end
 r=__ns.PreviewRestockTarget(2589,{recipient='Tyler Baker',template='x'})
 ''')
 ok('kit missing amount is additional to existing deductions', 'r.kit.units==8 and r.target==14')
@@ -92,7 +92,8 @@ __ns.AddPersonalActions('item',2589,det);actions['Review restock target']()
 ok('existing item details hook opens correct item', 'EPUGuildRestockTargets.item:GetText()=="2589"')
 A.ex('w.review:Click();before=__ns.Canonical(__ns.G());w:Hide();w.minimum:Click()')
 ok('hidden window callback cannot apply', '__ns.Canonical(__ns.G())==before')
+A.ex('__ns.PreviewKitBuilder=function() return {recipient=__ns.me,rows={{item=2589,mode="bank",missing=5}}} end')
+ok('older kit preview without tracked credit fails closed', '__ns.PreviewRestockTarget(2589,{})==nil')
+A.ex('__ns.PreviewKitBuilder=function() return {rows={{item=2589,mode="bank",reason="Tracked child unknown"}}} end;r,why=__ns.PreviewRestockTarget(2589,{})')
+ok('unknown tracked-child reason is retained', 'r==nil and why=="Tracked child unknown"')
 sys.exit(1 if check.failed else 0)
-
-
-
