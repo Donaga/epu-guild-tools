@@ -321,6 +321,7 @@ local commands={
  {"Reusable kits","Review missing kit items and explicit pending requests","kits"},
  {"My kit progress","Track current kit child requests and recorded deliveries","kitprogress"},
  {"Restock targets","Officer review of private stock proposals and history limits","restock"},
+ {"Supply contracts","Opt-in quantity commitments deadlines and officer receipt review","supplies"},
  {"Route exchange","Review export and explicitly save private EPU route text","routexchange"},
 }
 function ns.WorkflowCommands(query)
@@ -458,9 +459,9 @@ function ns.FillWorkflowDetails(kind,key,det)
     local preparation=ns.EventPreparation(key)
     det:Section("Your preparation")
     for _,step in ipairs(preparation.steps) do
-      det:Section(step.title.." Ãƒâ€šÃ‚Â· "..step.state)
+      det:Section(step.title.." ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· "..step.state)
       det:Text(step.text)
-      det:Text("Source: "..tostring(step.source).." Ãƒâ€šÃ‚Â· observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
+      det:Text("Source: "..tostring(step.source).." ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
       if step.bank then
         det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.")
         if not step.bank.reconciled then det:Text("Bank accounting needs review before acting.") end

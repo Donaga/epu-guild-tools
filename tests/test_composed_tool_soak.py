@@ -14,12 +14,13 @@ __tools={
  {'today',function() __ns.ShowTodayTasks() end,'EPUGuildToday'},
  {'session',function() __ns.ShowSessionPlanner() end,'EPUGuildSessionPlan'},
  {'kit',function() __ns.ShowKitBuilder() end,'EPUGuildKitBuilder'},
- {'fulfillment',function() __ns.OpenFulfillmentQueue() end,'EPUGuildFulfillmentQueue'},
+ {'fulfillment',function() __ns.OpenFulfillmentQueue() end,'EPUGuildDeliveries'},
  {'training',function() __ns.OpenTrainingPlanner() end,'EPUGuildTrainingPlanner'},
  {'wishlist',function() __ns.OpenRecipeWishlist() end,'EPUGuildRecipeWishlist'},
  {'personal inventory',function() __ns.OpenPersonalInventory() end,'EPUGuildPersonalInventory'},
  {'route exchange',function() __ns.ShowEpuRouteExchange() end,'EPUGuildRouteExchange'},
  {'restock',function() __ns.ShowRestockTargets() end,'EPUGuildRestockTargets'},
+ {'supplies',function() __ns.OpenSupplyContracts() end,'EPUGuildSupplyContracts'},
  {'profiles',function() __ns.ShowSettingsProfiles() end,'EPUGuildSettingsProfiles'},
  {'polls',function() __ns.OpenActivityPolls() end,'EPUGuildActivityPolls'},
  {'timeline',function() __ns.OpenSyncTimeline() end,'EPUGuildSyncTimeline'},
@@ -34,7 +35,7 @@ function __close(w)
  local shown=w:IsShown();local button=w.close
  if not button or not button.GetScript or not button:GetScript('OnClick') then
   for _,candidate in ipairs(__frames)do
-   if candidate:GetParent()==w and candidate:GetScript('OnClick') and ((candidate.text and candidate.text:GetText()=='×') or candidate:GetText()=='' and not candidate.text) then button=candidate;break end
+   if candidate:GetParent()==w and candidate:GetScript('OnClick') and ((candidate.text and candidate.text:GetText()=='Ã—') or candidate:GetText()=='' and not candidate.text) then button=candidate;break end
   end
  end
  if button then button:Click();__closeClicks=__closeClicks+1 else w:Hide() end
@@ -45,13 +46,14 @@ function __cycle()
  for _,tool in ipairs(__tools) do
   local ok,err=pcall(tool[2]);if not ok then error(tool[1]..': '..tostring(err)) end
   local w=tool[3] and _G[tool[3]]
+  if tool[3] then assert(w,tool[1]..' named window unavailable') end
   if w then if w.Refresh then w:Refresh() end;__close(w) end
   __ns.UI:Hide()
  end
 end
 ''')
 A.ex('__cycle();__cycle();__baseline=#__frames;__baselineMade=__made();__detail={};for k,v in pairs(__ns.UI.details.pools) do __detail[k]=#v end')
-check('all eighteen independent/detail entry points open and close together',A.ev('__baseline>0'))
+check('all nineteen independent/detail entry points open and close together',A.ev('__baseline>0 and #__tools==19'))
 A.ex('for i=1,25 do __cycle() end')
 check('composed cycle invokes actual independent-window close callbacks',A.ev('__closeClicks>25*10'))
 check('composed repeated open refresh close holds frame count after warmup',A.ev('#__frames==__baseline'))

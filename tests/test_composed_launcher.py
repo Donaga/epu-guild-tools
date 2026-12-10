@@ -32,6 +32,7 @@ for query, tool, window in [
     ('Reusable kits','kits','EPUGuildKitBuilder'),
     ('My kit progress','kitprogress','EPUGuildKitTracking'),
     ('Restock targets','restock','EPUGuildRestockTargets'),
+    ('Supply contracts','supplies','EPUGuildSupplyContracts'),
     ('Route exchange','routexchange','EPUGuildRouteExchange'),
 ]:
     check(tool+' is discoverable through actual launcher',A.ev("__openTool("+repr(query)+","+repr(tool)+")"))
