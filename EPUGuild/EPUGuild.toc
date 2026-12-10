@@ -113,3 +113,6 @@ PersonalSaleEvidence.lua
 ActivityReviewUI.lua
 RouteExchange.lua
 RouteExchangeUI.lua
+ReviewedRequests.lua
+KitBuilder.lua
+KitBuilderUI.lua
