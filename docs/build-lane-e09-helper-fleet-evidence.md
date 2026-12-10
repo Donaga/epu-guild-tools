@@ -1,6 +1,6 @@
 # E09 helper-fleet evidence lane
 
-Date: 2026-12-10. Partial E09 backend/report candidate; organizer UI and live validation remain pending.
+Date: 2026-12-10. E09 organizer source CLI/report candidate; richer health evidence and live validation remain pending.
 
 - Branch: `feat/helper-fleet-evidence`.
 - Checkout: `C:/Users/Owner/.codex/worktrees/roadmap-multi-helper-tests-fleet/epu-guild-tools`.
@@ -12,7 +12,7 @@ Date: 2026-12-10. Partial E09 backend/report candidate; organizer UI and live va
 
 ## Integration contract
 
-Import `helper_fleet` from the organizer bot module directory. Pass an already authorized, in-memory organizer configuration to `helper_fleet.collect(cfg)`, then optionally render `helper_fleet.format_report(rows)`. There is deliberately no auto-loading CLI, GUI hook, Discord command, scheduler or network send in this candidate. Root owns UI integration.
+Import `helper_fleet` from the organizer bot module directory. Pass an already authorized, in-memory organizer configuration to `helper_fleet.collect(cfg)`, then optionally render `helper_fleet.format_report(rows)`. The explicit CLI is `python epu-discord/helper_fleet.py --config <absolute-private-config> [--json]`. It validates/project-selects existing bridge fields and renders only redacted evidence. It never auto-loads a config, writes files, creates probes or sends network messages. See [operator instructions](helper-fleet-report.md). Root owns any optional GUI integration.
 
 Rows contain only these safe groups:
 
@@ -36,6 +36,12 @@ Ordinal labels are intentionally not persistent identity keys. For a private UI,
 
 ## Remaining gates
 
-Root must wire the organizer UI, decide refresh timing, and run combined integration checks. This report observes local filesystem evidence; it cannot prove provider delivery, live online state, game import completion, helper version or Discord application receipts. No new protocol was authorized or introduced to fill those unknowns.
+The practical organizer source CLI is implemented and subprocess-tested; root may add an optional GUI entry point and must run combined integration checks. This report observes local filesystem evidence; it cannot prove provider delivery, live online state, game import completion, helper version or Discord application receipts. No new protocol was authorized or introduced to fill those unknowns.
 
 Live WoW, native cloud-provider, packaged GUI and actual Discord checks: **NOT RUN**. No private live config was read, no real provider/Discord operations were exercised, and no merge, deployment, release or installed-addon update occurred. E09 remains partial; this contract is not a complete live helper-fleet workflow.
+
+## Organizer CLI follow-up
+
+- 21 real CLI/config-validation/privacy checks added; combined fleet suites pass 50 checks.
+- Full-suite follow-up: PASS, 3,118 checks in 104 seconds on CLI implementation head `e830fd9e8e0797707dc1d05055b1a06649169678`.
+- Source entry point is read-only and opt-in through an explicit absolute config argument. Text/JSON paths were exercised only against temporary synthetic fixtures.
