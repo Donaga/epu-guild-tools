@@ -99,3 +99,5 @@ WalkthroughsUI.lua
 MentorMatching.lua
 MentorMatchingUI.lua
 PersonalInventoryUI.lua
+SessionPlanner.lua
+SessionPlannerUI.lua
