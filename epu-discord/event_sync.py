@@ -145,6 +145,8 @@ def waitlist_evidence(event, replies):
             row['reason'] = 'Organiser confirmed this exact response and role.'
         elif reply.get('state') != 'going':
             row['reason'] = 'Not Going; no active confirmed place.'
+        elif not places.get(role):
+            row['reason'] = f"No {ROLES.get(role, role)} slots are configured; choose another role or ask the organiser to adjust the group."
         elif isinstance(place, dict) and place.get('role') != role:
             row['reason'] = f"Role changed from {ROLES.get(place.get('role'), place.get('role'))}; previous confirmation released. Organiser must confirm the new role."
         elif isinstance(place, dict) and place.get('at') != reply.get('t'):
