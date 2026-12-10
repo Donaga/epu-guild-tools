@@ -53,3 +53,22 @@ The required clean producer integration remains pending. The new scan test fails
   }
 }
 ```
+
+## Authorized D12-only runtime correction
+
+After the three concrete regressions were reported, coordinator explicitly authorized changes only to existing SupplyContracts.lua/UI. Producer runtime, Data/BankLedger/bridge/shared UI and source-inventory paths remain untouched. The earlier test-only scope describes the initial reproduction, not this authorized follow-up.
+
+Runtime correction head `66d2e32b3bf32c0780fc4b10ee0aa5adcf4f6cf3`: unknown material demand (`availabilityKnown==false`, nonempty `unknownMaterials` or `stockUncertainty`) sets private proposal `demandKnown=false`, omits `suggested`, and explains unresolved recipe/output evidence. The actual review displays physical stock and known deductions separately; it shows no numeric target/gap for unknown demand and preserves typed quantity. Create retains the existing reconciliation policy; when that existing policy refuses an unknown-demand report, its message now directs review of affected craft requests and current-client profession rescan/sharing. No new approval step. Receipt verification/completion code is unchanged.
+
+**142 supply checks PASS in the isolated exploratory composition**: 39 transport +59 original D12 model/UI +11 independent receipt boundaries +18 unknown-demand consumer +15 actual native-scan/context consumer. The producer files in that copy still match every recorded snapshot SHA256 above. Dedicated embedded runtime child import paths point to that copy, so the subprocess suites actually load the recorded producer rather than the legacy checkout.
+
+The committed PR base still lacks the producer API; its native-scan test fails explicitly until the clean producer is composed. These 142 checks are exploratory, not a final clean-head/CI claim. Final producer commit/hash rerun remains required. Fixed consumer/test file hashes:
+
+```json
+{
+  "EPUGuild/SupplyContracts.lua": "b8abd7775a6854ab53940524a97b15e88f5b74e0a2f243881fe880a8160e682d",
+  "EPUGuild/SupplyContractsUI.lua": "91af1ba6c38585ebd79407b9a8c886e30f14998df45fb476a253691b4d384030",
+  "tests/test_supply_demand_uncertainty.py": "961e93cc2378609372b70986fbd030906b26a4d62f688d4cf9185d0c59b0f79b",
+  "tests/test_supply_scanned_material_contract.py": "fe3da635a29b7656f236ea1bad55e088a9b95435f5999b9346e62b96706c2eaa"
+}
+```
