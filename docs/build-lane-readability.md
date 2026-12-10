@@ -4,8 +4,8 @@ Status: isolated working text-size preview/preferences plus opt-in rendering hel
 
 - Base: `b132b616691b890ae67d24890b7ec833a81036f5` / `feat/roadmap-usability`.
 - Branch/worktree: `feat/readability-controls`, `C:/Users/Owner/.codex/worktrees/roadmap-readability/epu-guild-tools`.
-- Final implementation head: `ec8ed6b4519514729aaa03f06497ed0ec91bd1c9`.
-- Draft PR: pending creation, target `feat/roadmap-usability`.
+- Final implementation/test head: `0bd70f3bc831966145d2cbe999bc1616be1dae89` (product code `ec8ed6b4519514729aaa03f06497ed0ec91bd1c9`).
+- Draft PR: [#150](https://github.com/Donaga/epu-guild-tools/pull/150), target `feat/roadmap-usability`.
 
 ## Existing controls and delivered scope
 
@@ -29,7 +29,7 @@ No global factory wrapping, UIParent traversal, shared FontObject mutation, prot
 
 - **32 new Lua 5.1 checks PASS**: actual control clicks/selected text, character persistence, module reload, unrelated settings/guild non-mutation, future versions, no messages, typed Unicode, Chinese/Korean font selection, failed-primary fallback, flags, protected/missing/secret font/settings data, noncompounding sizes, explicit status semantics, complete multibyte legends and bounded/truncated output.
 - **100 actual size-selection clicks** allocate **zero additional widgets** after warmup; exactly **1,200 font applications** to the 12 known objects. GetChildren/GetRegions are made to throw during this test: no recursive walk occurs. No timers or OnUpdate added. These are simulator operation counts, not live frame-time claims.
-- Full suite and final-head CI recorded at publication; guide registry check PASS.
+- Initial full suite found the global-ownership guard did not recognize the new EPU slash alias. Its exact `SLASH_EPUGUILDREADABILITY1` name is now allowlisted alongside the existing EPU aliases; Blizzard-global checks remain intact. Final full suite/CI recorded at publication; guide registry check PASS.
 - Test font APIs model success/failure and selected paths; they cannot prove actual glyph rendering, contrast ratios, truncation or protected-client behavior. No live settings/files were accessed.
 - Main panel font factory/pool integration, existing graphs' numbered marks, contrast audit, complete grayscale review, real locale/glyph/layout/protected UI smoke: **NOT RUN / NOT INTEGRATED**.
 - Shared UI.lua, CommunityUI.lua, GoldTracker.lua, guide, GuildVault and GatheringRoute files remain untouched. No merge/release/deploy.
