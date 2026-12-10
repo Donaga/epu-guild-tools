@@ -128,3 +128,68 @@ def format_report(rows):
         lines.append('  Opt-in probe: ' + age(row.get('probe_age')) + '; '
                      + reply.get(row.get('probe_reply'), 'reply unknown'))
     return '\n'.join(lines)
+
+
+def load_report_config(path):
+    """Read only an explicitly selected organizer config; retain bridge fields only."""
+    import json
+    path = Path(path)
+    if not path.is_absolute():
+        raise ValueError('Use an absolute config path')
+    with path.open('rb') as stream:
+        raw = stream.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError('Config too large')
+    cfg = json.loads(raw)
+    if not isinstance(cfg, dict):
+        raise ValueError('Invalid config')
+    guild = cfg.get('guild_key')
+    helpers = cfg.get('sync_helpers')
+    def text(value, limit):
+        return isinstance(value, str) and 0 < len(value) <= limit and not any(ord(c) < 32 for c in value)
+    if not text(guild, 256) or not isinstance(helpers, dict) or len(helpers) > 1000:
+        raise ValueError('Invalid config')
+    selected = {}
+    for helper, entry in helpers.items():
+        if not text(helper, 256) or not isinstance(entry, dict):
+            raise ValueError('Invalid connection')
+        secret, characters, folders = entry.get('secret'), entry.get('characters'), entry.get('folders')
+        if (not text(secret, 512) or len(secret) < 32
+                or not isinstance(characters, list) or not characters
+                or len(characters) > 1000 or any(not text(c, 100) for c in characters)
+                or not isinstance(folders, list) or not folders or len(folders) > 20
+                or any(not text(p, 4096) or not Path(p).is_absolute() for p in folders)
+                or type(entry.get('enabled', True)) is not bool
+                or type(entry.get('officer', False)) is not bool):
+            raise ValueError('Invalid connection')
+        selected[helper] = dict(secret=secret, characters=characters, folders=folders,
+                                enabled=entry.get('enabled', True), officer=entry.get('officer', False))
+    return {'guild_key': guild, 'sync_helpers': selected}
+
+
+def main(argv=None):
+    """Credential-safe organizer entry point. No config discovery or file writes."""
+    import argparse
+    import json
+    import sys
+    class SafeParser(argparse.ArgumentParser):
+        def error(self, message):
+            # argparse's default message can echo arbitrary argument values.
+            self.print_usage(sys.stderr)
+            self.exit(2, 'Invalid report arguments. Use --help for the supported options.\n')
+    parser = SafeParser(prog='helper-fleet', description='Read-only organizer report from existing signed local evidence.')
+    parser.add_argument('--config', required=True, type=Path, help='Explicit absolute private organizer config path (never printed)')
+    parser.add_argument('--json', action='store_true', help='Print only redacted observation rows as JSON')
+    args = parser.parse_args(argv)
+    try:
+        rows = collect(load_report_config(args.config))
+        print(json.dumps(rows, ensure_ascii=True, allow_nan=False) if args.json else
+              (format_report(rows) if rows else 'No configured helper connections.'))
+        return 0
+    except (OSError, ValueError, TypeError, KeyError, UnicodeError, RecursionError):
+        print('Unable to read a valid organizer report configuration or its evidence. Check the selected file privately.', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

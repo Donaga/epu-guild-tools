@@ -31,7 +31,40 @@ local C = {
   redBg  = { 0.23, 0.09, 0.09 },
   blue   = { 0.43, 0.66, 1.00 },
 }
-ns.InterfaceColors=C
+-- Exported controls keep an independent standard palette. Main semantic role
+-- arrays retain identity so PILL and existing owned painters never go stale.
+ns.InterfaceColors={}
+for role,rgb in pairs(C) do ns.InterfaceColors[role]={unpack(rgb)} end
+local Contrast={paint=setmetatable({}, {__mode='k'}),roles={}}
+for role,rgb in pairs(C) do Contrast.roles[rgb]=role end
+function Contrast:Color(widget,c,kind,alpha)
+  local role=self.roles[c]
+  if widget.epuCustomFont then role=nil end
+  self.paint[widget]=role and {role=role,kind=kind,alpha=alpha} or nil
+  local rgb=c
+  if kind=='text' then widget:SetTextColor(rgb[1],rgb[2],rgb[3],alpha or 1)
+  else widget:SetColorTexture(rgb[1],rgb[2],rgb[3],alpha or 1) end
+end
+function Contrast:Apply()
+  local high=ns.ReadabilityContrast and ns.ReadabilityContrast()=='high'
+  local overrides=high and {bg={0,0,0},panel={.025,.025,.025},panel2={.06,.06,.06},
+    hover={.09,.09,.09},input={0,0,0},line={.7,.7,.7},text={1,1,1},muted={.85,.85,.85},
+    disabledText={.7,.7,.7},selected={.10,.10,.10},selectedHover={.14,.14,.14}} or {}
+  for role,rgb in pairs(C) do
+    local source=overrides[role] or ns.InterfaceColors[role]
+    for i=1,3 do rgb[i]=source[i] end
+  end
+  local n=0
+  for widget,spec in pairs(self.paint) do
+    if not widget.epuCustomFont and not (widget.IsProtected and widget:IsProtected()) then
+      local rgb=C[spec.role]
+      if spec.kind=='text' then widget:SetTextColor(rgb[1],rgb[2],rgb[3],spec.alpha or 1)
+      else widget:SetColorTexture(rgb[1],rgb[2],rgb[3],spec.alpha or 1) end
+      n=n+1
+    end
+  end
+  self.visits=n;self.passes=(self.passes or 0)+1
+end
 local PILL = {
   pending  = { "Pending",  C.goldBg,  C.gold },
   sync_wait   = { "Requested",   C.goldBg, C.gold },
@@ -60,7 +93,10 @@ local function PillKey(r) return (r.crafter and "craft_" or "") .. (r.status or 
 
 -- Skill-up colors: orange always gives a point, yellow usually, green sometimes.
 local DIFF = { o = { "ff8040", "orange" }, y = { "ffff00", "yellow" }, g = { "40c040", "green" } }
-local function SkillMark(d) return DIFF[d] and ("|cff" .. DIFF[d][1] .. "+|r") or "" end
+local function SkillMark(d)
+  local labels={o="always",y="usually",g="sometimes"}
+  return DIFF[d] and (" [skill-up: "..labels[d].."]") or ""
+end
 local locale=GetLocale and GetLocale()
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local fallbackFont = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
@@ -72,7 +108,7 @@ local HEADER_H, TOOLBAR_H, COMPOSER_H, FOOTER_H, ROW_H, DETAILS_W = 36, 34, 36, 
 
 local function Tex(parent, layer, c, a)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND")
-  t:SetColorTexture(c[1], c[2], c[3], a or 1)
+  Contrast:Color(t,c,"texture",a or 1)
   return t
 end
 
@@ -92,7 +128,7 @@ local function Edges(f, c)
 end
 
 local function EdgeColor(f, c)
-  for _, t in ipairs(f.edges or {}) do t:SetColorTexture(c[1], c[2], c[3], 1) end
+  for _, t in ipairs(f.edges or {}) do Contrast:Color(t,c,"texture",1) end
 end
 
 -- Only widgets explicitly created/adopted by this main window participate.
@@ -125,7 +161,7 @@ local function Font(parent, size, c, layer, heading, external)
     fs:SetFont(fallbackFont, size or 12, "")
   end
   if not external then RegisterReadingFont(fs,size or 12,heading and HEADING or FONT) end
-  fs:SetTextColor((c or C.text)[1], (c or C.text)[2], (c or C.text)[3])
+  Contrast:Color(fs,c or (external and ns.InterfaceColors.text or C.text),"text")
   fs:SetJustifyH("LEFT")
   fs:SetWordWrap(false)
   return fs
@@ -133,13 +169,16 @@ end
 -- Independent chat/log/rate panels retain their own font policies.
 ns.InterfaceFont = function(parent,size,c,layer,heading) return Font(parent,size,c,layer,heading,true) end
 
-local function SetColor(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
+local function SetColor(fs, c)
+  Contrast:Color(fs,fs.epuCustomFont and (ns.InterfaceColors[Contrast.roles[c]] or c) or c,"text")
+end
 local function TextWidth(fs)
   return (fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or fs:GetStringWidth() or 0
 end
 
 -- style: nil (plain), "accent" (gold), "chip" (rounded-ish filter chip)
 local function Btn(parent, label, w, h, style, external)
+  local C=external and ns.InterfaceColors or C
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(w or 80, h or 22)
   b.style = style
@@ -157,7 +196,7 @@ local function Btn(parent, label, w, h, style, external)
     local off, on, accent = self.disabled, self.on == true, self.style == "accent"
     local bg = off and C.disabled or on and (self.hovered and C.selectedHover or C.selected)
       or accent and C.gold or self.hovered and C.hover or C.panel
-    self.bg:SetColorTexture(bg[1],bg[2],bg[3],1)
+    Contrast:Color(self.bg,bg,"texture",1)
     EdgeColor(self, not off and (on or accent) and C.gold or C.line)
     SetColor(self.text,off and C.disabledText or on and C.gold or accent and C.bg or C.text)
     self.mark:SetShown(on and not off)
@@ -218,6 +257,7 @@ end
 ns.InterfaceButton = function(parent,label,w,h,style) return Btn(parent,label,w,h,style,true) end
 
 function ns.InterfaceWindow(name, parent, heading, width, height)
+  local C=ns.InterfaceColors
   local frame=CreateFrame("Frame",name,parent)
   frame:SetSize(width,height)
   frame:SetPoint("CENTER")
@@ -250,7 +290,7 @@ local function IconBtn(parent, texture, tip, size)
   b.icon:SetTexture(texture)
   b.tip = tip
   b:SetScript("OnEnter", function(self)
-    self.bg:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
+    Contrast:Color(self.bg,C.hover,"texture",1)
     if self.tip then
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
       GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
@@ -258,7 +298,7 @@ local function IconBtn(parent, texture, tip, size)
     end
   end)
   b:SetScript("OnLeave", function(self)
-    self.bg:SetColorTexture(C.panel[1], C.panel[2], C.panel[3], 1)
+    Contrast:Color(self.bg,C.panel,"texture",1)
     GameTooltip_Hide()
   end)
   return b
@@ -266,11 +306,12 @@ end
 
 local UI   -- forward
 local function Box(parent, w, placeholder, numeric, external)
+  local C=external and ns.InterfaceColors or C
   local e = CreateFrame("EditBox", nil, parent)
   e:SetSize(w or 120, 22)
   e:SetAutoFocus(false)
   if e:SetFont(FONT, 12, "") == false then e:SetFont(fallbackFont, 12, "") end
-  e:SetTextColor(C.white[1], C.white[2], C.white[3])
+  Contrast:Color(e,C.white,"text")
   e:SetTextInsets(6, 6, 0, 0)
   if numeric then e:SetNumeric(true) end
   e.bg = Tex(e, "BACKGROUND", C.input)
@@ -863,7 +904,7 @@ local function ShowRows(data, width, viewIcon)
     r:SetPoint("TOPLEFT", x, -top)
     r.card:SetShown(home and not d.section)
     local cardColor = d.featured and C.goldBg or C.panel
-    r.card:SetColorTexture(cardColor[1], cardColor[2], cardColor[3], 1)
+    Contrast:Color(r.card,cardColor,"texture",1)
     r.sep:SetShown(not home)
     r.sub:ClearAllPoints()
     r.sub:SetPoint("TOPLEFT", 48, home and (d.compact and -24 or -30) or -22)
@@ -874,7 +915,7 @@ local function ShowRows(data, width, viewIcon)
       r.icon:SetTexture(icon); r.icon:Show()
       r.icon:SetTexCoord(unpack(d.iconCoords or {0.08, 0.92, 0.08, 0.92}))
       local q = d.qcolor or C.line
-      r.qb:SetColorTexture(q[1], q[2], q[3], 1); r.qb:Show()
+      Contrast:Color(r.qb,q,"texture",1); r.qb:Show()
     else
       r.icon:Hide(); r.qb:Hide()
     end
@@ -883,7 +924,7 @@ local function ShowRows(data, width, viewIcon)
       r.dot:ClearAllPoints()
       if icon then r.dot:SetPoint("BOTTOMRIGHT", r.qb, "BOTTOMRIGHT", 1, -1)
       else r.dot:SetPoint("LEFT", 21, 0) end
-      r.dot:SetColorTexture(c[1], c[2], c[3], 1); r.dot:Show()
+      Contrast:Color(r.dot,c,"texture",1); r.dot:Show()
     else
       r.dot:Hide()
     end
@@ -910,7 +951,7 @@ local function ShowRows(data, width, viewIcon)
       local p = PILL[d.pill] or { d.pill, C.panel2, C.text }
       r.pill.text:SetText(p[1])
       SetColor(r.pill.text, p[3])
-      r.pill.bg:SetColorTexture(p[2][1], p[2][2], p[2][3], 1)
+      Contrast:Color(r.pill.bg,p[2],"texture",1)
       r.pill:SetWidth((r.pill.text:GetStringWidth() or 40) + 14)
       r.pill:ClearAllPoints()
       r.pill:SetPoint("RIGHT", r, "RIGHT", -rightEdge - 4, 0)
@@ -960,7 +1001,7 @@ local function ShowRows(data, width, viewIcon)
       local w = math.max(40, rowWidth - 48 - rightEdge - 6)
       r.barBg:SetWidth(w); r.barBg:Show()
       local c = d.barColor or C.green
-      r.bar:SetColorTexture(c[1], c[2], c[3], 1)
+      Contrast:Color(r.bar,c,"texture",1)
       r.bar:SetWidth(math.max(1, w * math.min(1, d.frac)))
       r.bar:SetShown(d.frac > 0)
     else
@@ -2534,7 +2575,7 @@ Views.recipes = {
           local shown = {}
           for i = 1, math.min(4, #crafters) do
             local c = crafters[i]
-            shown[#shown + 1] = (c.des and STAR or "") .. (c.on and ("|cff4ade80" .. c.who .. "|r") or c.who) .. SkillMark(c.diff)
+            shown[#shown + 1] = (c.des and STAR or "") .. c.who .. (c.on and " [online]" or " [not seen online]") .. SkillMark(c.diff)
           end
           if #crafters > 4 then shown[#shown + 1] = "+" .. (#crafters - 4) .. " more" end
           local key = e.key
@@ -2564,7 +2605,7 @@ Views.recipes = {
     if n > MAX_LIST then return "Showing " .. MAX_LIST .. " of " .. n .. " recipes. Search or pick a profession to narrow it down." end
     if UI.state.recipes.usable then return (UI.recipeEligible or 0).." meet requirements; "..(UI.recipeExcluded or 0).." excluded/unknown "
       ..(UI.state.recipes.showExcluded and "shown" or "hidden").." ("..(UI.recipeUnknown or 0).." unconfirmed). Other filters still apply." end
-    return n .. " recipes. Green = online, " .. SkillMark("o") .. " = they'd get a skill point making it. BoP items are left out."
+    return n .. " recipes. Online status and skill-up likelihood are shown per crafter. BoP items are left out."
   end,
   empty = "No recipes match. Crafters share theirs by opening their profession window once.",
 }
@@ -5176,7 +5217,7 @@ function UI:Refresh()
       end
       if n and n > 0 then
         b.badge.text:SetText(n > 99 and "99+" or tostring(n))
-        b.badge.bg:SetColorTexture(bg[1], bg[2], bg[3], 1)
+        Contrast:Color(b.badge.bg,bg,"texture",1)
         SetColor(b.badge.text, fg)
         b.badge:SetWidth(math.max(20, (b.badge.text:GetStringWidth() or 10) + 10))
         b.badge:Show()
@@ -5422,6 +5463,14 @@ function UI:Refresh()
   end
 end
 
+function UI:ApplyContrast()
+  Contrast:Apply()
+  self.contrastPaintVisits,self.contrastPaintPasses=Contrast.visits,Contrast.passes
+end
+ns.MainContrastChanged=function()
+  UI:ApplyContrast()
+  if UI:IsShown() then UI:Refresh() end
+end
 function UI:ApplyReadability()
   self.readabilityPasses=(self.readabilityPasses or 0)+1
   local count=0
@@ -5435,12 +5484,12 @@ ns.ReadabilityChanged=function()
   if ns.RefreshGoldReadability then ns.RefreshGoldReadability() end
 end
 UI:SetScript("OnShow", function(self)
-  self:ApplyReadability()
+  self:ApplyContrast(); self:ApplyReadability()
   ns.RequestRoster()
   if not self.view then self:SetView("home") else self:Layout(); self:Refresh() end
 end)
 
-ns.On("PLAYER_LOGIN", function() UI:ApplyReadability(); UI:RestoreLayout() end)
+ns.On("PLAYER_LOGIN", function() UI:ApplyContrast(); UI:ApplyReadability(); UI:RestoreLayout() end)
 local function RefreshMailboxLayout()
   if UI:IsShown() then UI:Layout(); UI:Refresh() end
 end
