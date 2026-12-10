@@ -42,3 +42,10 @@ Five-minute claims have exact `expires=issued+300`; tombstones have `expires=iss
 - Live WoW, real guild transport timing/throttling, mixed client versions, UI text wrapping, full bags, real mail sending/rejection and clock skew across machines: **NOT RUN**. No stable release/deployment/installed-addon change or private data access.
 
 This is an offline implementation candidate, not completed live validation. B01 live gates still block stable rollout. Native Send remains controlled by the player and server; an advisory record never changes request delivery totals.
+
+## Publication evidence
+
+Implementation/test head: `a9c6eef521a7663d384509e59fc3a570f1b45cf5`.
+Draft PR: [#158](https://github.com/Donaga/epu-guild-tools/pull/158), targeting `feat/roadmap-foundation`.
+Worktree: `C:/Users/Owner/.codex/worktrees/roadmap-delivery-claims/epu-guild-tools`; branch `feat/advisory-delivery-claims`.
+This following documentation-only commit records source/PR evidence without changing the tested modules. Requery exact current head/checks before integration. B07/B08 and every existing checkout are preserved. All live gates above remain NOT RUN.
