@@ -96,3 +96,5 @@ Walkthroughs.lua
 WalkthroughsUI.lua
 MentorMatching.lua
 MentorMatchingUI.lua
+DeliveryClaims.lua
+DeliveryClaimsUI.lua
