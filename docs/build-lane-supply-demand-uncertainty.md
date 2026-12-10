@@ -19,3 +19,37 @@ Producer branch `fix/verified-craft-materials` was still at committed `6c977c2d4
 Reported concrete findings to coordinator before any runtime change. Await producer/root handling of the display contract. Existing manual choice and verified-donation completion semantics should be preserved. All live tests remain NOT RUN.
 
 The fixture accepts either an explicit material-demand refusal or a disclosed manual quantity. If uncertainty prevents new creation, it creates a known-demand control first and restores the unknown request before testing pledge/receipt/completion. This keeps the delivery check independent of the new proposal policy.
+
+## Authorized isolated exploratory producer snapshot
+
+Coordinator authorized copying current public producer sources for exploratory work. The isolated directory is `C:/Users/Owner/AppData/Local/Temp/epu-supply-craft-exploratory-01/source`. Consumer tracked files were extracted from its committed archive; only the listed public producer files were overlaid, and CraftMaterials.lua was inserted after Safety.lua in the copied TOC. Neither worktree's runtime files nor any private configuration were modified. No producer code was reloaded piecemeal into a running consumer.
+
+**EXPLORATORY / UNCOMMITTED / NOT FINAL:** the native-scan consumer test passes **14 checks**. It supplies synthetic GetBuildInfo/native profession input, then uses unchanged scanning/publication, CraftMaterialPlan, BankRequestStock, BankLedger and D12. No manually assembled output proof or legacy material/market aggregate is used. Fixed five-output scans yield three crafts/six ingredients for eleven requested units; variable output, changed build and missing native client context become unknown. Actual rescan restores known evidence.
+
+The original demand-uncertainty consumer test on this copy has **12 PASS, 3 FAIL**. The third failure is new to the composed producer: manual Create is refused because the new ledger marks demand coverage unreconciled, but D12 returns its generic re-review message rather than identifying missing material demand. The proposal/UI still show target14/physical10/gap4 without a material-demand warning. Known physical stock is preserved; existing contract verification and completion remain successful using actual donation evidence with the unknown request restored.
+
+The required clean producer integration remains pending. The new scan test fails explicitly if CraftMaterials.lua is not composed; it never silently skips that dependency. Hashes identify this exploratory snapshot only, not a reviewed or final producer build:
+
+```json
+{
+  "status": "EXPLORATORY_UNCOMMITTED_NOT_FINAL",
+  "consumer_head": "9b20d08c2ead32f65b7600a2d186b77c6a594464",
+  "producer_head": "6c977c2d4b8a5cd8faff461324713104d0c92438",
+  "source_sha256": {
+    "EPUGuild/Bank.lua": "1798f5b5af199a2ffbd272da74a305bc13b61c71ec8524bf4b4c6550a1032a73",
+    "EPUGuild/BankCatalog.lua": "1f1d05f966c1a4bf84b7455376c45d9e414d146b09c874536daaaf0117f72bfa",
+    "EPUGuild/BankLedger.lua": "7e6e7ead2be3e06473efad6ccb27fa4bc9b7f47981a9fc2cc3b298b7230d4cf8",
+    "EPUGuild/Data.lua": "606ce326ee04717ca7594a461ba53e216f59b88ff8e57e6928c69079ec2213e3",
+    "EPUGuild/MemberMail.lua": "3d6c5166c71542a78f69f89cbd6bc6b0859df87c5de352b8200dd9645fe89964",
+    "EPUGuild/Planning.lua": "f717f598cb874a3f99c60c434bc9ef31231a6a9e7db703f1a9ffd86bf8af004d",
+    "EPUGuild/UI.lua": "874775950a81740702869669185a9667de19c543362f32b6806ed82518215068",
+    "EPUGuild/CraftMaterials.lua": "08622f21a2eef1926e17661af8f483a25c97fcd55071fce9ed650ac1ab11f26d",
+    "tests/simcore.py": "32b0c8b389b4ba6296ed0fc289a2bf38ea52d51db2d79e3475cabedce8849ac8"
+  },
+  "composed_toc_sha256": "236738020f646ee101ab46cdc534c861cfef63a8c2e5d7f1616e567d7ab543f4",
+  "test_sha256": {
+    "test_supply_demand_uncertainty.py": "8518671689a4a54f4f931f9fc0400114e97aca647ebb4a356f8a664e7710656d",
+    "test_supply_scanned_material_contract.py": "a83dcd31776a3fcdbf87ef8533241b12fead56bcd0cb147a10212e1014c656a7"
+  }
+}
+```
