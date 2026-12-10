@@ -30,6 +30,15 @@ ok('disposable actual kit commit creates pending requests', 'plan~=nil')
 ok('kit commit makes old restock proposal stale', 'not __ns.ApplyRestockTarget(r,20,"goal")')
 A.ex('r=__ns.PreviewRestockTarget(2589,options)')
 ok('launched kit not double counted as upcoming', 'r.kit.units==0 and r.ledger.requested==7 and r.target==7')
+A.ex('''
+child=__ns.cdb.kitBuilder.plans[plan].batch.ids[1]
+__ns.G().requests[child].status='approved'
+__ns.AutoFillFor('Tyler Baker',{{2589,2}},child)
+r=__ns.PreviewRestockTarget(2589,options)
+''')
+ok('real partial delivery accounting records exactly two units', '__ns.G().requests[child].delivered==2 and __ns.Remaining(__ns.G().requests[child])==3')
+ok('partial mailed kit is not forecast again before recipient collection', 'r~=nil and r.kit.units==0 and r.ledger.requested==5')
+ok('delivery history buffer stays separate from covered upcoming kit', 'r~=nil and r.history.units==2 and r.target==6')
 A.ex('options.counts={};r=__ns.PreviewRestockTarget(2589,options)')
 ok('actual unknown remote count blocks restock kit forecast', 'r==nil')
 A.ex('options.recipient=__ns.me;__bags[0]={{2589,4}};r=__ns.PreviewRestockTarget(2589,options)')
@@ -49,3 +58,4 @@ A.ex('w.clear:Click()')
 ok('clear upcoming kit invalidates UI evidence', 'w.report==nil and w.template==nil')
 ok('combined modules report no runtime errors', '(__errors or 0)==0')
 sys.exit(1 if check.failed else 0)
+
