@@ -12,3 +12,11 @@ Eligibility is provider-free and mirrors existing EPU standard thresholds in Gat
 Integration: stack after #186/#180. Existing ShowEpuRouteExchange/slash opens the flow. New PreparePrivateRouteStart/StartPrivateReviewedRoute APIs own the reviewed explicit action; StartImportedGatheringRoute and GatheringRouteStartContext are controller hooks, not refresh actions. TOC includes the eligibility module. No shared UI or optional adapter block edits.
 
 Focused validation: 84 checks pass (24 new navigation checks plus 60 exchange/import). Full suite/source head/PR recorded below. Live-client/rendering/clipboard/E06 gates NOT RUN. Simulated navigation validates controls and state, not safe terrain, live nodes or a complete live workflow.
+
+## Validation and publication
+
+Tested source head: cc277a5d17a91bb3b2a3986b975b6548474360fd.
+Full local suite: PASS, 4,547 checks in 107 seconds, including 84 exchange/import/navigation checks.
+All six source-head CI checks passed (runs 48589869018 and 48589898145).
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/192, stacked on #186.
+This validation record commit changes documentation only. Final branch head CI is checked before handoff; all live/E06 gates remain NOT RUN.
