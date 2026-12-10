@@ -107,7 +107,10 @@ def publish(config,local,running_version,consent=False):
     folder=Path(config['folder'])
     feed=bridge.verify(folder/'to-game.json',config['helper'],config['guild'],'feed',config['secret'])
     payload=feed.get('payload')
-    if not isinstance(payload,dict) or payload.get('enabled') is not True or not set(config['characters']).intersection(payload.get('characters') or []):return False
+    if (not isinstance(payload,dict) or payload.get('enabled') is not True
+            or not isinstance(payload.get('characters'),list)
+            or any(not isinstance(c,str) for c in payload['characters'])
+            or not set(config['characters']).intersection(payload['characters'])):return False
     observations=dict(feed_at=stamp(feed['issued'],now),upload_at=None,game_save_at=None)
     try:
         upload=bridge.verify(folder/'to-bot.json',config['helper'],config['guild'],'upload',config['secret'])

@@ -233,7 +233,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     saved=read(HOME/'config.json'); local=read(HOME/'state.json')
-    root=tk.Tk(); root.title('EPU Guild Sync Helper '+app_update.VERSION); root.geometry('700x700'); root.minsize(650,670)
+    root=tk.Tk(); root.title('EPU Guild Sync Helper '+app_update.VERSION); root.geometry('700x730'); root.minsize(650,700)
     instance=None
     if sys.platform=='win32':
         import msvcrt

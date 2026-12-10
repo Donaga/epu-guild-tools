@@ -32,6 +32,9 @@ with tempfile.TemporaryDirectory(prefix='epu-health-') as directory, patch.objec
     with patch.object(bridge,'verify',side_effect=AssertionError('shared files must not be read')):
         check('default-off publication does not read or write provider folder',health.publish({}, {}, '0.44.0') is False)
     check('absent consent remains off for both independent connections',not health.enabled(home,cfg) and not health.enabled(home,other))
+    for label,data in [('wrong-schema',{'schema':True,'connections':{health.scope_key(cfg):True}}),('string-consent',{'schema':1,'connections':{health.scope_key(cfg):'true'}}),('unknown-schema',{'schema':2,'connections':{health.scope_key(cfg):True}})]:
+        bridge.atomic(home/health.SETTINGS,data)
+        check('malformed preference never opts in '+label,not health.enabled(home,cfg))
     health.set_enabled(home,cfg,True)
     check('explicit consent is private and connection-specific',health.enabled(home,cfg) and not health.enabled(home,other) and 'PRIVATE_' not in (home/health.SETTINGS).read_text())
     check('key rotation and scope change require fresh opt-in',not health.enabled(home,dict(cfg,secret='NEW_PRIVATE_KEY_'*5)) and not health.enabled(home,dict(cfg,characters=['PRIVATE_NEW_CHARACTER'])))
@@ -51,6 +54,10 @@ with tempfile.TemporaryDirectory(prefix='epu-health-') as directory, patch.objec
     check('publication is bounded to five-minute interval',health.publish(cfg,local,helper.app_update.VERSION,True) is False and (folders[0]/health.FILENAME).read_bytes()==before)
     health.publish(other,{},'0.44.0',True)
     check('one connection revocation preserves other reported evidence',health.read_report(cfg['guild'],cfg['helper'],dict(organizer['sync_helpers'][cfg['helper']],enabled=False)) is None and health.read_report(cfg['guild'],other['helper'],organizer['sync_helpers'][other['helper']]) is not None)
+    health.publish(other,{},'unknown-version-text',True)
+    unknown=fleet.collect(organizer)[1]
+    check('unobservable running version stays unknown without dropping recorded sources',unknown['helper_version']=='UNKNOWN' and unknown['health_report']=='HELPER_REPORTED' and 'Helper-reported feed:' in fleet.format_report([unknown]))
+    health.publish(other,{},'0.44.0',True)
     (folders[2]/health.FILENAME).write_bytes(before)
     health.set_enabled(home,cfg,False);health.withdraw(cfg,local)
     check('withdrawal supersedes delayed old provider report',health.read_report(cfg['guild'],cfg['helper'],organizer['sync_helpers'][cfg['helper']])=={'status':'WITHDRAWN'})

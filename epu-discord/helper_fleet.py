@@ -126,7 +126,7 @@ def format_report(rows):
         lines.append('  Helper version: '+(reported+' (helper-reported; '+age(row.get('health_report_age'))+')' if reported else 'unknown'))
         if row.get('health_report')=='WITHDRAWN':lines.append('  Optional helper observations: withdrawn')
         observations=row.get('reported_observations')
-        if isinstance(observations,dict) and reported:
+        if isinstance(observations,dict) and row.get('health_report')=='HELPER_REPORTED':
             now=time.time()
             for key,label in (('feed_at','feed'),('upload_at','upload'),('game_save_at','game save')):
                 lines.append('  Helper-reported '+label+': '+age(_age(observations.get(key),now)))
