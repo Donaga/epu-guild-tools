@@ -106,6 +106,8 @@ class Root(Widget):
     def destroy(self):self.destroyed=True
     def mainloop(self):
         def button(name):return next(w for w in widgets if w.text==name)
+        button('Sync progress').command()
+        assert messages[-1][0]=='Sync progress - recorded observations' and 'Incoming cloud feed' in messages[-1][1]
         button('Check for updates').command()
         button('Update details').command()
         assert 'Windows startup check' in messages[-1][1]
@@ -136,7 +138,7 @@ try:
     with tempfile.TemporaryDirectory() as folder:
         helper.HOME=pathlib.Path(folder)
         helper.threading=types.SimpleNamespace(Thread=Thread)
-        helper.time=types.SimpleNamespace(monotonic=lambda:100)
+        helper.time=types.SimpleNamespace(monotonic=lambda:100,time=lambda:100)
         def gui_failure(*_):
             error=PermissionError(errno.EACCES,PRIVATE,PRIVATE);error.winerror=5
             raise u.UpdateFailure('health-check',error)
