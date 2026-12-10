@@ -18,7 +18,7 @@ local function Member(who)
 end
 local function Online(who) return Member(who) and (who==ns.me or (ns.roster[who] or {}).online==true) end
 local function Active(row)
-  return row and not row.packet.o and row.packet.e>ns.Now() and (row.who==ns.me or GetTime()-row.seenAt<=LEASE) and Online(row.who)
+  return row and not row.conflict and not row.packet.o and row.packet.e>ns.Now() and (row.who==ns.me or GetTime()-row.seenAt<=LEASE) and Online(row.who)
 end
 local function Copy(packet)
   local out={};for key,value in pairs(packet) do out[key]=value end;return out
@@ -54,7 +54,17 @@ local function Accept(sender,packet)
   local signature=ns.Canonical(packet);local old=profiles[sender]
   if old and packet.t<old.packet.t then return false end
   if old and packet.t==old.packet.t then
-    if signature==old.signature then local active=Active(old);old.seenAt=GetTime();if not active and Active(old) then ns.Changed() end end
+    -- Consent withdrawal wins a same-revision collision in either arrival order.
+    -- Two differing active declarations are ambiguous, never first-arrival consent.
+    if packet.o and not old.packet.o then
+      profiles[sender]={who=sender,packet=Copy(packet),signature=signature,seenAt=GetTime()}
+      ns.Changed();return true
+    elseif old.packet.o and not packet.o then return false
+    elseif signature~=old.signature then
+      if not old.conflict then old.conflict=true;ns.Changed() end
+    else
+      local active=Active(old);old.seenAt=GetTime();if not active and Active(old) then ns.Changed() end
+    end
     return false
   end
   if not old then
@@ -122,7 +132,7 @@ function ns.MentorProfile(who)
   if not row then return nil end
   local p=row.packet
   return {who=who,mode=p.m,class=p.c,profession=p.p,language=p.l,starts=p.s,expires=p.e,t=p.t,off=p.o,
-    active=Active(row)==true,leaseSeconds=math.max(0,LEASE-(GetTime()-row.seenAt))}
+    active=Active(row)==true,conflict=row.conflict==true,leaseSeconds=math.max(0,LEASE-(GetTime()-row.seenAt))}
 end
 local function Muted(who)
   local s=ns.CommunityState();local untilAt=s and type(s.mentorMutes)=='table' and s.mentorMutes[who]
