@@ -35,7 +35,7 @@ function __close(w)
  local shown=w:IsShown();local button=w.close
  if not button or not button.GetScript or not button:GetScript('OnClick') then
   for _,candidate in ipairs(__frames)do
-   if candidate:GetParent()==w and candidate:GetScript('OnClick') and ((candidate.text and candidate.text:GetText()=='Ã—') or candidate:GetText()=='' and not candidate.text) then button=candidate;break end
+   if candidate:GetParent()==w and candidate:GetScript('OnClick') and ((candidate.text and candidate.text:GetText()=='×') or candidate:GetText()=='' and not candidate.text) then button=candidate;break end
   end
  end
  if button then button:Click();__closeClicks=__closeClicks+1 else w:Hide() end

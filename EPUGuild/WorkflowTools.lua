@@ -62,8 +62,9 @@ function ns.RequestBlockers(id)
       if (taken or 0)==0 then out[#out+1]="No accessible stack: tabs may be loading, locked or restricted" else out[#out+1]="Pull available stock from the guild bank" end
     end
   end
-  local shortage=ns.RequestRestock(id)
-  if shortage>0 then out[#out+1]="Waiting for restock: "..shortage.." after earlier reservations" end
+  local shortage,reason=ns.RequestRestock(id)
+  if shortage==nil then out[#out+1]=Safe(reason) and reason or "Restock demand is unknown; review craft output and material evidence."
+  elseif shortage>0 then out[#out+1]="Waiting for restock: "..shortage.." after earlier reservations" end
   if #out==0 then out[1]="Check bag stock, bank access and delivery address" end
   return out
 end
@@ -459,9 +460,9 @@ function ns.FillWorkflowDetails(kind,key,det)
     local preparation=ns.EventPreparation(key)
     det:Section("Your preparation")
     for _,step in ipairs(preparation.steps) do
-      det:Section(step.title.." ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· "..step.state)
+      det:Section(step.title.." · "..step.state)
       det:Text(step.text)
-      det:Text("Source: "..tostring(step.source).." ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
+      det:Text("Source: "..tostring(step.source).." · observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
       if step.bank then
         det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.")
         if not step.bank.reconciled then det:Text("Bank accounting needs review before acting.") end
