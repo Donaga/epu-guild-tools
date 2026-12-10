@@ -314,6 +314,85 @@ function ns.GetGoldSummary(sinceTime, charOnly, untilTime)
   }
 end
 
+-- Export additive stored contributions, not a second reconstruction of old
+-- transactions. Entries were removed when folded; hours were removed when
+-- archived. Keeping these tiers separate preserves their actual precision.
+local function GoldExportRows(charOnly)
+  local db, realm, rows = DB(), CurrentRealm(), {}
+  local function Number(n)
+    assert(SafeNum(n) and n == n and math.abs(n) <= 9007199254740991 and n % 1 == 0)
+    return n
+  end
+  local function Add(precision, starts, ends, rk, who, cat, inc, exp)
+    if not RealmMatches(rk, realm) or (charOnly and who ~= ns.me) then return end
+    starts = Number(starts)
+    if ends then ends = Number(ends); assert(ends > starts) end
+    inc, exp = Number(inc), Number(exp)
+    inc, exp = math.max(0, inc), math.max(0, exp)
+    if inc == 0 and exp == 0 then return end
+    rk, who = SafeStr(rk) or "", SafeStr(who) or "Player"
+    cat = CAT_MAP[cat] and cat or "other"
+    rows[#rows + 1] = {precision = precision, starts = starts, ends = ends,
+      realm = rk, who = who, category = cat, income = inc, expense = exp,
+      net = inc - exp, transfer = ns.IsGoldTransfer(cat)}
+  end
+  for _, entry in ipairs(db.entries) do
+    local delta = Number(entry.delta or 0)
+    Add("transaction", entry.t or 0, nil, entry.realm, entry.who, entry.cat,
+      delta >= 0 and delta or 0, delta < 0 and -delta or 0)
+  end
+  local function Totals(precision, starts, ends, totals)
+    for rk, chars in pairs(totals) do
+      for who, cats in pairs(chars) do
+        for cat, amounts in pairs(cats) do Add(precision, starts, ends, rk, who, cat, amounts[1] or 0, amounts[2] or 0) end
+      end
+    end
+  end
+  for starts, totals in pairs(db.hourly) do Totals("hour", starts, Number(starts) + HOUR, totals) end
+  for starts, day in pairs(db.daily) do Totals("day", starts, Number(day.ends), day.totals) end
+  table.sort(rows, function(a, b)
+    for _, key in ipairs({"starts", "precision", "realm", "who", "category", "income", "expense"}) do
+      if a[key] ~= b[key] then return a[key] < b[key] end
+    end
+    return (a.ends or 0) < (b.ends or 0)
+  end)
+  return rows
+end
+
+function ns.GoldHistoryExportRows(charOnly)
+  local ok, rows = pcall(GoldExportRows, charOnly)
+  if not ok then return nil, "Gold history could not be exported safely. Keep the saved data and ask for help; no history was changed." end
+  return rows
+end
+
+local function GoldCSVText(text)
+  text = tostring(text or "")
+  -- Quote CSV and make text labels inert when opened by a spreadsheet.
+  if text:match("^%s*[=+@%-]") then text = "'" .. text end
+  return '"' .. text:gsub('"', '""') .. '"'
+end
+
+function ns.GoldHistoryCSV(charOnly)
+  local rows, err = ns.GoldHistoryExportRows(charOnly)
+  if not rows then return nil, err end
+  local out = {"schema,precision,start_epoch,end_exclusive_epoch,realm,character,category,in_copper,out_copper,net_copper,is_transfer"}
+  for _, r in ipairs(rows) do
+    out[#out + 1] = table.concat({"1", GoldCSVText(r.precision), string.format("%.0f", r.starts),
+      r.ends and string.format("%.0f", r.ends) or "", GoldCSVText(r.realm), GoldCSVText(r.who), GoldCSVText(r.category),
+      string.format("%.0f", r.income), string.format("%.0f", r.expense), string.format("%.0f", r.net), r.transfer and "true" or "false"}, ",")
+  end
+  return table.concat(out, "\r\n") .. "\r\n", #rows
+end
+
+function ns.OpenGoldHistoryExport(charOnly)
+  local csv, err = ns.GoldHistoryCSV(charOnly)
+  if not csv then return ns.Print(err) end
+  if not ns.ShowCopy then return ns.Print("The copy window is unavailable. No gold history was changed.") end
+  local scope = charOnly and "this character" or "all alts"
+  local realm = CurrentRealm() and "this realm" or "all realms (realm unknown)"
+  ns.ShowCopy(csv, "Gold CSV: All / " .. scope .. " / " .. realm)
+end
+
 function ns.GetGoldBudgetStatus()
   local b = DB().budgets
   if not b or not b.enabled then return nil end
@@ -672,6 +751,13 @@ function ns.OpenGoldTracker()
         hint:SetText("Hover or click a column for exact amounts. Local time; transfers excluded.")
         y = y - 120
       end
+
+      Heading("Export saved history")
+      Row({ { "Export All CSV", 132, function() ns.OpenGoldHistoryExport(not scopeAll) end } })
+      local exportHint = pool:Font(10, C.muted, "export-hint")
+      exportHint:SetPoint("TOPLEFT", 0, y)
+      exportHint:SetText("All saved history for the selected character scope and realm. Contains character names.\nManual copy only; CSV is not a restorable addon backup.")
+      y = y - 34
 
       Heading("Spending Budget")
       Row({
