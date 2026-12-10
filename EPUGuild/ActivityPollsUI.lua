@@ -1,4 +1,4 @@
--- Independent window; never modifies shared navigation or creates activities.
+-- Independent window; activity creation requires a separate explicit confirmation.
 local _,ns=...
 local win,selected,pending,createPreview
 local white={0.92,0.92,0.94}; local muted={0.7,0.73,0.78}
@@ -35,13 +35,13 @@ end
 local function OptionsKey(o) return ns.Serialize(o) end
 local function Render()
   if not win or not win:IsShown() then return end
-  pending=nil; win.confirm:Hide(); win.approval:SetText('')
+  pending=nil; win.confirm:Hide(); win.finalize:Hide(); win.approval:SetText('')
   local list=ns.ActivityPollList(); local p
   for _,item in ipairs(list) do if item.id==selected then p=item end end
   if not p then p=list[1]; selected=p and p.id end
   win.detail:Show(); win.new:Hide()
   win.heading:SetText(p and (p.title..' — '..p.owner..' — '..p.status) or 'No shared polls received')
-  win.summary:SetText(p and (p.conflict and 'Conflicting organizer revisions. Handoff blocked; create a new poll.' or 'Received votes only; missing votes are unknown. Availability is not a signup. No activity has been created.')
+  win.summary:SetText(p and (p.conflict and 'Conflicting organizer revisions. Handoff blocked; create a new poll.' or 'Received votes only; missing votes are unknown. Availability is not a signup. Activity creation requires explicit organizer confirmation.')
     or 'Create a poll or ask its organizer to use Share my records. There is no automatic relay or delivery receipt.')
   for i,row in ipairs(win.slots) do
     local at=p and p.slots[i]
@@ -62,7 +62,7 @@ local function Render()
       row.choose:SetScript('OnClick',function()
         pending={id=id,revision=rev,at=at}
         win.approval:SetText('Approve this time as a draft only? '..TimeText(at)..'\nCloses voting. Does not create or publish an activity, send chat, copy a calendar event or sign anyone up.')
-        win.confirm:Show()
+        win.confirm:SetLabel('Approve draft only'); win.confirm:Show()
       end)
     end
   end
@@ -71,8 +71,27 @@ local function Render()
   win.cancel:SetScript('OnClick',function() local ok,err=ns.CancelActivityPoll(id,rev); Status(err or (ok and 'Poll cancellation queued.')) end)
   win.draft:Hide()
   if p and p.status=='approved' and not p.conflict then
-    local d=ns.ActivityPollDraft(p.id)
-    if d then win.draft:SetText('Approved proposal only — '..TimeText(d.starts)..'\nExactly-one activity creation is not connected. An idempotent event API is required before safe handoff.'); win.draft:Show() end
+    local d,reason=ns.ActivityPollDraft(p.id)
+    if d then
+      win.draft:SetText((d.activityCreated and 'EPU activity recorded locally — ' or 'Approved proposal — ')..TimeText(d.starts)..
+        (d.activityCreated and '\nVotes are not signups. Guild delivery is unconfirmed.' or '\nCreate activity requires another confirmation. No signups or chat/calendar publication.'))
+      win.draft:Show()
+      if d.activityCreated then
+        win.summary:SetText('One canonical activity is recorded locally. Votes remain separate from signups; delivery is unconfirmed.')
+        win.finalize:SetLabel('Open activity'); win.finalize:Show()
+        win.finalize:SetScript('OnClick',function() ns.UI:Show(); ns.UI:OpenDetails('event',d.event) end)
+      elseif p.owner==ns.me then
+        win.finalize:SetLabel('Create activity...'); win.finalize:Show()
+        local id,revision=p.id,p.revision
+        win.finalize:SetScript('OnClick',function()
+          pending={id=id,revision=revision,finalize=true}; win.finalize:Hide(); win.draft:Hide()
+          win.approval:SetText('Create the EPU activity at this approved time? '..TimeText(d.starts)..'\nOne fixed event identity. Votes do not sign anyone up. No chat or calendar action.')
+          win.confirm:SetLabel('Confirm create'); win.confirm:Show()
+        end)
+      end
+    else
+      win.draft:SetText(reason or 'Activity evidence unavailable.'); win.draft:Show()
+    end
   end
 end
 function ns.RefreshActivityPolls() if win and win:IsShown() and not win.new:IsShown() then Render() end end
@@ -104,9 +123,14 @@ function ns.OpenActivityPolls()
   win.approval=Label(win.detail,'',138,535,600,11)
   win.confirm=Button(win.detail,'Approve draft only',16,576,150,function()
     local p=pending; if not p then return end
-    local d,err=ns.ApproveActivityPollDraft(p.id,p.revision,p.at); Render(); Status(err or (d and 'Draft approved; no activity created. Sharing queued, not delivery-confirmed.'))
+    if p.finalize then
+      local id,message=ns.CreateGuildEventFromPoll(p.id,p.revision); Render(); Status(message or (id and 'Activity recorded locally; delivery unconfirmed.'))
+    else
+      local d,err=ns.ApproveActivityPollDraft(p.id,p.revision,p.at); Render(); Status(err or (d and 'Draft approved; no activity created. Sharing queued, not delivery-confirmed.'))
+    end
   end); win.confirm:Hide()
-  win.draft=Label(win.detail,'',16,540,744,12)
+  win.finalize=Button(win.detail,'Create activity...',16,576,150,function() end); win.finalize:Hide()
+  win.draft=Label(win.detail,'',180,535,580,11)
   Label(win.new,'Poll title (shared with guild members)',16,88,700); win.new.title=Input(win.new,16,110,650,'Poll title')
   Label(win.new,'Duration in minutes / planned player count',16,146,700)
   win.new.minutes=Input(win.new,16,168,120,'Minutes'); win.new.minutes:SetText('60')
