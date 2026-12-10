@@ -1,11 +1,12 @@
-# Optional-addon capability contracts (E05 backend candidate)
+# Optional-addon capability contracts (E05 candidate)
 
 `OptionalAddons.lua` records **EPU contract version 1**, not an installed addon
 release. These contracts describe calls already present in this repository;
 they are not a claim that every Forever build supports those addons.
 
-The registry alone does not change existing consumers. **E05 remains partial
-until the consumers below are wired and their actual entry points are tested.**
+Shopping, bag-marker/widget and gathering-route consumers are wired and tested.
+**E05 remains partial until the market consumer is wired by its shared owner and
+the combined entry points are tested.**
 No third-party addon was installed or exercised in a live client for this work.
 
 ## Contracts actually observed in current source
@@ -41,6 +42,8 @@ Baganator frame-discovery heuristic is also **not** an API compatibility contrac
   `(false, fixedSafeReason)`. Supply exactly the existing static-call arguments;
   GatherMate2 method contracts insert `self` automatically.
 - `ResetOptionalAddonCapability(id)` explicitly clears one failure quarantine.
+- `OptionalAddonDeferredFailure(id)` records a fixed `deferred-error` reason
+  after a consumer catches a later iterator/widget callback exception.
 
 An exception or incompatible/secret result quarantines **only that capability**
 for the current session. A changed function reference can recover automatically;
@@ -51,28 +54,30 @@ exception, path, player name or token is retained in registry status.
 functionality. `tested=true` means a guarded invocation was attempted, including
 a failed attempt; use status/reason alongside it. A valid nil cached price is
 not a failure. Iterator execution and later widget callbacks are deferred work:
-they still require a surrounding guarded consumer, and their failures are not
-silently claimed as successfully completed by the initial API invocation.
+the wired route/widget consumers catch those failures and quarantine the
+corresponding capability. Partial external iterator points are discarded while
+EPU bundled/personal/shared points remain. Initial API success alone is not
+claimed as completion of deferred work.
 
-## Required integration hooks (separate owner)
+## Consumer wiring and remaining integration
 
-1. Load OptionalAddons.lua after Core.lua (TOC change included).
+1. OptionalAddons.lua loads after Core.lua (TOC change included).
 2. GatheringMarket.lua: replace `Available` checks with respective price
    capability; replace raw API `Call` invocations with registry calls and discard
    the result unless the leading success boolean is true. Keep current per-field
    validation, vendor fallback, source labels and unavailability handling. Do not
    let a failed optional age lookup disable working Auctionator prices.
-3. Data.lua: HasAuctionator uses `auctionator.shopping`; search conversion uses
+3. **Wired/tested:** Data.lua HasAuctionator uses `auctionator.shopping`; search conversion uses
    `auctionator.search` and retains item-name fallback. Export invokes shopping
    only after explicit user action. Display the fixed safe failure reason instead
    of concatenating raw third-party exception text.
-4. GatheringRoute.lua: check nodes + decode capabilities separately. Preserve the
-   existing outer pcall around iterator consumption; initial-call success does
-   not prove the iterator can finish. Preserve EPU recorded/bundled route fallback.
-   Optional name lookup failure must not remove mining nodes matched by IDs.
-5. Extras.lua: guarded refresh/register calls keep exact current arguments.
-   Widget callbacks require their existing guarded/validated bag-data handling;
-   registration success is not a guarantee that every future callback is safe.
+4. **Wired/tested:** GatheringRoute.lua checks nodes + decode separately and
+   retains the outer pcall for deferred iteration. Failure discards partial
+   external points and disables the node iterator; EPU recorded/bundled/shared
+   fallback survives. Name failure leaves ID-matched mining nodes independent.
+5. **Wired/tested:** Extras.lua guarded refresh/register calls keep existing
+   arguments. Widget callbacks now have independent pcall guards and fixed
+   deferred-error quarantine. Refresh remains available when widget callbacks fail.
 6. UI/support diagnostics can list detached capability records. Do not display
    available as "verified compatible" or force-load/auto-install another addon.
 
@@ -82,4 +87,9 @@ silently claimed as successfully completed by the initial API invocation.
 lookup, independent failure quarantine, explicit retry/replaced function
 recovery, no-data handling, NaN/infinity/secret rejection, method self, preserved
 iterator/coordinate multiple returns and no API invocation on inspection.
-Existing market suites passed 103 checks. No live-client verification performed.
+16 actual-consumer checks also pass: real shopping export fallback/redaction,
+bag refresh/widget failure isolation, deferred iterator quarantine, standalone
+route fallback and invalid-coordinate rejection. Existing market suites passed
+103 checks and the UI suite passed 180. The registry-only full suite passed
+3,098 checks; the connected-consumer full rerun is recorded separately below.
+No live-client verification performed.

@@ -88,11 +88,26 @@ function ns.CallOptionalAddon(id,...)
     states[id]={fn=fn,tested=true,disabled=true,reason=reason}
     return false,reason
   end
+  -- Some APIs invoke callbacks synchronously while registering them. Keep a
+  -- quarantine recorded by such a callback rather than overwriting it here.
+  local deferred=states[id]
+  if deferred and deferred.fn==fn and deferred.disabled then return false,deferred.reason end
   states[id]={fn=fn,tested=true}
   return true,unpack(values,2,values.n)
 end
 function ns.ResetOptionalAddonCapability(id)
   if not byID[id] then return false end
   states[id]=nil
+  return true
+end
+
+-- Deferred iterators/widget callbacks execute after their initial API call.
+-- Consumers catch those failures locally, then quarantine only that contract.
+function ns.OptionalAddonDeferredFailure(id)
+  local contract=byID[id]
+  if not contract then return false end
+  local fn=Probe(contract)
+  if not fn then return false end
+  states[id]={fn=fn,tested=true,disabled=true,reason='deferred-error'}
   return true
 end
