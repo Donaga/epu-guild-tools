@@ -49,3 +49,9 @@ Commands: `python tests/run_all.py`; `python tools/build_guide_catalog.py --chec
 
 Initial published documentation head `352bdc3434408bda2d123e8e9ed8e7c2250ddf3d` passed push CI (run 48586689111). Final load-order head passed the full local suite; final push/PR CI is pending publication. No merge/release/deployment performed. Live gates remain **NOT RUN**.
 
+
+## Partial-mail follow-up — integration dependency pending
+
+The root audit identified a real gap after the original passing checks: a kit child with five requested units and two recorded mailed leaves three active remaining, while unchanged recipient carried counts cause the old B10 preview to report those two mailed units missing again. The new `test_restock_kits.py` fixture reproduces this using actual `CommitKitBuilder` and `AutoFillFor` APIs. It expects zero additional upcoming-kit units, five total current ledger units in that fixture, and a separately labelled one-unit delivery-history buffer. Unknown remote carried counts must still block. The native owner also has a real two-client mail-cycle fixture.
+
+**Do not treat the original 12 passing consumer checks or published CI as covering this case.** Against the pre-fix B10 module the expanded fixture currently has 12 passes and 3 failures, including the actual UI consumer. The selected-kit consumer needs B10's explicit exact-child mailed-coverage result before this draft is ready for root composition. Do not infer it from notes or unrelated private plans. B10 KitBuilder/ReviewedRequests remain owned by the native builder. The standalone suite intentionally skips this integration fixture when B10 is absent; that skip is not success.
