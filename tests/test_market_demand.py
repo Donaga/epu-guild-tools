@@ -9,6 +9,8 @@ A.ex('__low=__ns.MarketDemandReview({volume=20,quantity=10},1)')
 check('low volume can yield no whole-craft suggestion',A.ev('__low.trialCrafts==0 and __low.aboveTrial'))
 for label,expr in [('absent','nil'),('zero','0'),('negative','-1'),('nan','0/0'),('infinity','math.huge')]:
  check(label+' volume cannot imply personal capacity',A.ev('not __ns.MarketDemandReview({volume='+expr+',quantity=1},1).known'))
+check('fractional output quantity is unconfirmed',A.ev('not __ns.MarketDemandReview({volume=500,quantity=1.5},1).known'))
+check('fractional batch uses whole crafts consistently',A.ev('__ns.MarketDemandReview({volume=500,quantity=1},1.9).output')==1)
 A.ex('__row={volume=500,quantity=1,score=100}; __ns.MarketDemandReview(__row,20)')
 check('review does not rewrite market ranking or row data',A.ev('__row.score==100 and __row.quantity==1 and __row.volume==500'))
 check('negative batch is not accepted',A.ev('not __ns.MarketDemandReview({volume=500,quantity=1},-1).known'))

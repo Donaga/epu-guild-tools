@@ -61,9 +61,11 @@ function ns.MarketDemandReview(row,crafts)
   if (issecretvalue and (issecretvalue(volume) or issecretvalue(quantity) or issecretvalue(crafts))) then return {known=false} end
   if quantity==nil then quantity=1 end
   crafts=tonumber(crafts) or 1
-  if type(quantity)~="number" or quantity<1 or quantity~=quantity or quantity==math.huge
+  if type(quantity)~="number" or quantity<1 or quantity%1~=0 or quantity~=quantity or quantity==math.huge
       or crafts<1 or crafts~=crafts or crafts==math.huge then return {known=false} end
-  local output=math.floor(crafts)*quantity
+  crafts=math.floor(crafts)
+  local output=crafts*quantity
+  if output==math.huge then return {known=false} end
   if type(volume)~="number" or volume<=0 or volume~=volume or volume==math.huge then return {known=false,output=output} end
   local ceiling=math.min(3,math.floor(volume*.01/quantity))
   return {known=true,marketUnitsPerDay=volume,output=output,marketSharePct=output/volume*100,
