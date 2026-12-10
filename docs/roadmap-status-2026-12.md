@@ -21,7 +21,7 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | A11 | Share safe settings profiles | Candidate | #143 | Reviewed private settings profile import; live character isolation |
 | A12 | Contextual walkthroughs | Candidate | #161/#167 | Addon and helper walkthroughs built; live layout/packaged helper |
 | B01 | Final combined delivery preview | Candidate | #117 | Live unsent-mail draft validation |
-| B02 | Advisory delivery claims between officers | Candidate | #158; protocol review follow-up | Advisory claims built; cross-guild/replay fix active; two-client gates |
+| B02 | Advisory delivery claims between officers | Candidate | #158/#181 | Advisory claims built; cross-guild/replay guards integrated; two-client gates |
 | B03 | Stock freshness at Request/Approve/Fill | Candidate | #117 | Live open-bank versus bank-alt evidence |
 | B04 | Visible fulfilment queue and recovery | Candidate | #165 | Actual recipient queue/recovery built; native mail/failure gates |
 | B05 | Explain excluded recipes and categories | Candidate | #137/#147 | Actual exclusion controls built; live unknown item metadata |
@@ -29,9 +29,9 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | B07 | Recheck vault permissions and tab changes | Candidate | #131 | Vault permission rechecks built; native tab/access gates |
 | B08 | Handle item variants and output ambiguity | Candidate | #148 | Variant ambiguity warnings built; real variant/mail gates |
 | B09 | Optional Syndicator inventory adapter | Candidate | #174 | Verified optional personal inventory review; snapshot age stays unknown; live addon gates |
-| B10 | Reusable guild kit builder | Candidate with active correction | #184/#194 | Pending kits built; actual partial-mail and original-child identity correction awaiting final integration |
+| B10 | Reusable guild kit builder | Candidate with final material integration pending | #184/#194 | Partial-mail/original-child cycle corrections integrated; verified output-to-craft material correction in final composition |
 | B11 | Missing-recipe wishlists and verified sources | Candidate | #170 | Private wishlist and guarded native source review; historical completion still unavailable |
-| B12 | Suggested restock targets | Candidate with active consumer correction | #185/#194 | Editable retained-delivery-proxy proposals built; tracked kit/in-transit consumer correction awaiting integration; actual consumption unknown |
+| B12 | Suggested restock targets | Candidate with final material integration pending | #185/#194 | Tracked kit/in-transit corrections integrated; final unknown-material labels under independent consumer checks; actual consumption unknown |
 | C01 | Explicit WoW calendar-copy status | Candidate | #117 | Live native calendar |
 | C02 | Organizer/viewer time-zone preview | Candidate | #124 | Live host timezone semantics/layout |
 | C03 | Inline signup-source conflicts | Candidate | #124 | Live attendee snapshots |
@@ -55,7 +55,7 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | D09 | Optional personal-sale evidence adapter | Candidate | #159/#163/#168 | Verified optional explicit personal sales comparison built; live Journalator/source gates |
 | D10 | Gathering data and route interoperability | Partial candidate | #145/#180/#186/#192 | EPU-owned export/review/save/explicit route start built; third-party Routes/avoid-exchange contract unsupported |
 | D11 | Optional training-cost planner | Candidate | #166 | Observed trainer quotes/verified optional estimate planner built; live training API gates |
-| D12 | Guild supply contracts | Building | #196 | Real restock/commitment/donation evidence and bounded explicit repair built; final combined review/checks pending |
+| D12 | Guild supply contracts | Candidate with final material integration pending | #196/#201 | Contracts, donation evidence and bounded explicit repair integrated; precise unknown-material consumer warnings in final checks |
 | E01 | Actionable helper update failures | Candidate | #117 | Host packaged-executable checks |
 | E02 | End-to-end sync progress | Candidate | #119/#176/#178/#190 | Local outcomes, signed observation receipts and private loaded timeline built; real provider/game end-to-end gates |
 | E03 | Versioned saved-data backups and restore rehearsal | Candidate | #120/#132 | Private backup/rehearsal UI built; host/client recovery gates |
@@ -64,9 +64,9 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | E06 | Recorded live-client smoke-test checklist | Partial candidate | live-client-smoke-tests.md | Checklist prepared; actual client executions NOT RUN |
 | E07 | Concurrent/delayed multi-helper delivery tests | Candidate | #127 | Delayed/concurrent fixture tests built; actual provider roundtrip gates |
 | E08 | Current support and release instructions | Candidate | #157 | Current support/release documentation built; final package link verification |
-| E09 | Organizer helper-fleet overview | Partial candidate | #134; helper chat signed health follow-up | Organizer CLI built; optional consented helper version/stage report pipeline in progress |
+| E09 | Organizer helper-fleet overview | Candidate | #134/#197 | Signed opt-in observations/withdrawal and organizer CLI integrated; actual provider/host evidence gates |
 | E10 | Volunteer connection setup wizard | Candidate | #146 | Preview/confirm connection wizard built; private live operation gates |
-| E11 | Opt-in pilot release channel | Candidate with active hardening | #171/#172/#189/#191/#193 | Opt-in exact-artifact/profile/allowlist tooling built; malformed release API shape hardening awaiting final integration; live dispatch NOT RUN |
+| E11 | Opt-in pilot release channel | Candidate | #171/#172/#189/#191/#193 | Exact-artifact/profile/allowlist tooling and malformed release API guards integrated; live dispatch NOT RUN |
 | E12 | Evaluate an always-on bot host | Candidate | #169 | Current hosting/failover evaluation complete; no hosting purchased or deployed |
 
-Latest fully passing combined source: `bf27d4e48644313e18de5d8f8ec9e4d6c5ca97e1`, **5,558 checks passed in 100 seconds**, and six exact-head GitHub checks SUCCESS. This includes timeline, contrast, source packaging, reviewed gate profile and imported-route start. Subsequent focused finish work must pass combined regressions before promotion. All proof remains synthetic/fixture/source evidence; no stable release, installation or live acceptance occurred. Earlier composed failures and their fixes are retained in build-lane-integration.md.
+Latest fully passing combined source: `507a82dfda720180a52fb1ce0fe1600fadc2c732`, **5,837 checks passed in 109 seconds**, with all six exact-head GitHub checks independently verified SUCCESS. It includes signed helper observations, contract transport/evidence, partial-mail kit cycle identity, 19-window callback isolation and uncertainty-safe preparation. Subsequent material-output, consumer and bounded queue-priority work must pass fresh combined regressions before promotion. All proof remains synthetic/fixture/source evidence; no stable release, installation or live acceptance occurred. Earlier failures and corrections remain in build-lane-integration.md.

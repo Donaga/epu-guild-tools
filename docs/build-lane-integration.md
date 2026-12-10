@@ -1,4 +1,6 @@
-# Roadmap candidate composition - first integration pass
+# Roadmap candidate composition and verification
+
+Current verified composition: `507a82dfda720180a52fb1ce0fe1600fadc2c732`, **5,837 checks passed in 109 seconds**; six exact-head GitHub checks SUCCESS. Final material/consumer/queue corrections are still separate work. The sections below retain chronological evidence, including earlier failures; older counts are not final-source claims. Live acceptance remains NOT RUN.
 
 This branch composes the separately reviewable draft candidates for automated integration testing. It is **not** stable promotion. Main remains `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64`, published stable remains 0.43.3, and no installed addon/bot/helper, volunteer folder or private configuration was changed.
 
@@ -8,7 +10,7 @@ Included source candidates: foundation A01/A02/A03/B01/B03/C01/E01; A04/C02/C03/
 
 Composition resolutions retain both startup modules at additive TOC conflicts and remove duplicate module entries. The D07/D08/D10 route merge preserves the session commands, source-report command, item/skipped/avoid fields and provenance. The explicit absent-ledger fixture remains in the C06 test even though the actual B06 module is integrated. No unrelated file was discarded to resolve a conflict.
 
-Remaining source work continues independently: C07 reminders, D04 graph history, A10 Today, A12 walkthroughs, A07 readability, C11 polls, B02 advisory claims, E04 reload advice and other unbuilt backlog items. See roadmap-status-2026-12.md; it must be refreshed as those candidates arrive. This composition does not claim the 60-item roadmap complete.
+At this first-pass snapshot, remaining source work included C07 reminders, D04 graph history, A10 Today, A12 walkthroughs, A07 readability, C11 polls, B02 advisory claims and E04 reload advice. Those source candidates were subsequently integrated; use the latest ledger rather than this historical list. See roadmap-status-2026-12.md; it must be refreshed as those candidates arrive. This composition does not claim the 60-item roadmap complete.
 
 Before any stable merge/release: inspect the final exact source/CI head, run combined regressions after new integrations, execute and record the client gates, address actual failures, then verify packaging/assets. New TOC files require a full WoW restart after eventual installation. No automatic reload, native send, calendar publishing, invite, purchase, antivirus bypass or live restore is authorized by this test report.
 
