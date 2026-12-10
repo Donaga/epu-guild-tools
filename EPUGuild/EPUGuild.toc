@@ -72,3 +72,4 @@ EventBubble.lua
 GuildMap.lua
 LFGList.lua
 WorkflowTools.lua
+NoticeRoutingUI.lua

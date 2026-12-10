@@ -21,15 +21,59 @@ function ns.InQuietHours()
   if not now then return false end
   return a<b and now>=a and now<b or a>b and (now>=a or now<b)
 end
+local reasonText={
+  ['invite-permission']='This character does not have guild-invite permission.',
+  ['post-muted']='This post is muted on this character.',
+  ['global-off']='Your global notification mode is Off.',
+  ['category-off']='This notification category is Off.',
+  ['global-digest']='Your global mode sends alerts to Catch-up.',
+  ['category-digest']='This category sends alerts to Catch-up.',
+  ['quiet-hours']='Your local quiet hours are active; alerts collect in Catch-up.',
+  ['catch-up']='Historical guild sync is collecting alerts quietly in Catch-up.',
+  ['instant']='Your current preferences allow an instant alert.',
+  ['duplicate']='This item revision was already handled by an alert source.',
+  ['overflow']='The popup queue is full; this alert was retained in Catch-up.',
+  ['explicit-digest']='This notice was explicitly retained in Catch-up.',
+}
+function ns.NotificationPolicyDetails(category,key,kind)
+  category=type(category)=='string' and category or 'requests'
+  local s=ns.CommunityState()
+  local function result(policy,reason)
+    return {policy=policy,reason=reason,message=reasonText[reason],category=category,
+      toastEnabled=not (ns.db and ns.db.settings.notices==false),sound=not s or s.sound~=false}
+  end
+  if (category=='invites' or kind=='guildinvite') and not ns.CanInviteGuild() then return result('off','invite-permission') end
+  if not s then return result('instant','instant') end
+  if key and type(s.muted)=='table' and s.muted[ns.PersonalToken(kind or category,key)] then return result('off','post-muted') end
+  local mode=s.mode or 'instant'
+  local override=type(s.categories)=='table' and s.categories[category] or nil
+  if mode=='off' then return result('off','global-off') end
+  if override=='off' then return result('off','category-off') end
+  if mode=='digest' then return result('digest','global-digest') end
+  if override=='digest' then return result('digest','category-digest') end
+  if ns.InQuietHours() then return result('digest','quiet-hours') end
+  if ns.personalCatchingUp then return result('digest','catch-up') end
+  return result('instant','instant')
+end
 function ns.NotificationPolicy(category,key,kind)
-  if category=='invites' and not ns.CanInviteGuild() then return 'off' end
-  local s=ns.CommunityState(); if not s then return "instant" end
-  if key and s.muted[ns.PersonalToken(kind or category,key)] then return "off" end
-  local mode=s.mode or "instant"
-  local override=s.categories[category]
-  if mode=="off" or override=="off" then return "off" end
-  if mode=="digest" or override=="digest" or ns.InQuietHours() or ns.personalCatchingUp then return "digest" end
-  return "instant"
+  return ns.NotificationPolicyDetails(category,key,kind).policy
+end
+-- Session-only route audit contains no title, message, person name or item key.
+local routeHistory={}
+local function RecordRoute(category,policy,reason)
+  local guild=ns.GuildKey(); if not guild then return end
+  routeHistory[guild]=routeHistory[guild] or {}
+  local list=routeHistory[guild]
+  table.insert(list,1,{category=ns.NOTICE_CATEGORIES[category] and category or 'requests',policy=policy,
+    reason=reason,message=reasonText[reason] or 'Routing preference applied.',at=ns.Now()})
+  while #list>30 do table.remove(list) end
+end
+function ns.NotificationRoutingHistory()
+  local out={}
+  for i,r in ipairs(routeHistory[ns.GuildKey()] or {}) do
+    out[i]={category=r.category,policy=r.policy,reason=r.reason,message=r.message,at=r.at}
+  end
+  return out
 end
 local function Trim(map,max)
   local rows={} for key,n in pairs(map) do rows[#rows+1]={key=key,at=type(n)=="table" and (n.at or 0) or 0,order=type(n)=="table" and (n.order or 0) or 0} end
@@ -40,24 +84,44 @@ function ns.RoutePersonalNotice(title,text,icon,context,replay)
   local s=ns.CommunityState(); if not s then return true end
   context=context or ns.noticeContext or {category=title=="Guild milestone" and "milestones" or "requests"}
   local category=context.category or "requests"
+  s.seen=type(s.seen)=='table' and s.seen or {}
+  s.inbox=type(s.inbox)=='table' and s.inbox or {}
   local token=ns.PersonalToken(context.kind or category,context.key or title)
   local revision=tostring(context.revision or text or "")
   local seenKey=category.."\030"..token
-  if not replay and s.seen[seenKey] and s.seen[seenKey].revision==revision then return false end
-  s.noticeSerial=(s.noticeSerial or 0)+1
-  s.seen[seenKey]={revision=revision,at=ns.Now(),order=s.noticeSerial}; Trim(s.seen,500)
-  local policy=ns.NotificationPolicy(category,context.key,context.kind)
-  if context.digest and policy=="instant" then policy="digest" end
+  -- Canonical identity omits category: the same event revision may arrive via
+  -- followed-events, general activities or another feature-specific producer.
+  -- Existing digest keys stay unchanged; old category-prefixed seen records are
+  -- recognized without rewriting private preferences or shared data.
+  local identity="\029"..token.."\030"..revision
+  local duplicate=type(s.seen[identity])=='table' and s.seen[identity].revision==revision
+  if not duplicate then
+    for source in pairs(ns.NOTICE_CATEGORIES) do
+      local old=s.seen[source.."\030"..token]
+      if type(old)=='table' and old.revision==revision then duplicate=true;break end
+    end
+  end
+  if not replay and duplicate then RecordRoute(category,'off','duplicate');return false end
+  local decision=ns.NotificationPolicyDetails(category,context.key,context.kind)
+  local policy,reason=decision.policy,decision.reason
+  if context.digest and policy=="instant" then policy,reason="digest",context.overflow and 'overflow' or 'explicit-digest' end
+  -- Off notices cannot reserve another category's actionable revision.
+  if policy~='off' then
+    s.noticeSerial=(s.noticeSerial or 0)+1
+    s.seen[identity]={revision=revision,at=ns.Now(),order=s.noticeSerial}; Trim(s.seen,500)
+  end
   if policy=="digest" then
     s.inbox[seenKey]={title=tostring(title or ""):sub(1,100),text=tostring(text or ""):sub(1,600),at=ns.Now(),order=s.noticeSerial,
       category=category,kind=context.kind,key=context.key,revision=revision}
     Trim(s.inbox,100); ns.Changed()
   end
+  RecordRoute(category,policy,reason)
   return policy=="instant"
 end
 function ns.DeferOverflowNotice(title,text,icon,context)
-  local c={digest=true}
+  local c={digest=true,overflow=true}
   for k,v in pairs(context or {}) do c[k]=v end
+  c.digest,c.overflow=true,true
   ns.RoutePersonalNotice(title,text,icon,c,true)
 end
 function ns.OpenPersonalNotice(c)
