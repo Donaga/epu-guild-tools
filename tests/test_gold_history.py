@@ -143,6 +143,8 @@ check('newer totals are kept', A.ev('__ns.GetGoldSummary(%d, false).income' % (t
 # Clear History clears the totals too.
 A.ex('''for _, w in ipairs(EPUGuildGoldTracker.pool.used) do
   if w.GetText and w:GetText() == "Clear History" and w:GetScript("OnClick") then w:GetScript("OnClick")(w) end end''')
+A.ex('''for _,w in ipairs(EPUGuildGoldTracker.pool.used) do
+  if w.GetText and w:GetText()=="Confirm clear" and w:GetScript("OnClick") then w:Click(); break end end''')
 check('Clear History clears the hourly totals too',
       A.ev('next(__ns.db.goldTracker.hourly) == nil and next(__ns.db.goldTracker.daily) == nil and #__ns.db.goldTracker.entries == 0'))
 check('and every figure is back to nothing', summary(0) == (0, 0, 0, 0))

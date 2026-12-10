@@ -57,6 +57,7 @@ end
 -- Expired hourly buckets become permanent daily summaries, preserving realm,
 -- character and category. Only Clear History or a saved-data reset removes them.
 -- Only the transaction list is limited to the entries themselves.
+local historyRevision = 0
 local MAX_ENTRIES = 2000
 local HOURLY_DAYS = 90
 local HOUR = 3600
@@ -207,6 +208,7 @@ local function PruneHourly(db)
     elseif h + HOUR <= cutoff then
       ArchiveHour(db,h,hb)
       db.hourly[h] = nil
+      historyRevision = historyRevision + 1
     end
   end
 end
@@ -348,6 +350,7 @@ local function CheckBudgetAlerts()
 end
 
 local function AddEntry(db, delta, cat)
+  historyRevision = historyRevision + 1
   local realm = CurrentRealm()
   local cf
   if UnitClass then cf = select(2, UnitClass("player")) end
@@ -447,11 +450,22 @@ function ns.OpenGoldTracker()
     end)
     win.scroll, win.child = scroll, child
     win.pool = ns.NewWidgetPool(child)
+    -- Confirmation is session-only and never uses Blizzard's shared popups.
+    -- Closing the window revokes old callbacks, even if it is opened again.
+    win:HookScript("OnHide", function(self)
+      self.goldClearPending, self.goldClearNotice = nil, nil
+    end)
 
     function win:Refresh()
       local pool = self.pool
       pool:ReleaseAll()
       local db = DB()
+      local pending = self.goldClearPending
+      if pending and (pending.revision ~= historyRevision or pending.db ~= db
+        or pending.entries ~= db.entries or pending.hourly ~= db.hourly or pending.daily ~= db.daily) then
+        self.goldClearPending = nil
+        self.goldClearNotice = "History changed. Review Clear History again before deleting."
+      end
       local b = db.budgets
       local y = -4
       local function Row(items)
@@ -663,8 +677,57 @@ function ns.OpenGoldTracker()
       Row({
         { (b.enabled and "[x] " or "[ ] ") .. "Enable Budget", 130, function() b.enabled = not b.enabled end },
         { (b.warnChat and "[x] " or "[ ] ") .. "Chat Alert", 110, function() b.warnChat = not b.warnChat end },
-        { "Clear History", 104, function() db.entries = {}; db.hourly = {}; db.daily = {} end },
+        { "Clear History", 104, function()
+          local hours, days = 0, 0
+          for _ in pairs(db.hourly) do hours = hours + 1 end
+          for _ in pairs(db.daily) do days = days + 1 end
+          win.goldClearNotice = nil
+          win.goldClearPending = { db=db, entries=db.entries, hourly=db.hourly, daily=db.daily,
+            revision=historyRevision, transactions=#db.entries, hours=hours, days=days }
+        end },
       })
+      local clear = self.goldClearPending
+      if clear then
+        Heading("Clear all saved gold history?")
+        local preview = pool:Font(11, C.text, "clear-preview")
+        preview:SetPoint("TOPLEFT", 0, y); preview:SetWidth(480); preview:SetWordWrap(true)
+        preview:SetText(string.format("Transactions: %d. Hourly totals: %d. Permanent daily summaries: %d.\nApplies to ALL characters and ALL realms, regardless of the filters above.\nCannot be undone here. Budgets and preferences are kept.", clear.transactions, clear.hours, clear.days))
+        y = y - math.max(68, (preview:GetStringHeight() or 0) + 8)
+        local confirm = pool:Button("Confirm clear", 126, 24, "accent", "clear-confirm")
+        confirm:SetPoint("TOPLEFT", 0, y)
+        confirm:SetScript("OnClick", function()
+          -- A cancelled, hidden, replaced or already-used confirmation cannot
+          -- delete history, even if an old click handler is invoked again.
+          if win.goldClearPending ~= clear or not win:IsShown() then return end
+          local live = DB()
+          if clear.revision ~= historyRevision or clear.db ~= live
+            or clear.entries ~= live.entries or clear.hourly ~= live.hourly or clear.daily ~= live.daily then
+            win.goldClearPending = nil
+            win.goldClearNotice = "History changed. Review Clear History again before deleting."
+            win:Refresh()
+            return
+          end
+          win.goldClearPending = nil
+          live.entries, live.hourly, live.daily = {}, {}, {}
+          historyRevision = historyRevision + 1
+          win.goldClearNotice = "Gold history cleared. Budgets and preferences were kept."
+          confirm:SetEnabled(false)
+          win:Refresh()
+        end)
+        local cancel = pool:Button("Cancel", 86, 24, nil, "clear-cancel")
+        cancel:SetPoint("TOPLEFT", 132, y)
+        cancel:SetScript("OnClick", function()
+          if win.goldClearPending ~= clear then return end
+          win.goldClearPending, win.goldClearNotice = nil, nil
+          win:Refresh()
+        end)
+        y = y - 30
+      elseif self.goldClearNotice then
+        local notice = pool:Font(11, C.muted, "clear-notice")
+        notice:SetPoint("TOPLEFT", 0, y); notice:SetWidth(480); notice:SetWordWrap(true)
+        notice:SetText(self.goldClearNotice)
+        y = y - 30
+      end
       if b.enabled then
         Row({
           { "Daily: " .. (b.dailyGold or 50) .. "g", 96, function() end },
