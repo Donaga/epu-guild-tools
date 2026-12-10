@@ -12,8 +12,10 @@ Actual ledger: physical10, known requested0, one `unknownMaterials` row for the 
 
 The specific unknown approved craft-material demand is not surfaced with the numerical suggestion or in the review controls. Two checks fail: suggestion lacks explicit material-demand uncertainty; actual review lacks that warning. A historical-consumption caveat is not the same as missing approved material demand.
 
-Twelve checks pass: exact recorded physical stock, unknown-material ledger row, no invented ingredient quantity, retained history does not erase unknown coverage, read-only preview, preserved explicit seven-unit choice, manual contract quantity, no stock/request mutation, no completion from a promise, actual verified receipt credit, explicit officer completion and no Lua errors.
+Thirteen checks pass: exact recorded physical stock, unknown-material ledger row, no invented ingredient quantity, retained history does not erase unknown coverage, read-only preview, preserved explicit seven-unit choice before and after Create, manual contract quantity, no stock/request mutation, no completion from a promise, actual verified receipt credit, explicit officer completion and no Lua errors.
 
 Producer branch `fix/verified-craft-materials` was still at committed `6c977c2d4b8a5cd8faff461324713104d0c92438` with the new CraftMaterials/BankRequestStock/BankLedger changes uncommitted at inspection. Those files were inspected read-only and not borrowed/reloaded piecemeal. This is an initial consumer reproduction, **not** the final clean-producer integration result. Completion requires composing the producer's actual clean head and rerunning the real consumer, including its fourth BankRequestStock return and ledger unknown-material evidence.
 
 Reported concrete findings to coordinator before any runtime change. Await producer/root handling of the display contract. Existing manual choice and verified-donation completion semantics should be preserved. All live tests remain NOT RUN.
+
+The fixture accepts either an explicit material-demand refusal or a disclosed manual quantity. If uncertainty prevents new creation, it creates a known-demand control first and restores the unknown request before testing pledge/receipt/completion. This keeps the delivery check independent of the new proposal policy.
