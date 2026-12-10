@@ -12,7 +12,7 @@ After 30 seconds without getting at least five yards closer to the best observed
 ## Validation
 
 - `tests/run_all.py gathering`: PASS, 92 checks (22 new D07, 70 existing gathering market).
-- Full repository suite: running; final result recorded below before handoff.
+- Full repository suite: PASS, 3,090 checks in 140 seconds on the final code and tests.
 - E06 live-client checklist, actual inaccessible terrain, scaled HUD rendering, combat/secret-position client behavior: **NOT RUN**.
 - No release, merge, deployment, installed-addon change, Discord message, private live-data exercise or game reload.
 
@@ -26,4 +26,6 @@ After 30 seconds without getting at least five yards closer to the best observed
 
 ## Publication
 
-Exact tested source head and draft PR are recorded in the follow-up publication entry.
+Tested source head: `8da201a3bc241be65bb5381e179be8f4afc02a04`.
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/128 targeting `feat/roadmap-foundation`.
+This publication-record commit changes documentation only; use `git rev-parse HEAD` for the current branch head.
