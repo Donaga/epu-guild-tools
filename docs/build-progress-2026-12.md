@@ -69,7 +69,7 @@ Completed one independent bounded slice, **D01**, in its own checkout/branch:
 - Market volume is explicitly whole-market source evidence, not the player's personal sales capacity. Demand ranking is labelled as a comparison score, not expected personal gold/day.
 - Craft tooltips show selected output as a percentage of estimated market units/day and an explicit small-trial ceiling: **1% of positive reported volume, rounded down, at most three crafts**. This is a conservative risk policy, not measured personal capacity or a forecast. Zero means no whole craft fits; absent/zero/invalid volume stays unavailable.
 - Existing batch input, purchase/craft actions, ranking formulas, and actual source metrics are unchanged. The ceiling is advisory; no automatic buying or crafting was added.
-- Local validation: **18 new demand/input/actual-hover checks pass**, plus the existing personal market suite (70 checks) and guild market suite (33 checks). GitHub full checks are pending at this log revision; verify the final head before the morning report.
+- Local validation: **18 new demand/input/actual-hover checks pass**, plus the existing personal market suite (70 checks) and guild market suite (33 checks). All six exact-head GitHub checks passed on `5b762fa586429a8924c40083f954fb825e5b736a` (runs 48511844018 / 48511856248). Verify the current head before the morning report.
 - New tests cover unknown/invalid volume, whole-item quantities, normalized batches, ranking/input non-mutation, and the real tooltip callback.
 - No live WoW smoke, merge, release, CurseForge upload, installed-addon update, bot configuration change or volunteer rollout occurred. Both PRs remain candidates pending recorded live validation.
 
