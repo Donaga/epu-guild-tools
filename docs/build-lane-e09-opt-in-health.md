@@ -29,3 +29,8 @@ E11 handoff remains separate: profile PR189 head9fb255e CI48589145231 success; p
 
 Draft PR: https://github.com/Donaga/epu-guild-tools/pull/197. Initial publication head: 2b2f41d0c77f12a6eaa6ecbc697e06b84a09094a. Subsequent publication-record commits are documentation only.
 
+
+## Final malformed-input hardening
+
+Source head 2e691b335cab6bbf52225aeddfef1453ca75de8b adds deep-JSON and oversized-timestamp rejection/isolation. All 50 focused checks PASS (34 signed-report tests, 11 actual GUI callbacks, 5 real CLI cases). The full 5,604-check result above remains tied to its original source; exact-head CI checks the final composition. Root's independent craft-material quantity/projection review remains outside this lane; no epu_core material sections or request authority were edited.
+
