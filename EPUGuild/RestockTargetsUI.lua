@@ -11,7 +11,7 @@ local function Button(w,label,width,x,y,fn)
 end
 function ns.ShowRestockTargets(item)
   if not window then
-    local w=ns.InterfaceWindow('EPUGuildRestockTargets',UIParent,'Suggested restock targets',800,690);window=w
+    local w=ns.InterfaceWindow('EPUGuildRestockTargets',UIParent,'Suggested restock targets',800,730);window=w
     function w:Allowed() return self:IsShown() and self.character==ns.cdb and self.guild==ns.GuildKey() and self.who==ns.me end
     function w:Invalidate()
       if self.report then ns.RejectRestockTarget(self.report) end
@@ -36,18 +36,18 @@ function ns.ShowRestockTargets(item)
     Font(w,'Kit: one selected recipient and item only. For your toon, B10 scans carried bags; for another toon enter its known count (blank is unknown). Existing requests are deducted by B10.',-168,48)
     w.summary=Font(w,'Choose an item and Review.',-222,70)
     w.history=Font(w,'',-296,70)
-    w.coverage=Font(w,'',-370,92)
-    Font(w,'One policy per item: Apply minimum replaces it with a standing restock threshold. Apply goal replaces it with a one-time target. Goals may close when stock reaches them.',-468,48)
-    w.minValue=Input(w,95,'Minimum',20,-526);w.targetValue=Input(w,95,'Target',390,-526)
+    w.coverage=Font(w,'',-370,132)
+    Font(w,'One policy per item: Apply minimum replaces it with a standing restock threshold. Apply goal replaces it with a one-time target. Goals may close when stock reaches them.',-508,48)
+    w.minValue=Input(w,95,'Minimum',20,-566);w.targetValue=Input(w,95,'Target',390,-566)
     local function Apply(kind,box)
       if not w:Allowed() then return end
       local ok,why=ns.ApplyRestockTarget(w.report,tonumber(box:GetText()),kind)
       if ok then w:Invalidate() end;w.status:SetText(why)
     end
-    w.minimum=Button(w,'Apply minimum',220,125,-526,function() Apply('restock',w.minValue) end)
-    w.target=Button(w,'Apply goal',220,495,-526,function() Apply('goal',w.targetValue) end)
-    w.status=Font(w,'',-568,55)
-    w.review=Button(w,'Review / refresh',180,20,-638,function()
+    w.minimum=Button(w,'Apply minimum',220,125,-566,function() Apply('restock',w.minValue) end)
+    w.target=Button(w,'Apply goal',220,495,-566,function() Apply('goal',w.targetValue) end)
+    w.status=Font(w,'',-608,55)
+    w.review=Button(w,'Review / refresh',180,20,-678,function()
       if not w:Allowed() then return end
       w:Invalidate();local itemID=ns.ItemID(w.item:GetText());local options
       if w.template then options={template=w.template,recipient=w.recipient:GetText(),counts=itemID and {[itemID]=tonumber(w.have:GetText())} or {},mats='me',wait=true} end
@@ -61,7 +61,7 @@ function ns.ShowRestockTargets(item)
       w.minimum:SetEnabled(ns.IsBankTrusted(ns.me));w.target:SetEnabled(ns.IsBankTrusted(ns.me));w.reject:SetEnabled(true)
       w.status:SetText('Private proposal only. Edit either quantity before applying. Zero does not remove a policy; use the existing needs controls.')
     end)
-    w.reject=Button(w,'Reject proposal',180,220,-638,function() if w:Allowed() then w:Invalidate();w.summary:SetText('Proposal rejected privately. Review to generate another.');w.history:SetText('');w.coverage:SetText('');w.status:SetText('No policy changed.') end end)
+    w.reject=Button(w,'Reject proposal',180,220,-678,function() if w:Allowed() then w:Invalidate();w.summary:SetText('Proposal rejected privately. Review to generate another.');w.history:SetText('');w.coverage:SetText('');w.status:SetText('No policy changed.') end end)
     for _,box in ipairs({w.item,w.recipient,w.have}) do box:SetScript('OnTextChanged',function() if w.report then w:Invalidate() end end) end
   end
   if window.character~=ns.cdb or window.guild~=ns.GuildKey() or window.who~=ns.me then
@@ -79,4 +79,3 @@ SlashCmdList.EPUGUILD=function(text)
   if type(text)=='string' and text:lower():match('^%s*restock%s*$') then return ns.ShowRestockTargets() end
   return slash(text)
 end
-
