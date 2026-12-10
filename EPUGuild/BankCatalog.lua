@@ -29,7 +29,10 @@ function ns.BankCatalog()
   for _,s in pairs(g.bank) do
     for id in pairs(ns.BankHistory(s)) do catalog[id]=true end
     if not s.retired then
-      for id,n in pairs(s.items or {}) do held[id]=(held[id] or 0)+(n or 0) end
+      for id,n in pairs(s.items or {}) do
+        local count=tonumber(n)
+        if count then held[id]=(held[id] or 0)+count end
+      end
     end
   end
   -- Donation records can predate the new persistent history field.

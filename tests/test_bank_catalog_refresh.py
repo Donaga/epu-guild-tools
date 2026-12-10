@@ -6,6 +6,10 @@ A=fixture()
 def ok(label,expr): check(label,A.ev(expr))
 def parity(label): ok(label,'__ns.Canonical(__ns.BankCatalog())==__ns.Canonical(__ReferenceBankCatalog())')
 parity('large catalog equals frozen pre-optimization implementation')
+A.ex("__ns.G().bank.Odd={items={[999900]='x',foo=3,[999901]=4,[999902]='3'},seen={[999902]=true}}; __ns.db.itemClass[999902]={2,0}")
+parity('unrelated malformed stock does not break catalog and numeric strings retain history counts')
+ok('valid stock beside malformed entries still appears', '__ns.BankCatalog()[999901] and __ns.BankCatalog()[999902]')
+A.ex('__ns.G().bank.Odd=nil')
 A.ex('''
 local g=__ns.G(); before=__ns.Canonical(g)
 local originalPairs=pairs; passes=0
