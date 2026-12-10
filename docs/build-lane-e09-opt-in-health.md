@@ -34,3 +34,8 @@ Draft PR: https://github.com/Donaga/epu-guild-tools/pull/197. Initial publicatio
 
 Source head 2e691b335cab6bbf52225aeddfef1453ca75de8b adds deep-JSON and oversized-timestamp rejection/isolation. All 50 focused checks PASS (34 signed-report tests, 11 actual GUI callbacks, 5 real CLI cases). The full 5,604-check result above remains tied to its original source; exact-head CI checks the final composition. Root's independent craft-material quantity/projection review remains outside this lane; no epu_core material sections or request authority were edited.
 
+
+## Equal-sequence provider-order repair
+
+Independent native review found active/withdrawn reports at the same maximum sequence could depend on folder order. Source dae0df00c008e0a1edef6b2a53297912d1a29404 fixes the consumer: withdrawal dominates an equal-sequence active copy; divergent active copies remain unknown; identical copies remain usable; strictly newer observations can resolve a fork. Five actual signed two-folder regressions cover both provider orders. All 55 focused checks PASS (39 report, 11 GUI, 5 CLI). Prior publication950fcad passed CI48593614292 before this additional fix; final CI must be checked at the new head.
+
