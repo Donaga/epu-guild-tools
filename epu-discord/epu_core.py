@@ -338,8 +338,10 @@ def inbox_addon_toc(wow_path: str) -> str:
             "Inbox.lua\n")
 
 
-def inbox_drop_text(entries: list, chat: list | None = None) -> str:
+def inbox_drop_text(entries: list, chat: list | None = None, import_evidence: dict | None = None) -> str:
     drop = {"v": 1, "entries": entries}
+    if import_evidence is not None:
+        drop["importEvidence"] = import_evidence
     if chat is not None:
         drop["chat"] = chat
     return INBOX_DROP_HEADER + "EPUGuildInboxDrop = " + lua_value(drop) + "\n"
@@ -371,7 +373,7 @@ def read_legacy_inbox(wow_path: str) -> list:
     return [e for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)]
 
 
-def write_inbox_files(wow_path: str, entries: list, chat: list | None = None, seen_at: float = 0) -> str:
+def write_inbox_files(wow_path: str, entries: list, chat: list | None = None, seen_at: float = 0, import_evidence: dict | None = None) -> str:
     """Write the Discord inbox where the installed EPU reads it.
 
     An EPU that loads EPUGuild_Inbox gets it there. WoW only finds a new addon
@@ -390,7 +392,7 @@ def write_inbox_files(wow_path: str, entries: list, chat: list | None = None, se
     try:
         os.makedirs(folder, exist_ok=True)
         _write_text(toc, inbox_addon_toc(wow_path))
-        _write_text(inbox_drop_path(wow_path), inbox_drop_text(entries, chat))
+        _write_text(inbox_drop_path(wow_path), inbox_drop_text(entries, chat, import_evidence))
     except PermissionError:
         write_inbox(inbox_path(wow_path), entries, chat)
         return "denied"

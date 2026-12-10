@@ -95,3 +95,5 @@ ReloadAdvice.lua
 ReloadAdviceUI.lua
 Walkthroughs.lua
 WalkthroughsUI.lua
+SyncTimeline.lua
+SyncTimelineUI.lua
