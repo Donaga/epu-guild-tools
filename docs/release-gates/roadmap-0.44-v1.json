@@ -256,6 +256,8 @@
     "EPUGuild/SessionPlannerUI.lua",
     "EPUGuild/SpellRanks.lua",
     "EPUGuild/Sync.lua",
+    "EPUGuild/SyncTimeline.lua",
+    "EPUGuild/SyncTimelineUI.lua",
     "EPUGuild/TodayTasks.lua",
     "EPUGuild/TodayTasksUI.lua",
     "EPUGuild/TrainingPlanner.lua",
