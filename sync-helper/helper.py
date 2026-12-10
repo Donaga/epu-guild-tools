@@ -5,6 +5,7 @@ if not getattr(sys,'frozen',False):
     sys.path[:0]=[str(Path(__file__).resolve().parent),str(Path(__file__).resolve().parents[1]/'epu-discord')]
 import shared_bridge as bridge
 import app_update
+import recovery
 
 HOME=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'EPUGuildSync'
 def read(path):
@@ -216,7 +217,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     saved=read(HOME/'config.json'); local=read(HOME/'state.json')
-    root=tk.Tk(); root.title('EPU Guild Sync Helper '+app_update.VERSION); root.geometry('700x650'); root.minsize(650,620)
+    root=tk.Tk(); root.title('EPU Guild Sync Helper '+app_update.VERSION); root.geometry('700x700'); root.minsize(650,670)
     instance=None
     if sys.platform=='win32':
         import msvcrt
@@ -282,6 +283,57 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
         if busy:
             messagebox.showinfo('Sync progress','Wait for the current sync check to finish.',parent=root);return
         messagebox.showinfo('Sync progress - recorded observations',format_sync_progress(sync_progress(folder.get(),wow.get(),local,context=config or saved)),parent=root)
+    def recovery_action(action):
+        nonlocal busy
+        if busy or checking_update or root.grab_current() is not None:
+            messagebox.showinfo('Private saved-data recovery','Wait for the current sync, update check or dialog to finish.',parent=root);return
+        # Reserve the worker slot throughout the file dialogs too: a scheduled
+        # sync must not begin while the user is choosing backup inputs.
+        busy=True
+        try:
+            if action=='backup':
+                sources=filedialog.askopenfilenames(title='Select EPUGuild.lua saved-data files (private)',filetypes=[('EPU saved data','EPUGuild.lua')],parent=root)
+                if not sources:busy=False;return
+                parent=filedialog.askdirectory(title='Choose a PRIVATE recovery folder outside WoW (new snapshot inside)',mustexist=True,parent=root)
+                if not parent:busy=False;return
+                destination=recovery.new_destination(parent,'backup')
+                prompt=('Create a private backup in:\n'+str(destination)+'\n\nSelected files, in numbered payload order:\n'+'\n'.join(str(i)+'. '+str(path) for i,path in enumerate(sources,1))+
+                    '\n\nThis includes private guild/player data and a source map with original paths. Keep it private. Quit WoW normally first for the latest saved data. No live files will be changed.')
+                if not messagebox.askyesno('Create private backup?',prompt,parent=root):busy=False;return
+                operation=lambda: 'Private backup created in:\n'+str(destination)+'\n\n'+recovery.summary(recovery.create_backup(sources,destination))
+            else:
+                bundle=filedialog.askdirectory(title='Select private EPU backup containing manifest.json',mustexist=True,parent=root)
+                if not bundle:busy=False;return
+                if action=='verify':
+                    operation=lambda:'Read-only verification:\n'+recovery.summary(recovery.inspect_backup(bundle))
+                else:
+                    parent=filedialog.askdirectory(title='Choose PRIVATE offline parent for a NEW recovery rehearsal',mustexist=True,parent=root)
+                    if not parent:busy=False;return
+                    destination=recovery.new_destination(parent,'rehearsal')
+                    if not messagebox.askyesno('Rehearse offline recovery?', 'Verify the backup and write copies ONLY to a new offline folder:\n'+str(destination)+'\n\nThis does not restore live WoW files. Source-map paths are never used as destinations.',parent=root):busy=False;return
+                    def operation():
+                        result=recovery.rehearse_backup(bundle,destination)
+                        return ('Verified offline rehearsal: '+str(result['files'])+' file(s).\n'+str(destination)+
+                            '\nNo live files restored. Mapping: '+result['mapping']+' (origin/path labels unverified). Keep output private.')
+            def finished(message,error):
+                nonlocal busy
+                busy=False
+                if error:messagebox.showerror('Private saved-data recovery',message,parent=root)
+                else:messagebox.showinfo('Private saved-data recovery',message,parent=root)
+            def work_recovery():
+                try:message=operation();error=False
+                except Exception:
+                    message='Recovery action failed. Check save validity, backup integrity, access and disk space. Choose a NEW private destination outside WoW/helper folders. No live files were restored. An interrupted output may remain; verify before relying on it.';error=True
+                root.after(0,lambda:finished(message,error))
+            threading.Thread(target=work_recovery,daemon=True).start()
+        except Exception:
+            busy=False
+            messagebox.showerror('Private saved-data recovery','Unable to start recovery action. Check the selected files and folder permissions. No live files restored.',parent=root)
+    recovery_buttons=ttk.Frame(frame);recovery_buttons.pack(fill='x',pady=(8,0))
+    ttk.Label(recovery_buttons,text='Private saved data:').pack(side='left')
+    ttk.Button(recovery_buttons,text='Backup',command=lambda:recovery_action('backup')).pack(side='left',padx=5)
+    ttk.Button(recovery_buttons,text='Verify backup',command=lambda:recovery_action('verify')).pack(side='left',padx=5)
+    ttk.Button(recovery_buttons,text='Rehearse recovery',command=lambda:recovery_action('rehearse')).pack(side='left',padx=5)
     diagnostics=ttk.Frame(frame);diagnostics.pack(fill='x',pady=(8,0))
     ttk.Button(diagnostics,text='Check setup',command=check_setup).pack(side='left')
     ttk.Button(diagnostics,text='Sync progress',command=show_sync_progress).pack(side='left',padx=8)

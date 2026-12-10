@@ -67,3 +67,31 @@ The progress view deliberately excludes character/account names, action IDs, mes
 The progress report starts with **Next check**: the first stage without the expected recorded evidence, plus an actionable next step. It distinguishes missing/invalid feeds, disabled access, local staging, saved game handling/export, locally written uploads and signed bot receipts. It never estimates a delivery deadline or declares an old snapshot fully synchronized. When every recorded stage is present, it still explains that newer changes and individual Discord message edits are unconfirmed.
 
 Queued event actions that need an event module missing from the installed addon, and officer actions on a non-officer connection, show **BLOCKED** rather than suggesting repeated reloads. Ask the organiser to check addon compatibility and the connection role. This checks the selected addon's TOC and signed connection role; it does not grant access, install files, claim every action will be accepted or send anything to Discord. Missing/invalid evidence stays unknown.
+## Private saved-data recovery (candidate)
+
+The Windows helper includes **Backup**, **Verify backup** and **Rehearse recovery**
+controls. Python commands are not needed when using the packaged helper.
+
+1. Quit WoW normally so its latest data is saved. Choose **Backup**, select only
+   the account/character `EPUGuild.lua` files you want to protect, and choose a
+   private recovery parent folder outside the game/helper folders. Review the
+   numbered file selection and confirm. The helper creates a new snapshot inside
+   that parent; it never overwrites an existing backup.
+2. Keep the bundle private. It contains saved guild/player data and
+   `source-map.json` with the original selected paths. The map matches the bundle
+   ID and payload hashes, but origin/path labels are unverified references.
+3. **Verify backup** checks sizes, hashes and parseability without changing the
+   bundle. A missing/mismatched source map is shown separately from backup
+   integrity. Use your own private account/character notes if labels cannot be
+   trusted. No checksum proves who created a backup.
+4. **Rehearse recovery** writes verified copies into a NEW offline directory,
+   under numbered folders. It never uses original-path labels as destinations
+   and never restores into live WoW files. Review output privately; live restore
+   and bridge replay recovery need a separately reviewed game-closed procedure.
+
+Sync/update/recovery work must finish before another recovery action begins.
+Backup/rehearsal writes require explicit confirmation. There is no scheduled
+snapshot, automatic import, live restore, forced reload or automatic deletion.
+An interrupted write can leave incomplete output; use Verify before relying on it.
+New helper module packaging and live GUI/client recovery still require their
+release validation gates. See `docs/saved-data-recovery.md` in the source repo.
