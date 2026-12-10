@@ -6,7 +6,7 @@ Status: read-only module candidate; shared UI integration and live validation re
 - Branch: `feat/bank-item-ledger`.
 - Worktree: `C:/Users/Owner/.codex/worktrees/roadmap-bank-ledger/epu-guild-tools`.
 - Tested implementation head: `1f3517c330839fe4f2311bacecfb37e46f880134` (later commits only document validation/PR).
-- Draft PR: pending creation.
+- Draft PR: [#129](https://github.com/Donaga/epu-guild-tools/pull/129), base `feat/roadmap-foundation`.
 
 ## Accounting contract
 
@@ -29,7 +29,8 @@ The TOC loads `BankLedger.lua` after existing stock/evidence modules. No shared 
 ## Validation
 
 - Lua 5.1 simulated bank suites: **329 checks PASS**, including **21 new ledger checks**.
-- Full suite: **3,055 checks PASS**, with `test_bot_self_update.py` blocked on disposable Git fixture creation under the sandbox; permission-enabled rerun pending below.
+- Full suite: **3,055 checks PASS**, with `test_bot_self_update.py` blocked on disposable Git fixture creation under the sandbox; permission-enabled isolated rerun then passed all **34 updater checks**. Combined result: **3,089 checks passed across all suites** (not one uninterrupted full-suite pass). Guide catalog check PASS. GitHub checks must be queried at the current PR head.
 - Test coverage: partial deliveries; approved vs pending/self-funded craft materials; repeated reagents; legacy open and inactive states; shortage clamping; retired holders; matching/mismatched tab totals; void/duplicate donations; detached results; deterministic rendering; actionable detail targets; no guild; invalid input; no state mutation or outbound messages.
 - Existing Python 3.12 venv had a missing base interpreter. Tests used the official Python 3.12.8 embeddable runtime in `%TEMP%/epu-bank-ledger-python312` with the existing isolated test dependencies. No installed addon/helper runtime changed.
 - Live WoW, actual stock/permissions/mail, final UI workflow and guild pilot: **NOT RUN**. B06 is not complete as an end-user workflow until root integrates the hooks and records live checks.
+
