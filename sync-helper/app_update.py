@@ -132,7 +132,10 @@ def fetch(url,limit):
         return data
 
 def release_asset(release,current,allow_prerelease=False):
-    if not isinstance(release,dict) or release.get('draft') or (release.get('prerelease') and not allow_prerelease):return None
+    # GitHub supplies explicit booleans. Unknown/malformed flags are never
+    # evidence of a published stable release or consent to skip pilot checks.
+    if not isinstance(release,dict) or release.get('draft') is not False or type(release.get('prerelease')) is not bool:return None
+    if release['prerelease'] and not allow_prerelease:return None
     tag=release.get('tag_name');target=version(tag)
     if target<=version(current):return None
     v=tag.lstrip('v');name='EPU-Sync-Helper-'+v+'.zip'
