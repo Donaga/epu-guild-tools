@@ -4,7 +4,7 @@ Guild bank and guild helper tools for **E Pluribus Unum** on WoW: Forever.
 
 **Install/support:** start with the [current member, officer and sync-helper guide](docs/install-and-support.md).
 Published stable: **[0.43.3](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** (checked 2026-12-10).
-The **0.44.0 roadmap build is an unreleased candidate**. Candidate controls below and in development docs are not proof they are available in stable packages or have passed live WoW/volunteer installation checks.
+The **0.45.0 roadmap build is an unreleased candidate**. Candidate controls below and in development docs are not proof they are available in stable packages or have passed live WoW/volunteer installation checks.
 
 | Folder | What it is |
 |---|---|
@@ -83,7 +83,7 @@ The release workflow attempts a CurseForge upload when its project settings and 
 
 ## Making a release
 
-Use the [release/support checklist](docs/install-and-support.md#maintainer-release-checklist). Review focused PRs and exact-head checks, record the required [live-client evidence](docs/live-client-smoke-tests.md), then promote a reviewed commit under the agreed release authorization. A version bump or passing simulation is not a live-client pass. **Do not publish the 0.44.0 candidate while its recorded live gates remain unmet.**
+Use the [release/support checklist](docs/install-and-support.md#maintainer-release-checklist). Review focused PRs and exact-head checks, record the required [live-client evidence](docs/live-client-smoke-tests.md), then promote a reviewed commit under the agreed release authorization. A version bump or passing simulation is not a live-client pass. **Do not promote a pilot to stable while its recorded live gates remain unmet.**
 
 Publishing a GitHub release starts [.github/workflows/release.yml](.github/workflows/release.yml). It tests the code, builds the Windows helper and produces `EPUGuild-x.y.z.zip`, `EPU-Updater-x.y.z.zip`, `epu-discord-x.y.z.zip`, **`EPU-Sync-Helper-x.y.z.zip`** and WowUp's `release.json`. Verify all jobs, attached assets and any CurseForge upload before announcing availability; build/review time is not guaranteed. Bot/helper automatic updates follow eligible published releases, not local branches or arbitrary CI artifacts.
 
@@ -105,3 +105,5 @@ $env:PYTHONIOENCODING = 'utf-8'
 ```
 
 `tests/run_all.py gold` (or `helper`, `recipe`, etc.) runs matching suites, not the full release regression set. On Windows, also run `./tests/test_updater.ps1 -ScratchRoot $env:TEMP` for isolated staged-install/inbox-preservation checks. See [test and package verification](docs/install-and-support.md#developer-validation) for packaged-helper and live-client distinctions.
+
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.0 XP history candidate in this checkout is not published and is not part of that pilot.

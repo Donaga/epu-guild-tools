@@ -2,7 +2,7 @@
 ## Title: EPU Guild Tools
 ## Notes: Guild bank wish list, item requests, donation log, crafter directory and recipe lookup for E Pluribus Unum.
 ## Author: Chris Baker
-## Version: 0.44.0
+## Version: 0.45.0
 ## SavedVariables: EPUGuildDB
 ## SavedVariablesPerCharacter: EPUGuildCharDB
 ## OptionalDeps: AHledger, TradeSkillMaster, Auctionator, GatherMate2, Syndicator, WhatsTraining, EPUGuild_Inbox
@@ -51,6 +51,8 @@ LogWindows.lua
 InfoBars.lua
 WorldQoL.lua
 GoldTracker.lua
+XPHistory.lua
+XPHistoryUI.lua
 RestedXP.lua
 PersonalTrackers.lua
 PersonalInventory.lua

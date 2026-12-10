@@ -1,6 +1,6 @@
 # EPU Discord companion
 
-For a role-based starting point and current artifact names, see the [install/support guide](https://github.com/Donaga/epu-guild-tools/blob/main/docs/install-and-support.md). Published stable is **0.43.3** as checked 2026-12-10; the **0.44.0 roadmap build remains an unreleased candidate**. Keep its source validation separate from a live bot/volunteer rollout.
+For a role-based starting point and current artifact names, see the [install/support guide](https://github.com/Donaga/epu-guild-tools/blob/feat/xp-history/docs/install-and-support.md). Published stable is **0.43.3** as checked 2026-12-10; the **0.45.0 roadmap build remains an unreleased candidate**. Keep its source validation separate from a live bot/volunteer rollout.
 
 `start.bat` in a clean Git clone on `main` enables the existing supervised stable-release updater. A ZIP/Python launch does not gain that behavior. The optional **EPU Discord bot** task starts at Windows **user logon**, not before sign-in as a service; do not create a second bot/token for volunteers. Details remain under [Updates and starting at logon](#updates-and-starting-at-logon).
 
@@ -210,3 +210,5 @@ If the new requirements won't install or the new code won't load, it puts `main`
 - `Install-Autostart.ps1`: starts the bot at logon (run once)
 - `epu_core.py`: reads and writes the addon's files (no Discord code)
 - `state.json`: created automatically; holds linked characters, which Discord message belongs to which request, and queued Discord actions. Back it up if you move PCs.
+
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.0 XP history candidate in this checkout is not published and is not part of that pilot.
