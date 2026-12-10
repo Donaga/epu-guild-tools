@@ -76,6 +76,9 @@ __ns.RequestRestock=function() return 30 end
 __blockers=table.concat(__ns.RequestBlockers('blocked'),' / ')
 """)
 check('delivery explanation identifies bank alt and reserved shortage','Epu Bank' in A.ev('__blockers') and 'restock: 30' in A.ev('__blockers'))
+A.ex("__ns.RequestRestock=function() return nil,'Craft output evidence is unknown; review materials.' end; __unknownBlockers=table.concat(__ns.RequestBlockers('blocked'),' / ')")
+check('unknown craft demand is explained without numeric comparison or false zero','Craft output evidence is unknown' in A.ev('__unknownBlockers') and 'restock: 0' not in A.ev('__unknownBlockers'))
+
 A.ex("""__ns.GuildBankIsOpen=function() return true end
 __ns.GuildBankTabPlan=function() return {home={Cloth=2}} end
 __ns.GuildBankLiveStacks=function() return {},{[2]={name='Cloth',loaded=true,canDeposit=true,empty={4}}},0 end
