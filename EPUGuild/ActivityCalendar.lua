@@ -2,6 +2,7 @@
 local ADDON,ns=...
 local snapshots={}
 local copyEvidence={} -- local session observations, never saved or shared
+local differenceReviews={} -- explicit review receipts, not publication/cancellation proof
 local function Clip(text,letters)
   local out={}
   for c in text:gmatch("[%z\001-\127\194-\244][\128-\191]*") do
@@ -49,15 +50,21 @@ local function Matches(id,r,info)
 end
 local function ObserveCopy(id,r,info)
   local key=CopyKey(id)
-  if not key or not info or r.status~="scheduled" then return end
+  if not key or not info then return end
   -- A create-mode draft is not publication evidence, even when all fields match.
   if CalendarCreateEventFrame and CalendarCreateEventFrame.mode=="create" and CalendarCreateEventFrame:IsShown() then return end
   local identity=info.calendarType=="GUILD_EVENT" and ns.Member(info.creator)==r.who
     and type(info.description)=="string" and info.description:find(ns.EventCalendarMarker(id),1,true)
   if not identity then return end
   local function Lines(text) return text:gsub("\r\n","\n"):gsub("\r","\n") end
-  local matches=Matches(id,r,info) and Lines(info.description)==Lines(ns.EventCalendarDescription(id,r))
-  copyEvidence[key]={kind=matches and "verified" or "review",at=GetTime(),signature=CopySignature(r)}
+  local matches=r.status=="scheduled" and Matches(id,r,info) and Lines(info.description)==Lines(ns.EventCalendarDescription(id,r))
+  local previous=copyEvidence[key]
+  local review=differenceReviews[key] or {}
+  if not matches or (previous and previous.signature~=CopySignature(r)) then review.required=true end
+  differenceReviews[key]=review
+  copyEvidence[key]={kind=matches and "verified" or "review",at=GetTime(),signature=CopySignature(r),
+    observed={title=info.title,time=Wall(info.time),description=info.description}}
+  return true
 end
 function ns.OpenCalendarMatches(id)
   local g=ns.CasualStore(); local r=g and g.guildEvents[id]
@@ -134,6 +141,49 @@ function ns.EventCalendarCopyStatus(id)
     return {state="draft",label="Draft prepared - not verified published",detail="A draft was prepared here "..age.."s ago. It may have been closed or discarded. Review it and press WoW's Create button, then open the saved event to verify publication.",at=proof.at,sessionOnly=true,attendeesFresh=fresh}
   end
   return {state="linked",label="Linked - last verified this session",detail="Matching saved WoW event read here "..age.."s ago. This is a local observation, not a live publication guarantee. "..(fresh and "Attendee snapshot is fresh." or "Attendees are not current; open the event and refresh them."),at=proof.at,sessionOnly=true,attendeesFresh=fresh}
+end
+-- Field-level checklist. Reading it never edits either calendar and cannot
+-- establish that a missing native event was cancelled/deleted remotely.
+function ns.EventCalendarDifferences(id)
+  local g=ns.CasualStore(); local r=g and g.guildEvents[id];local key=r and CopyKey(id)
+  if not key then return end
+  local opened=ObserveCopy(id,r,API("GetEventInfo"))==true
+  local proof=copyEvidence[key];local observed=proof and proof.observed
+  local _,server=ns.EventTimes(r.starts)
+  local expected={title=ns.EventCalendarTitle(r),time=server,description=ns.EventCalendarDescription(id,r)}
+  local fields={};local outstanding=0
+  local function Add(name,label,expectedValue,observedValue,force)
+    local function Lines(value) return type(value)=="string" and value:gsub("\r\n","\n"):gsub("\r","\n") end
+    local state=force or (observedValue==nil and "unverified" or (Lines(expectedValue)==Lines(observedValue) and "matches" or "different"))
+    fields[#fields+1]={field=name,label=label,expected=expectedValue,observed=observedValue,state=state}
+    if state~="matches" then outstanding=outstanding+1 end
+  end
+  Add("title","Title",expected.title,observed and observed.title)
+  Add("time","Server time (current realm offset)",expected.time,observed and observed.time,server=="Unavailable" and "unverified" or nil)
+  Add("description","Copied details",expected.description,observed and observed.description)
+  if r.status=="cancelled" then
+    Add("cancellation","Cancellation","Cancelled in EPU","WoW cancellation not verified","manual")
+  end
+  local fingerprint=CopySignature(r).."\030"..(observed and table.concat({observed.title or "",observed.time or "",observed.description or ""},"\031") or "unobserved")
+  local review=differenceReviews[key] or {}
+  local reviewed=review.fingerprint==fingerprint
+  return {fields=fields,outstanding=outstanding,needsReview=outstanding>0 or (review.required and not reviewed) or false,
+    reviewed=reviewed,canReview=r.who==ns.me and opened and observed~=nil,
+    sessionOnly=true,at=proof and proof.at,ageSeconds=proof and math.max(0,math.floor(GetTime()-proof.at)),
+    fingerprint=fingerprint,openObserved=opened,
+    limitation="Review is local evidence only. Edit or cancel the WoW copy separately; no automatic publishing or cancellation.",
+    action=not observed and "Open the matching saved WoW event; a prepared draft is not a published copy." or
+      (r.status=="cancelled" and "Check and cancel the WoW copy manually. Missing events do not prove cancellation." or
+      "Compare title, server date/time and copied details; edit the WoW copy separately, then reopen it to verify.")}
+end
+function ns.AcknowledgeCalendarReview(id)
+  local result=ns.EventCalendarDifferences(id)
+  if not result or not result.canReview then return false end
+  local key=CopyKey(id)
+  differenceReviews[key]={required=true,fingerprint=result.fingerprint,at=GetTime()}
+  -- This acknowledges the checklist only. Outstanding differences and native
+  -- cancellation remain unresolved; do not change copyEvidence or shared data.
+  return true
 end
 function ns.WithCalendarResponses(id,out)
   local s=ns.CalendarSignupSnapshot(id); if not s then return out end
