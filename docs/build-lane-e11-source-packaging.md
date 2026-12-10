@@ -12,3 +12,6 @@ The release workflow now calls `source_package.py build` then `check` for bot an
 Native source-package coverage passes 35 checks, including private backup/log/lock/venv/testwow exclusion, unexpected/duplicate/case/path/link/device rejection, missing import closure and populated example credentials. Its original CI run48587676542 failed only the old fulfillment-queue fixture; this branch uses root's corrected integration and the full suite above passes. The source builder is explicitly included in the unpublished draft gate inventory; later source modules require reviewed inventory/allowlist changes.
 
 Targets profile branch `fix/pilot-live-gate-profile` to keep this consumer diff separate. Root can integrate profile PR189, packaging prerequisite PR187 and the wiring commit in that order; do not duplicate the prerequisite files. **No GitHub publication, workflow dispatch, provider/Discord operation, private configuration read, executable launch, deployment or promotion occurred. E06 remains NOT RUN.**
+
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/191. Initial publication head: 9a8aa2cd9bc59c4774372e7540494394a940d650. Profile dependency PR189 final source9fb255e passed exact-head CI run48589145231.
+
