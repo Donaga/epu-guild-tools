@@ -222,7 +222,8 @@ local function IngredientEvidence(recipe, costs)
     local item = recipe.reagents[i]
     local cached = costs[item]
     out[#out + 1] = {item = item, quantity = recipe.reagents[i + 1],
-      metric = type(cached) == "table" and cached.evidence or nil}
+      metric = type(cached) == "table" and cached.evidence or nil,
+      unitPrice = type(cached) == "table" and cached.price or nil}
   end
   return out
 end
@@ -662,6 +663,92 @@ function ns.CraftingMaterialPlan(source, row, crafts, professions)
   return {direct=direct, base=base, steps=steps, buyCost=buyCost, baseCost=baseCost, buyStale=buyStale, baseStale=baseStale}
 end
 
+-- D05: a hypothetical batch, not a source-verified fee or sales forecast.
+-- Direct missing-material cash remains separate from the quoted value of ALL
+-- ingredients, including owned ones. No purchase/ranking/budget is changed.
+function ns.MarketProfitScenario(row, crafts, plan, assumptions)
+  row, plan = type(row) == "table" and row or {}, type(plan) == "table" and plan or {}
+  assumptions = type(assumptions) == "table" and assumptions or {}
+  local max = 9007199254740991
+  local function whole(value, low, high)
+    value = Number(value, low, high)
+    return value and value % 1 == 0 and value or nil
+  end
+  crafts = whole(crafts, 1, 1000000)
+  local quantity = whole(row.quantity, 1, 1000000)
+  if not crafts or not quantity or crafts * quantity > max then return {valid = false, reason = "Choose whole positive batch and output quantities."} end
+  local out = {valid = true, output = crafts * quantity, crafts = crafts,
+    cashBasis = "missing direct ingredients only", feeOrigin = "user assumption; not source-verified",
+    vendorOrigin = "hypothetical discount on quoted vendor-reference ingredients only"}
+  local fee = Number(assumptions.feePct, 0, 99.99)
+  local deposit = whole(assumptions.depositCopper, 0, max)
+  local relists = assumptions.failedListings == nil and 0 or whole(assumptions.failedListings, 0, 1000)
+  local discount = assumptions.vendorDiscountPct == nil and 0 or Number(assumptions.vendorDiscountPct, 0, 100)
+  if not relists or not discount then return {valid = false, reason = "Choose a nonnegative whole failed-listing count and a vendor discount from 0 to 100%."} end
+  out.feePct, out.depositCopper, out.failedListings, out.vendorDiscountPct = fee, deposit, relists, discount
+  local material = whole(row.cost, 0, max / crafts)
+  local cash = whole(plan.buyCost, 0, max)
+  material = material and material * crafts
+  local materialDiscount, cashDiscount = 0, 0
+  if discount > 0 then
+    if type(row.ingredientEvidence) ~= "table" or #row.ingredientEvidence == 0 or type(plan.direct) ~= "table" then
+      materialDiscount, cashDiscount = nil, nil
+    else
+      local cashSeen = {}
+      for _, ingredient in ipairs(row.ingredientEvidence) do
+        local metric = ingredient.metric
+        if type(metric) ~= "table" or not metric.available then materialDiscount, cashDiscount = nil, nil; break end
+        if metric.timeless and metric.source == "EPU vendor table" then
+          local unit, count = whole(ingredient.unitPrice, 0, max), whole(ingredient.quantity, 1, max / crafts)
+          local missing = whole(plan.direct[ingredient.item] or 0, 0, max)
+          if not unit or not count or not missing then materialDiscount, cashDiscount = nil, nil; break end
+          local unitDiscount = unit - math.floor(unit * (100 - discount) / 100)
+          materialDiscount = materialDiscount + unitDiscount * count * crafts
+          if not cashSeen[ingredient.item] then cashDiscount = cashDiscount + unitDiscount * missing; cashSeen[ingredient.item] = true end
+          if materialDiscount > max or cashDiscount > max then materialDiscount, cashDiscount = nil, nil; break end
+        end
+      end
+    end
+  end
+  if material and materialDiscount and materialDiscount > material then materialDiscount = nil end
+  if cash and cashDiscount and cashDiscount > cash then cashDiscount = nil end
+  out.vendorAdjustmentKnown = materialDiscount ~= nil and cashDiscount ~= nil
+  out.materialCost = material and materialDiscount and material - materialDiscount or nil
+  out.cashMaterials = cash and cashDiscount and cash - cashDiscount or nil
+  out.materialDiscount, out.cashDiscount = materialDiscount, cashDiscount
+  out.failedListingLoss = relists == 0 and 0 or deposit and deposit <= max / relists and deposit * relists or nil
+  local price = assumptions.salePriceCopper == nil and row.price or assumptions.salePriceCopper
+  price = whole(price, 0, max / out.output)
+  out.unitSalePrice = price
+  local payoutUnit = price and fee and math.floor(price * (100 - fee) / 100)
+  out.payout = payoutUnit and payoutUnit * out.output
+  local function profit(cost)
+    if not out.payout or not cost or not out.failedListingLoss or cost + out.failedListingLoss > max then return end
+    return out.payout - cost - out.failedListingLoss
+  end
+  out.economicProfit, out.cashSurplus = profit(out.materialCost), profit(out.cashMaterials)
+  out.roi = out.economicProfit and out.materialCost > 0 and out.economicProfit / out.materialCost * 100 or nil
+  if out.cashMaterials and deposit and out.cashMaterials + deposit <= max then out.initialCash = out.cashMaterials + deposit end
+  if out.cashMaterials and deposit and deposit <= (max - out.cashMaterials) / (relists + 1) then
+    out.cashBeforeSale = out.cashMaterials + deposit * (relists + 1)
+  end
+  local function breakEven(cost)
+    if not cost or not fee or not out.failedListingLoss or cost + out.failedListingLoss > max then return end
+    local required = math.ceil((cost + out.failedListingLoss) / out.output)
+    local price = math.ceil(required * 100 / (100 - fee))
+    if price > max then return end
+    -- Resolve floating-point boundary rounding against the payout rule itself.
+    while math.floor(price * (100 - fee) / 100) < required do
+      if price >= max then return end
+      price = price + 1
+    end
+    while price > 0 and math.floor((price - 1) * (100 - fee) / 100) >= required do price = price - 1 end
+    return price
+  end
+  out.breakEvenUnitPrice, out.cashBreakEvenUnitPrice = breakEven(out.materialCost), breakEven(out.cashMaterials)
+  return out
+end
+
 function ns.MarketBatchBudget(row, crafts, plan, cap, deposit)
   local spend, stale = plan.buyCost, plan.buyStale
   if not row.buySort and not row.guild and plan.baseCost and (not spend or plan.baseCost < spend) then
@@ -730,6 +817,28 @@ end
 
 local function ProfitPercent(roi)
   return roi and (string.format("%+.1f", roi):gsub("%.0$", "") .. "%") or "—"
+end
+
+function ns.MarketProfitScenarioLines(scenario)
+  if type(scenario) ~= "table" or not scenario.valid then
+    return {"Scenario unavailable: choose valid whole batch/output quantities and nonnegative listing assumptions."}
+  end
+  local s = scenario
+  local fee = s.feePct and tostring(s.feePct) .. "%" or "unknown"
+  return {
+    "Hypothetical sale of all " .. s.output .. " output items, after " .. s.failedListings .. " failed whole-batch listings; not a sales forecast.",
+    "Assumptions: fee " .. fee .. " (not source-verified), batch deposit " .. Gold(s.depositCopper)
+      .. ", vendor-reference discount " .. tostring(s.vendorDiscountPct) .. "%.",
+    "All-material quoted value (includes owned): " .. Gold(s.materialCost)
+      .. ". Cash to buy missing direct materials: " .. Gold(s.cashMaterials) .. ".",
+    "Economic batch profit: " .. Gold(s.economicProfit) .. " (" .. ProfitPercent(s.roi)
+      .. "). Cash surplus: " .. Gold(s.cashSurplus) .. "; cash surplus excludes owned-material value.",
+    "Break-even sale price per item: " .. Gold(s.breakEvenUnitPrice)
+      .. " economic / " .. Gold(s.cashBreakEvenUnitPrice) .. " cash only.",
+    "Initial cash including deposit: " .. Gold(s.initialCash)
+      .. ". Cash needed through all assumed relists before sale: " .. Gold(s.cashBeforeSale) .. ".",
+    "Model: fee rounded down per output item; each failure loses one batch deposit, final sale refunds its deposit. Verify actual fees/deposits. Missing source/input values stay unavailable.",
+  }
 end
 
 local function HighlightTop(rows, field)
