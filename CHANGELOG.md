@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.42.0
+
+Fully restart WoW after updating: this release adds WorkflowTools.lua. Update the sync helper and Discord companion to use the new cloud test.
+
+- **Find a tool:** a searchable launcher in Member tools, also `/epu tools`, with shortcuts for bank, events, guides, professions, mail, chat and sync workflows.
+- **Group Finder:** right-click uses the shared player menu. Live party/raid connection state takes priority over cached roster status. Search results show their age. **Needed roles** filters for your current party; dungeon events have **Find missing players**, using the selected dungeon and planned roles. Search and invite actions remain manual.
+- **Whisper recovery:** **Retry / copy failed** opens the last failed outgoing message. Copy it or prepare a retry in WoW chat and press Enter; nothing is queued to send later.
+- **Bank gear:** check class-only and already-equipped unique item restrictions when structured tooltip data is available. Choose optional Tank, Healer, Physical DPS or Spell DPS stat estimates. Item level remains the fallback for weapons, paired slots, trinkets or missing stat data; scores are not a simulation. Gear action tooltips show stock provenance.
+- **Bank confidence and fulfilment:** item/request details distinguish an open-bank check from recorded alt/snapshot stock. Delivery blockers explain approval, recipient, another bank alt, withdrawals, inaccessible stacks and restock reservations. The existing fulfilment queue links to these explanations.
+- **Deposit preview:** with an item on your cursor, the category vault shows its intended tab/slot or why placement is blocked. Dropping rechecks the live destination before moving anything.
+- **Event preparation:** event details link to a dungeon checklist of keys/attunements for signed-up members, suggested levels, your recorded lockouts and your personal consumable targets. Missing or old information is labelled.
+- **Signup sources:** compare in-game/imported Discord responses with the latest local WoW calendar snapshot and see conflicts. Approved importers can also see locally staged responses waiting for import. Responses still on Discord are unknown until imported; no background internet/calendar polling is added.
+- **Market:** evidence quality appears in rows and tooltips, considering price age, snapshots, missing listings, demand and sell-through. Estimates are distinguished from personal confirmed sales.
+- **Notification presets:** Quiet, Social and Organiser routing are available from notification settings and `/epu noticepresets`; existing quiet hours, mutes and sharing preferences are preserved.
+- **Helper diagnostics:** **Check setup** explains connection, addon, approval, game export and bot receipt problems. **Test cloud round trip** sends a signed probe; a matching signed bot acknowledgement verifies both Google Drive/OneDrive directions. Local write access alone never counts as proof of cloud sync. No credentials are displayed.
+
 ## 0.41.0
 
 Restart WoW fully after updating (quit the game, not just /reload): this version adds a new file, LFGList.lua.

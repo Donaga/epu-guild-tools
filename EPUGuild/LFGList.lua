@@ -37,6 +37,7 @@ local SORTS = {
 }
 local WHO = { { "all", "Everyone" }, { "solo", "Solo players" }, { "group", "In groups" } }
 local MAX_ROWS = 300
+local searchedAt
 
 local function Opt()
   if not ns.db then return {} end
@@ -350,7 +351,7 @@ local function Row(owner)
   b:SetScript("OnClick", function(self, button)
     local r = self.row
     if not r or r.self then return end
-    if button == "RightButton" and r.solo and CanInvite() then Invite(r.name) else Whisper(r.name) end
+    if button == "RightButton" then ns.PlayerMenu(self, r.name) else Whisper(r.name) end
   end)
   return b
 end
@@ -470,6 +471,8 @@ local function Refresh()
       .. (unknown > 0 and (" The game didn't give the zone for " .. unknown .. ".") or "")
       .. (#shown > MAX_ROWS and (" Showing the first " .. MAX_ROWS .. ".") or "")
   end
+  win.baseStatus=status
+  if searchedAt then status = status .. " Search received " .. math.max(0, math.floor(GetTime()-searchedAt)) .. "s ago; search again in Group Finder for fresh results." end
   win.status:SetText(status)
   win.statusText = status
   win.auto:SetText(o.auto and "Opens with Group Finder: on" or "Opens with Group Finder: off")
@@ -504,7 +507,7 @@ function ns.OpenLFGList()
     win.head:SetPoint("TOPLEFT", 12, -98); win.head:SetSize(WIDTH, 20)
     local scroll = CreateFrame("ScrollFrame", nil, win)
     scroll:SetPoint("TOPLEFT", 12, -122)
-    scroll:SetPoint("BOTTOMRIGHT", -12, 56)
+    scroll:SetPoint("BOTTOMRIGHT", -12, 92)
     scroll:EnableMouseWheel(true)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetWidth(WIDTH); child:SetHeight(10)
@@ -518,7 +521,22 @@ function ns.OpenLFGList()
     win.rowPool = ns.NewWidgetPool(child)
     win.status = ns.InterfaceFont(win, 11, ns.InterfaceColors.muted)
     win.status:SetPoint("BOTTOMLEFT", 12, 34)
-    win.status:SetWidth(WIDTH)
+    local needed=ns.InterfaceButton(win,"Needed roles",110,22)
+    needed:SetPoint("BOTTOMRIGHT",-12,32)
+    needed.tip="Filter for the roles your current party still needs. You choose whom to invite."
+    needed:SetScript("OnClick",function() ns.FindMissingPlayers() end)
+    win.needed=needed
+    win:SetScript("OnUpdate",function(self,elapsed)
+      self.ageElapsed=(self.ageElapsed or 0)+elapsed
+      if self.ageElapsed>=15 then
+        self.ageElapsed=0
+        if searchedAt and self.baseStatus then
+          local text=self.baseStatus.." Search received "..math.max(0,math.floor(GetTime()-searchedAt)).."s ago; search again in Group Finder for fresh results."
+          self.status:SetText(text); self.statusText=text
+        end
+      end
+    end)
+    win.status:SetWidth(WIDTH-122)
     win.status:SetWordWrap(true)
     local open = ns.InterfaceButton(win, "Open Group Finder", 140, 22)
     open:SetPoint("BOTTOMLEFT", 12, 8)
@@ -629,6 +647,15 @@ ns.On("PLAYER_LOGIN", AttachToGroupFinder)
 local function Changed()
   if win and win:IsShown() then ns.Debounce("lfgList", 0.3, Refresh) end
 end
-ns.On("LFG_LIST_SEARCH_RESULTS_RECEIVED", Changed)
+ns.On("LFG_LIST_SEARCH_RESULTS_RECEIVED", function() searchedAt=GetTime(); Changed() end)
 ns.On("LFG_LIST_SEARCH_RESULT_UPDATED", Changed)
 ns.On("LFG_LIST_SEARCH_FAILED", Changed)
+
+-- User-selected filters never initiate a protected Group Finder search.
+function ns.SetLFGWorkflowFilter(query, roles)
+  local o=Opt(); o.query=query or ""; o.roles=roles or {}; o.class=nil; o.who="solo"
+  if not win or not win:IsShown() then ns.OpenLFGList() end
+  if win and win.search then win.search:SetText(o.query) end
+  Refresh()
+end
+function ns.LFGSearchAge() return searchedAt and math.max(0,GetTime()-searchedAt) end

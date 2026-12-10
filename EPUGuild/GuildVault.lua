@@ -310,6 +310,11 @@ function ns.GuildVaultDeposit()
     ns.Print("No guild bank tab you can deposit in has room for " .. ns.ItemLink(id) .. ".")
     return false
   end
+  if ns.GuildVaultDepositPreview then
+    local checkedTab,checkedSlot,reason=ns.GuildVaultDepositPreview(id)
+    if not checkedTab then ns.Print(reason or "Wait for the bank to load."); return false end
+    tab,slot=checkedTab,checkedSlot
+  end
   SetTab(tab)
   PickupGuildBankItem(tab, slot)
   ns.Debounce("guildVaultRefresh", 0.3, function() if ns.RefreshGuildVault then ns.RefreshGuildVault() end end)
@@ -384,6 +389,10 @@ local function ItemButton(owner)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnEnter", function(self)
+    if ns.GuildVaultDepositPreview and GetCursorInfo() == "item" then
+      local _,_,text=ns.GuildVaultDepositPreview()
+      GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText(text or "Wait for bank data"); GameTooltip:Show(); return
+    end
     local e, info = self.entry, win and win.info or {}
     if not e then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

@@ -1,6 +1,6 @@
 """EPU shared-folder helper: no Discord login or bot token required."""
 from pathlib import Path
-import argparse,json,os,subprocess,sys,threading
+import argparse,json,os,subprocess,sys,threading,time,secrets
 if not getattr(sys,'frozen',False):sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'epu-discord'))
 import shared_bridge as bridge
 
@@ -14,6 +14,58 @@ def connection(folder,wow):
     if not all(cfg.get(k) for k in ('helper','guild','secret','characters')) or len(cfg['secret'])<32:raise ValueError('Select the shared helper folder containing connection.json from your organiser.')
     cfg.update(folder=str(folder),wow_path=str(Path(wow)))
     return cfg
+def diagnose(folder,wow,local=None,probe=False):
+    """Inspect setup, with an optional signed cloud round-trip probe. Never return secrets."""
+    local={} if local is None else local; rows=[]
+    def add(name,status,detail):rows.append({'check':name,'status':status,'detail':detail})
+    try:cfg=connection(folder,wow)
+    except (OSError,ValueError,TypeError,KeyError):
+        add('Connection','FAIL','Choose the private shared folder containing a valid connection.json. Ask your organiser to reissue it if damaged.');return rows
+    add('Connection','PASS','Private connection file loaded; its key is not displayed.')
+    addon=Path(wow)/'Interface'/'AddOns'/'EPUGuild'
+    if (addon/'EPUGuild.toc').is_file():add('Addon','PASS','EPU is installed in this WoW folder. Fully restart WoW after updating new addon files.')
+    else:add('Addon','FAIL','Choose the Forever client folder containing Interface/AddOns/EPUGuild/EPUGuild.toc, or install EPU there.')
+    feed=None
+    try:
+        feed=bridge.verify(Path(folder)/'to-game.json',cfg['helper'],cfg['guild'],'feed',cfg['secret'])
+        payload=feed['payload']
+        add('Incoming cloud feed','PASS','Signed bot feed received '+str(max(0,int(time.time()-feed['issued'])))+' seconds ago.')
+        allowed=set(cfg['characters']) & set(payload.get('characters') or [])
+        if payload.get('enabled') and allowed:add('Character approval','PASS','Bot permits: '+', '.join(sorted(allowed))+'. Log into one of these characters and /reload.')
+        else:add('Character approval','FAIL','Helper is disabled or no characters match the organiser approval. Ask an officer to check this connection.')
+        sent=local.get('upload_sequence')
+        if sent and payload.get('received_sequence',0)>=sent:add('Bot receipt','PASS','The bot acknowledged your last uploaded game snapshot.')
+        elif sent:add('Bot receipt','WAIT','Your snapshot has not been acknowledged. Check Drive/OneDrive syncing and that the organiser bot is running.')
+        else:add('Bot receipt','WAIT','No game snapshot uploaded yet. Log in on an approved character, /reload, and start syncing.')
+    except (OSError,ValueError,TypeError,KeyError):
+        add('Incoming cloud feed','WAIT','No valid recent signed bot feed. Mark the shared folder available offline; check the cloud client, connection folder and organiser bot.')
+    paths=bridge.core.find_saved_variables(wow)
+    if not paths:add('Game export','WAIT','No saved EPU data found. Log into WoW with EPU enabled, then /reload or log out.')
+    else:
+        approved=False
+        for path in paths:
+            try:
+                gd=bridge.core.load_guild_data(path,cfg['guild'])
+                if gd.db.get('syncHelperCharacter') in set(cfg['characters']) and gd.db.get('syncHelperGuild')==gd.key:approved=True
+            except (OSError,ValueError,KeyError,TypeError):pass
+        add('Game export','PASS' if approved else 'WAIT','Approved character export found.' if approved else 'Saved data exists, but no approved helper-character export matched. Log into an approved character and /reload.')
+    nonce=local.get('diagnostic_nonce')
+    if probe:
+        nonce=secrets.token_hex(16)
+        try:
+            bridge.atomic(Path(folder)/'diagnostic-probe.json',bridge.envelope(cfg['helper'],cfg['guild'],'probe',{'nonce':nonce},cfg['secret']))
+            local['diagnostic_nonce']=nonce;local['diagnostic_at']=time.time()
+            add('Cloud round trip','WAIT','Probe written. Let the cloud sync, then click Check setup again. The organiser bot must also have this update.')
+        except OSError:add('Cloud round trip','FAIL','Cannot write to the shared folder. Check editor access and available disk space.')
+    elif nonce:
+        try:
+            ack=bridge.verify(Path(folder)/'diagnostic-ack.json',cfg['helper'],cfg['guild'],'probe-ack',cfg['secret'])
+            if ack['payload'].get('nonce')!=nonce:raise ValueError('Old acknowledgement')
+            add('Cloud round trip','PASS','The bot received your probe and its signed reply returned. Both directions worked for this test.')
+        except (OSError,ValueError,KeyError,TypeError):add('Cloud round trip','WAIT','No matching signed reply yet. Check both cloud clients and organiser bot; a locally writable folder alone does not prove cloud sync.')
+    else:add('Cloud round trip','NOT TESTED','Use Test cloud round trip to verify both directions. OneDrive and Google Drive are both supported.')
+    return rows
+
 def startup(enabled):
     if sys.platform!='win32':return
     import winreg
@@ -31,7 +83,7 @@ def gui(background=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     saved=read(HOME/'config.json'); local=read(HOME/'state.json')
-    root=tk.Tk(); root.title('EPU Guild Sync Helper'); root.geometry('700x510'); root.minsize(650,500)
+    root=tk.Tk(); root.title('EPU Guild Sync Helper'); root.geometry('700x560'); root.minsize(650,540)
     instance=None
     if sys.platform=='win32':
         import msvcrt
@@ -84,6 +136,17 @@ def gui(background=False):
             config=new;config['startup']=auto.get();bridge.atomic(HOME/'config.json',config);startup(auto.get())
             running=True;generation+=1;status.set('Syncing…')
         except Exception as error:messagebox.showerror('Check your setup',str(error),parent=root)
+    def check_setup(probe=False):
+        if busy:
+            messagebox.showinfo('Check setup','Wait for the current sync check to finish.',parent=root);return
+        try:
+            report=diagnose(folder.get(),wow.get(),local,probe)
+            bridge.atomic(HOME/'state.json',local)
+            messagebox.showinfo('Sync helper setup', '\n\n'.join(r['status']+' - '+r['check']+'\n'+r['detail'] for r in report),parent=root)
+        except OSError:messagebox.showerror('Check setup','Unable to save diagnostic state. Check disk space and local folder permissions.',parent=root)
+    diagnostics=ttk.Frame(frame);diagnostics.pack(fill='x',pady=(8,0))
+    ttk.Button(diagnostics,text='Check setup',command=check_setup).pack(side='left')
+    ttk.Button(diagnostics,text='Test cloud round trip',command=lambda:check_setup(True)).pack(side='left',padx=8)
     ttk.Button(buttons,text='Start syncing',command=start).pack(side='left')
     ttk.Button(buttons,text='Pause',command=stop).pack(side='left',padx=8)
     ttk.Button(buttons,text='Minimize',command=root.iconify).pack(side='right')

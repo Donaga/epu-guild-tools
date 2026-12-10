@@ -194,6 +194,19 @@ def publish(cfg,state):
         payload={'enabled':enabled,'characters':entry.get('characters',[]),'entries':entries,'received_sequence':received.get(helper,0),'officer':officer}
         digest=hashlib.sha256(canonical(payload)).hexdigest()
         last=state.data.setdefault('bridge_feeds',{}).get(helper) or {}
+        # An explicit helper diagnostic verifies both cloud directions without
+        # changing guild data or granting any additional permissions.
+        for folder in folders:
+            try:
+                probe=verify(Path(folder)/'diagnostic-probe.json',helper,cfg['guild_key'],'probe',entry['secret'])
+                nonce=probe['payload'].get('nonce') if isinstance(probe.get('payload'),dict) else None
+                if enabled and isinstance(nonce,str) and len(nonce)==32:
+                    ack=None
+                    try:ack=verify(Path(folder)/'diagnostic-ack.json',helper,cfg['guild_key'],'probe-ack',entry['secret'])
+                    except (OSError,ValueError,KeyError,TypeError):pass
+                    if not ack or ack.get('payload',{}).get('nonce')!=nonce:
+                        atomic(Path(folder)/'diagnostic-ack.json',envelope(helper,cfg['guild_key'],'probe-ack',{'nonce':nonce},entry['secret']))
+            except (OSError,ValueError,KeyError,TypeError):pass
         if last.get('digest')==digest and time.time()-last.get('issued',0)<60:continue
         sequence=max(time.time_ns()//1000000,last.get('sequence',0)+1)
         packet=envelope(helper,cfg['guild_key'],'feed',payload,entry['secret'],sequence)

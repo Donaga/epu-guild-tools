@@ -19,6 +19,8 @@ local memberTools={
     icon="Interface\\Icons\\INV_Scroll_03"},
   {key="notifications", title="Notifications", hint="Set alerts, sounds, and quiet hours.",
     icon="Interface\\Icons\\INV_Misc_PocketWatch_01"},
+  {key="tools", title="Find a tool", hint="Search all tools, dungeon preparation and workflow help.",
+    icon="Interface\\Icons\\INV_Misc_Spyglass_03", open=function() ns.ShowToolLauncher() end},
   -- Pop-up windows that used to open only by slash command (/epu zone,
   -- /epu leveling, /epu gold). Each tile hides itself if its file isn't loaded.
   {key="zoneguide", title="Zone guide", hint="Dungeons, flight paths, vendors, trainers, fishing and quests for any zone (/epu zone).",
@@ -704,6 +706,11 @@ function ns.FillCommunityDetails(kind,key,det)
     det:Text(n.t.." tank · "..n.h.." healer · "..n.d.." DPS\n"..n.g.." helper · "..n.c.." crafter · "..n.m.." mentor",C.muted)
     if r.places then
       det:Text("Group slots · "..r.places.t.." tank · "..r.places.h.." healer · "..r.places.d.." DPS",C.gold)
+    end
+    if ns.FindEventPlayers then
+      det:Buttons({{"Find missing players",function() ns.FindEventPlayers(key) end},
+        {"Preparation",function() ns.UI:OpenDetails("runprep",key) end},
+        {"Signup sources",function() ns.UI:OpenDetails("signupreview",key) end}})
     end
     local replies=ns.EventResponses(key)
     local responseLabels={going="Going",tentative="Tentative",declined="Can't make it"}

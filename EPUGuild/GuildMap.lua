@@ -361,26 +361,29 @@ end)
 -- guild roster, your friends list, then your party or raid. Also returns
 -- their zone when it's known.
 function ns.PlayerOnline(who)
-  if type(who) ~= "string" or who == "" then return nil end
-  local short = ns.Short and ns.Short(who) or who
-  if short == ns.me then return true, GetRealZoneText and GetRealZoneText() or nil end
-  local r = ns.roster and ns.roster[short]
-  if r then return r.online and true or false, r.online and r.zone or nil end
-  if C_FriendList and C_FriendList.GetFriendInfo then
-    local ok, info = pcall(C_FriendList.GetFriendInfo, short)
-    if ok and type(info) == "table" then return info.connected and true or false, info.connected and info.area or nil end
-  end
+  if not ns.IsReadableString(who) or who == "" then return nil end
+  local short = ns.Short(who)
+  if short == ns.me then return true, GetRealZoneText and GetRealZoneText() or nil, "You" end
+  -- Live unit connection state takes priority over a cached roster/friends result.
   local n = GetNumGroupMembers and GetNumGroupMembers() or 0
   local raid = IsInRaid and IsInRaid()
-  for i = 1, n do
-    local unit = (raid and "raid" or "party") .. i
-    local ok, uname = pcall(UnitName, unit)
-    if ok and type(uname) == "string" and not (issecretvalue and issecretvalue(uname)) and uname == short then
-      local okc, on = pcall(UnitIsConnected, unit)
-      return okc and on and true or false
+  for i=1,(raid and n or math.max(0,n-1)) do
+    local unit=(raid and "raid" or "party")..i
+    local ok,name=pcall(ns.UnitFullName or UnitName,unit)
+    if ok and ns.IsReadableString(name) and ns.Short(name)==short then
+      local okc,on=pcall(UnitIsConnected,unit)
+      if okc and not (issecretvalue and issecretvalue(on)) then return on and true or false,nil,"Current group" end
     end
   end
-  return nil
+  local r=ns.roster and ns.roster[short]
+  if r then return r.online and true or false,r.online and r.zone or nil,"Guild roster" end
+  if C_FriendList and C_FriendList.GetFriendInfo then
+    local ok,info=pcall(C_FriendList.GetFriendInfo,short)
+    if ok and type(info)=="table" and not (issecretvalue and issecretvalue(info.connected)) then
+      return info.connected and true or false,info.connected and info.area or nil,"Friends list"
+    end
+  end
+  return nil,nil,"No current presence source"
 end
 
 local function IsFriend(short)
@@ -1993,6 +1996,9 @@ local function FillChatWith(det, key)
   local buttons = { { "Send", Go, accent = true, tip = "Or press Enter. Type @ to mention someone." } }
   if who then
     buttons[#buttons + 1] = { "Invite", function() local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit; if invite then invite(who) end end }
+    if ns.ShowFailedWhisper and ns.LatestFailedWhisper and ns.LatestFailedWhisper(who) then
+      buttons[#buttons+1]={"Retry / copy failed",function() ns.ShowFailedWhisper(who) end}
+    end
     buttons[#buttons + 1] = { "More", function(self) ns.PlayerMenu(self, who) end, tip = "Online status, add friend, ignore, who and more" }
   end
   buttons[#buttons + 1] = { "Pop out", function() ns.OpenMessenger(key) end, tip = "Open this conversation in a small window you can move and minimize" }
