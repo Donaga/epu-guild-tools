@@ -296,13 +296,17 @@ local commands={
  {"Bank","Browse recorded bank stock and request items","bank"}, {"Guild bank view","Vault categories, tabs and placement","vault"},
  {"Gear for you","Weapons, armor and role comparisons","bankgear"}, {"Requests","Bank deliveries and approval","requests"},
  {"Fulfillment","Why a delivery is blocked","fulfilhelp"}, {"Group Finder players","Roles, classes and zones","lfglist"},
- {"Find missing roles","Filter for your current party","missingroles"}, {"Guild activities","Events and signups","calendar"},
+ {"Find missing roles","Filter for your current party","missingroles"}, {"Guild activities","Calendar events signups and per-event reminder snooze","calendar"},
  {"Preparation","Dungeon keys, consumables and lockouts","preparation"}, {"Guides","Leveling talents professions fishing","guides"},
  {"Market","Crafting gathering profit and auction evidence","market"}, {"Mail tools","Collect mail and AH gold","mailtools"},
  {"Personal trackers","Lockouts cooldowns consumables sessions","trackers"}, {"Spell ranks","Update trained spell ranks","ranks"},
  {"Guild invites","Discord recruitment requests","invites"}, {"Needed materials","Your profession shopping list","neededmats"},
  {"Quests","Find guildmates on your quests","quests"}, {"Map","Guild positions and minimap button","map"},
  {"Notification presets","Quiet, social or organiser alerts","noticepresets"}, {"Sync status","Addon versions and last guild sync","syncoverview"},
+ {"Today","Your active requests events materials and spell ranks","today"},
+ {"UI profiles","Review safe member officer helper UI settings","profiles"},
+ {"Reading text","Character font text-size preview and reading settings","readability"},
+ {"Why alerts go here","Explain quiet hours mutes and notification routing","alertswhy"},
 }
 function ns.WorkflowCommands(query)
   query=(query or ""):lower(); local out={}
@@ -502,6 +506,8 @@ SlashCmdList.EPUGUILD=function(text)
   if view and allowed[view] then return View(view)
   elseif cmd=="bank" or cmd=="requests" then return View(cmd)
   elseif cmd=="syncoverview" then return View("sync")
+  elseif cmd=="readability" and ns.OpenReadabilitySettings then return ns.OpenReadabilitySettings()
+  elseif cmd=="alertswhy" then return Open("noticerouting","all")
   elseif cmd=="tools" or cmd=="findtool" then return ns.ShowToolLauncher()
   elseif cmd=="missingroles" then return ns.FindMissingPlayers()
   elseif cmd=="fulfilhelp" then return Open("fulfilhelp","all")
