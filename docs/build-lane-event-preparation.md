@@ -5,7 +5,7 @@ Status: backend and navigation-hook candidate. Root-owned UI rendering and live 
 - Base: `7098bf7`, branch `feat/roadmap-foundation`.
 - Branch/worktree: `feat/event-preparation-evidence`, `C:/Users/Owner/.codex/worktrees/roadmap-event-preparation/epu-guild-tools`.
 - Implementation head: `71bfe690d5d0f4b492fe5f866aa900a253d3b012` (later commits document validation and publication).
-- Draft PR: pending creation.
+- Draft PR: [#138](https://github.com/Donaga/epu-guild-tools/pull/138), base `feat/roadmap-foundation`.
 - B06 dependency: optional `BankItemLedger` contract from draft [#129](https://github.com/Donaga/epu-guild-tools/pull/129), head `12f3d6f83bd4839d284857e289d9dc151ac84e6e`; all six exact-head GitHub checks passed. Root must integrate B06 for supply stock breakdown. C06 without B06 deliberately omits bank availability.
 
 ## API and integration hooks for root
@@ -32,7 +32,7 @@ Supply rows expose `held`, `target`, `missing`, plus optional B06 `bank={physica
 - New C06 synthetic Lua 5.1 regressions: **32 PASS**. Includes evidence provenance, unavailable/secret inventory, unknown and ambiguous quests, stale readiness, recipient-filtered request links, absent B06, injected B06 contract, read-only snapshots, actual navigation callbacks and stale-action rejection.
 - Additional actual-module composition smoke: loaded B06 implementation from its isolated worktree into a C06 simulator; physical 20 minus request remaining 5 produced available 15. **PASS**. Synthetic data only; not live UI validation.
 - Guide registry check: **PASS**.
-- Full regression suite: running; final result recorded below before publication completes.
+- Full regression suite: **3,100 checks PASS in 114 seconds**, including all 32 new C06 checks. Run with isolated official Python 3.12.8/Lua 5.1, UTF-8, and permission to create disposable Git fixtures. No private live data used. GitHub checks must be verified at the current head.
 - Live WoW, native quest/lockout APIs, actual guild supplies, final rendered checklist and complete end-user workflow: **NOT RUN**.
 
 C06 remains incomplete as a live user workflow until root integrates the renderer/actions and records client validation. Shared UI.lua, CommunityUI.lua, WorkflowTools.lua and navigation were not edited.
