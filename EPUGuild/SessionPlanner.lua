@@ -54,11 +54,11 @@ local function Build(minutes,localFirst)
   end
   for id,r in pairs(g.guildEvents or {}) do
     if type(r)=="table" and Text(id) and Text(r.title) and r.status=="scheduled" and Number(r.starts) and Number(r.ends)
-      and r.ends>now and r.ends>r.starts and r.starts<finish then
+      and ns.Member(r.who)==r.who and r.ends>now and r.ends>r.starts and r.starts<finish then
       local response;for _,v in ipairs(ns.EventResponses(id)) do if v.who==ns.me then response=v;break end end
       local committed=r.who==ns.me or response and (response.state=="going" or response.state=="tentative")
       local relevant=committed or Number(ctx.level) and Number(r.minLevel) and Number(r.maxLevel) and ctx.level>=r.minLevel and ctx.level<=r.maxLevel
-      if relevant then
+      if relevant and (r.who==ns.me or not response or response.state~="declined") then
         local prep=r.kind=="dungeon" and ns.EventPreparation and ns.EventPreparation(id)
         local supported=prep and prep.supported
         Add("event:"..id,(supported and "Prepare: " or "Upcoming: ")..r.title,
