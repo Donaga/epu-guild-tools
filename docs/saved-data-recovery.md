@@ -1,6 +1,6 @@
 # Private saved-data backups and restore rehearsal (E03 candidate)
 
-This source tool creates versioned, verified snapshots of EPU SavedVariables and tests recovery **outside the game**. It does not install a restored save, merge transactions, run Lua, or change bot/helper configuration. Helper UI integration, automatic scheduled snapshots, and a live-client recovery check remain pending; this is a partial E03 implementation.
+This source tool creates versioned, verified snapshots of EPU SavedVariables and tests recovery **outside the game**. It does not install a restored save, merge transactions, run Lua, or change bot/helper configuration. Explicit Backup/Verify/Rehearse controls are also implemented in the helper. Automatic scheduled snapshots and a live-client recovery check remain pending; the candidate does not perform live restore.
 
 ## What is protected
 
@@ -12,7 +12,9 @@ This source tool creates versioned, verified snapshots of EPU SavedVariables and
 
 ## Create a backup
 
-Use Python 3.12 from a source checkout. Quit WoW normally first so the latest in-memory data is saved; a snapshot cannot recover changes WoW has not yet written. Do not force a reload during combat. Keep an independent copy outside the live save folder; cloud synchronization alone can propagate damage/deletions.
+In the packaged helper, use **Backup** and select the account/character EPUGuild.lua files, then a private offline parent for a new bundle. The confirmation lists exact numbering/selection order and warns about private data. **Verify backup** inspects the selected bundle; **Rehearse recovery** asks for a new offline destination and explicit confirmation. No Python command is needed for these helper controls.
+
+For source-checkout CLI use, run Python 3.12. Quit WoW normally first so the latest in-memory data is saved; a snapshot cannot recover changes WoW has not yet written. Do not force a reload during combat. Keep an independent copy outside the live save folder; cloud synchronization alone can propagate damage/deletions.
 
 Example PowerShell commands (replace the sample paths):
 
@@ -23,7 +25,7 @@ python epu-discord/saved_backup.py verify 'D:/PrivateRecovery/EPU-2026-12-10-080
 
 The destination's parent must already exist, and the destination itself must be new. Each snapshot has a format version, unique identifier, UTC creation time, per-file variable name, byte count and hash. Reusing an existing directory is refused. There is **no automatic expiration or pruning**.
 
-Repeat `--source` to include character saves. Payloads are named `save-001.lua`, `save-002.lua`, etc., in selection order; keep a separate private note mapping these positions to the original account/character. The manifest deliberately omits original paths and character names. Automatic account/character discovery and an identifying private restore inventory are not implemented yet.
+Repeat `--source` to include character saves. Payloads are named `save-001.lua`, `save-002.lua`, etc., in selection order; keep a separate private note mapping these positions to the original account/character. The core manifest deliberately omits original paths and character names. The helper additionally writes a **private** source-map.json sidecar binding selection-order references to the bundle ID and each payload hash/size/variable. Original paths are shown only in the local verification result/private map; they are never used as restore targets. A missing/mismatched map does not invalidate intact payloads or prevent isolated rehearsal. Map matches detect accidental mixing; origin/path provenance is explicitly unverified because someone can rewrite metadata. Do not publish this sidecar. Automatic account/character discovery is not implemented.
 
 Saves over 64 MiB, parse failures, links/junctions and files changing during the read are refused. Retry a changing file after WoW has exited and cloud synchronization is settled. If creating a bundle is interrupted, it may remain incomplete; `verify` must succeed before relying on it. Nothing deletes old backups automatically.
 
@@ -40,3 +42,16 @@ A successful rehearsal establishes byte-preserving recovery of this snapshot. It
 ## Validation
 
 `python tests/test_saved_backup.py` uses disposable fixtures only: account and character data, corrupt-current-save recovery, tampered hashes/inventory, source changes, format/variable restrictions, no overwrite, private errors and forbidden restore destinations. The full suite discovers it through `tests/run_all.py`.
+
+
+### Helper integration validation
+
+- 10 fixture mapping checks: source ordering, private source references, read-only
+  inspection, bundle/payload mismatch detection, legacy no-map compatibility and
+  offline recovery unaffected by an untrusted mapping.
+- 17 display-free tests drive the production helper buttons and workers through
+  confirmation, cancellation, busy/modal guards, verification, offline rehearsal,
+  forbidden destinations, private error messages and unchanged credentials/state.
+- These checks do not establish live Tk layout, packaged Windows operation,
+  actual WoW schema migration or live bridge recovery. No live/private game files
+  or volunteer folders were used.
