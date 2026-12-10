@@ -97,3 +97,7 @@ route fallback and invalid-coordinate rejection. Existing market suites passed
 malformed globals, API retry quarantine, replacement recovery, independent
 price/scan-age evidence and opening Market with no compatible providers.
 No live-client verification performed.
+
+## Extending contracts
+
+New verified EPU adapter modules may call `RegisterOptionalAddonCapability(spec)` with a constant descriptor: `id`, `addon`, dense identifier `path`, optional `method`, supported return kind, and contractVersion 1. Registration is inert, copies the descriptor, rejects executable/unknown fields and duplicate IDs, and never replaces an existing capability. It accepts no settings or public message payloads. Consumer-specific API-version/readiness/field validation remains required; callable shape is still not verified compatibility. After registration, use the same CallOptionalAddon/independent-quarantine path and keep deferred iterator/callback guards.
