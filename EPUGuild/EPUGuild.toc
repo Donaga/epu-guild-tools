@@ -94,3 +94,5 @@ ReloadAdvice.lua
 ReloadAdviceUI.lua
 Walkthroughs.lua
 WalkthroughsUI.lua
+RouteExchange.lua
+RouteExchangeUI.lua
