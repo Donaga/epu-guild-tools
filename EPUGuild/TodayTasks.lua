@@ -23,7 +23,7 @@ local function SupportedDungeon(event)
   end
 end
 local function Build()
-  local cards={};local g=ns.G();local me=ns.me
+  local cards={};local stockEvidence={};local g=ns.G();local me=ns.me
   if not g or not Text(me) or not ns.cdb or not ns.Member(me) then return cards end
   local manager=ns.IsBankTrusted(me)==true
   for id,r in pairs(g.requests or {}) do
@@ -39,7 +39,9 @@ local function Build()
       else why="You currently manage bank requests; "..remaining.." remaining ("..r.status..").";title="Bank review: ";priority=3 end
       local evidence="Recorded request updated "..Age(r.u or r.t).."."
       if r.item and ns.BankStockEvidence then
-        local rows=ns.BankStockEvidence(r.item);if rows and rows[1] then evidence=evidence.." "..rows[1] end
+        local rows=stockEvidence[r.item]
+        if not rows then rows=ns.BankStockEvidence(r.item) or {};stockEvidence[r.item]=rows end
+        if rows[1] then evidence=evidence.." "..rows[1] end
       end
       cards[#cards+1]=Card("request:"..id,title..ns.RequestName(r,true),why,evidence,priority,r.u or r.t,
         {id=id,status=r.status,remaining=remaining,who=r.who,to=r.to,crafter=r.crafter,item=r.item,spell=r.spell,t=r.t,u=r.u},"request",id)
