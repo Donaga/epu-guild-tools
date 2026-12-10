@@ -3,7 +3,7 @@ local window
 function ns.ShowSessionPlanner()
   if not window then
     local w=ns.InterfaceWindow("EPUGuildSessionPlan",UIParent,"Plan a casual session",790,665);window=w;w.rows={}
-    local p=ns.SessionPlanPreferences();w.minutes=p.minutes;w.localFirst=p.localFirst
+    local p=ns.SessionPlanPreferences();w.minutes=p.minutes;w.localFirst=p.localFirst;w.character=ns.cdb
     w.durations={}
     for i,n in ipairs({20,45,90}) do
       local b=ns.InterfaceButton(w,n.." minutes",100,25);b:SetPoint("TOPLEFT",20+(i-1)*108,-45)
@@ -18,6 +18,10 @@ function ns.ShowSessionPlanner()
     w.empty=Label(13,-211,48);w.empty:SetText("No usable records found. Check your guild/character context; missing evidence is not a healthy sync result.")
     w.status=Label(11,-604,40)
     function w:Refresh(save)
+      if self.character~=ns.cdb then
+        local current=ns.SessionPlanPreferences();self.character=ns.cdb;self.minutes=current.minutes;self.localFirst=current.localFirst;save=false
+        self.status:SetText("Character changed; loaded this character's preferences without saving the old controls.")
+      end
       if save and not ns.SetSessionPlanPreferences(self.minutes,self.localFirst) then self.status:SetText("Preference format is newer or unavailable; preserved. This plan remains session-only.") end
       self.plan=ns.CreateSessionPlan(self.minutes,self.localFirst)
       local plan=self.plan;local ctx=plan.context
