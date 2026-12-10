@@ -98,3 +98,4 @@ MentorMatching.lua
 MentorMatchingUI.lua
 SessionPlanner.lua
 SessionPlannerUI.lua
+ActivityReviewUI.lua

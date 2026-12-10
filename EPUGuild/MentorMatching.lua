@@ -7,11 +7,12 @@ ns.MentorMatchingUnavailable=not channelAvailable
 ns.MENTOR_COMM_KIND=KIND;ns.MENTOR_SCHEMA=SCHEMA
 ns.MENTOR_LANGUAGES={en='English',es='Spanish',fr='French',de='German',pt='Portuguese',it='Italian',pl='Polish',ru='Russian',ko='Korean',zh='Chinese',ja='Japanese'}
 local profiles,guild,profileCount,lastPublish,lastQuery={},nil,0,-math.huge,-math.huge
+local owner,character
 local function Public(v) return not (issecretvalue and issecretvalue(v)) end
 local function Int(v,a,b) return Public(v) and type(v)=='number' and v==v and v>=a and v<=b and v%1==0 end
 local function Reset()
   local current=ns.GuildKey()
-  if guild~=current then profiles={};profileCount=0;guild=current;lastPublish=-math.huge;lastQuery=-math.huge;ns.CancelEphemeral('mentor-profile');ns.CancelEphemeral('mentor-query') end
+  if guild~=current or owner~=ns.me or character~=ns.cdb then profiles={};profileCount=0;guild=current;owner=ns.me;character=ns.cdb;lastPublish=-math.huge;lastQuery=-math.huge;ns.CancelEphemeral('mentor-profile');ns.CancelEphemeral('mentor-query') end
 end
 local function Member(who)
   return Public(who) and type(who)=='string' and #who<=80 and ns.Member(who)==who
@@ -92,7 +93,7 @@ end
 function ns.SetMentorProfile(opts,context)
   Reset();if not channelAvailable then return false,'Mentor addon channel is unavailable.' end
   local current=profiles[ns.me]
-  if context and (context.guild~=guild or context.revision~=(current and current.packet.t or 0)) then return false,'Your guild or opt-in changed; reopen this form.' end
+  if context and (context.guild~=guild or context.owner~=ns.me or context.character~=ns.cdb or context.revision~=(current and current.packet.t or 0)) then return false,'Your guild or opt-in changed; reopen this form.' end
   opts=type(opts)=='table' and opts or {}
   if not guild or not Member(ns.me) then return false,'Wait for the guild roster.' end
   local delay,minutes=opts.delay or 0,opts.minutes or 60
@@ -106,11 +107,11 @@ function ns.SetMentorProfile(opts,context)
   ns.QueryMentors();return true,'Opt-in queued for guild addon users; receipt and expertise are unverified.'
 end
 function ns.MentorOwnerContext()
-  Reset();local row=profiles[ns.me];return {guild=guild,revision=row and row.packet.t or 0}
+  Reset();local row=profiles[ns.me];return {guild=guild,owner=ns.me,character=ns.cdb,revision=row and row.packet.t or 0}
 end
 function ns.StopMentoring(context)
   Reset();local current=profiles[ns.me]
-  if context and (context.guild~=guild or context.revision~=(current and current.packet.t or 0)) then return false,'Your guild or opt-in changed; refresh before stopping.' end
+  if context and (context.guild~=guild or context.owner~=ns.me or context.character~=ns.cdb or context.revision~=(current and current.packet.t or 0)) then return false,'Your guild or opt-in changed; refresh before stopping.' end
   if not guild or not Member(ns.me) then return false end
   local packet={v=SCHEMA,g=guild,o=true,t=Revision()}
   Accept(ns.me,packet);ns.CommunityState().mentorSequence=packet.t
@@ -169,7 +170,9 @@ function ns.MentorMutes()
   end
   table.sort(out,function(a,b) return a.who<b.who end);return out
 end
-function ns.UnmuteMentor(who,expected)
+function ns.UnmuteMentor(who,expected,context)
+  Reset()
+  if context and (context.guild~=guild or context.owner~=ns.me or context.character~=ns.cdb) then return false end
   local s=ns.CommunityState();if not s or type(s.mentorMutes)~='table' or s.mentorMutes[who]~=expected then return false end
   s.mentorMutes[who]=nil;ns.Changed();return true
 end
@@ -195,8 +198,10 @@ ns.On('PLAYER_LOGIN',function()
   -- Remember revision only, never restore opt-in. Withdraw an older session's
   -- declaration after reload; leases bound uncertainty if the packet is lost.
   if s and Int(s.mentorSequence,1,ns.Now()+300) then
+    local loginOwner,loginCharacter,loginGuild=ns.me,ns.cdb,ns.GuildKey()
     local tries=0
     local function Withdraw()
+      if ns.me~=loginOwner or ns.cdb~=loginCharacter or ns.GuildKey()~=loginGuild then return end
       tries=tries+1
       if profiles[ns.me] then return end
       if Member(ns.me) then ns.StopMentoring() elseif tries<6 then C_Timer.After(5,Withdraw) end
