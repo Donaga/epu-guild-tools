@@ -82,3 +82,12 @@ The bundled spots come from what players have reported so far, so coverage is un
 ## Data credit
 
 Bundled gathering spots and vendor prices are from Efficient Games (https://efficient.games), licensed under CC BY 4.0. EPU took herb and ore observations and vendor listings from the live WoW: Forever builds in the dataset, grouped the observations by map and item, merged nearby ones, and kept the undiscounted per-unit price of goods at least two vendors sell in unlimited stock. Regenerate `EPUGuild/GatheringSpots.lua` with `tools/build_gathering_data.py`. [Source dataset](https://github.com/JIVESCORP/eg-link-output-wowf) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+
+## Market demand is not your personal sales forecast
+
+Market units/day describes the selected source's whole market or region, shared by every seller. The Profit + demand ranking combines profit per output item, reported market volume and listed supply; it is a comparison score, not the player's expected gold/day. Regional estimates retain their source scope. Sell-through remains unavailable when the source does not provide it.
+
+Craft tooltips compare the selected batch output against reported market units/day. A deliberately small trial ceiling uses **1% of positive reported demand, capped at three crafts**, rounded down to whole crafts. It is an explicit risk policy, not measured personal capacity or a promise that any item will sell. If even one craft exceeds that threshold, the ceiling is zero. Missing/zero/invalid market volume leaves the ceiling unavailable. No batch input, shopping list, purchase, craft action or rank calculation is changed automatically.
+
+A batch above that ceiling gets an advisory tooltip warning. Check current competing listings, recent evidence and the existing material/deposit budget before buying. This does not infer sales from disappearing auctions or turn a market-wide volume into guaranteed personal profit.

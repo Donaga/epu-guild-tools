@@ -190,7 +190,7 @@ check('large daily sales and small profits are readable in the recipe list', B.e
 (function()
   for _, button in ipairs(__frames) do
     if button.row and button.row.item==30001 and button.summary then
-      return button.summary:GetText():find("7s 50c",1,true) and button.summary:GetText():find("12,300 sold/day",1,true)
+      return button.summary:GetText():find("7s 50c",1,true) and button.summary:GetText():find("12,300 market units/day",1,true)
     end
   end
 end)()
@@ -261,7 +261,7 @@ check('the gold highlight follows the selected sort', B.ev("""
 (function()
   for _,button in ipairs(__frames) do
     if button.row and button.row.item==30000 and button.name then
-      return button.name:GetText():find('Top pick',1,true)~=nil
+      return button.name:GetText():find('Demand rank',1,true)~=nil
     end
   end
 end)()

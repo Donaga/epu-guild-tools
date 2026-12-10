@@ -50,9 +50,26 @@ local SLOW_DAYS = 3                          -- more than this many days of stoc
 local STALE_SECONDS = 6 * 3600
 local SKILL_CHANCE = {o = 1, y = .75}        -- rough skill-up odds for orange and yellow recipes
 local highlightLabels = {
-  profit = "Top profit", roi = "Top %", volume = "Top seller", opportunity = "Top pick",
+  profit = "Top profit", roi = "Top %", volume = "Top seller", opportunity = "Demand rank",
   price = "Top price", score = "Cheapest skill-up",
 }
+-- A small trial policy, not an estimate of a player's market share or sales.
+-- Never alter the explicit batch input or turn market-wide demand into income.
+function ns.MarketDemandReview(row,crafts)
+  if type(row)~="table" then return {known=false} end
+  local quantity,volume=row.quantity,row.volume
+  if (issecretvalue and (issecretvalue(volume) or issecretvalue(quantity) or issecretvalue(crafts))) then return {known=false} end
+  if quantity==nil then quantity=1 end
+  crafts=tonumber(crafts) or 1
+  if type(quantity)~="number" or quantity<1 or quantity~=quantity or quantity==math.huge
+      or crafts<1 or crafts~=crafts or crafts==math.huge then return {known=false} end
+  local output=math.floor(crafts)*quantity
+  if type(volume)~="number" or volume<=0 or volume~=volume or volume==math.huge then return {known=false,output=output} end
+  local ceiling=math.min(3,math.floor(volume*.01/quantity))
+  return {known=true,marketUnitsPerDay=volume,output=output,marketSharePct=output/volume*100,
+    trialCrafts=ceiling,trialSharePct=1,trialMaxCrafts=3,aboveTrial=crafts>ceiling}
+end
+
 local tagColors = {
   ["Sells now"] = "6fdc8c", Slow = "ffb347", ["Thin margin"] = "ffb347",
   ["No listings"] = "ff8a65", Loss = "ff6b6b",
@@ -766,7 +783,7 @@ local function Tooltip(button)
     local now = row.basis == "low"
     GameTooltip:AddLine("Price used: " .. basisText[row.basis], now and .6 or 1, now and .9 or .6, now and .6 or .3)
   end
-  GameTooltip:AddLine("Units sold/day: " .. (row.volume and Sales(row.volume) or "Unavailable"), 1, 1, 1)
+  GameTooltip:AddLine("Market units/day (source estimate): " .. (row.volume and Sales(row.volume) or "Unavailable"), 1, 1, 1)
   if row.listed then
     GameTooltip:AddLine("Listed now: " .. Sales(row.listed)
       .. (row.supplyDays and (" · about " .. Sales(row.supplyDays) .. " days of supply") or ""), 1, 1, 1)
@@ -782,6 +799,14 @@ local function Tooltip(button)
     GameTooltip:AddLine("Profit per craft after 5% AH cut: " .. Gold(row.profit))
     GameTooltip:AddLine("The listing deposit comes back when it sells; an unsold listing loses it.", .7, .7, .7, true)
     GameTooltip:AddLine("Return on ingredient cost: " .. ProfitPercent(row.roi))
+    local demand=ns.MarketDemandReview(row,frame and frame.crafts and frame.crafts:GetText() or 1)
+    GameTooltip:AddLine("Market demand is shared by all sellers; your sales capacity is unconfirmed.",1,.8,.3,true)
+    if demand.known then
+      GameTooltip:AddLine(string.format("This batch: %.2f%% of estimated market units/day.",demand.marketSharePct),1,1,1,true)
+      GameTooltip:AddLine("Trial ceiling: "..demand.trialCrafts.." crafts (1% of reported demand, at most 3 crafts). Policy only, not a sales forecast.",.7,.7,.7,true)
+      if demand.aboveTrial then GameTooltip:AddLine("Above the small-trial ceiling. Check demand and competition before buying materials.",1,.6,.3,true) end
+    else GameTooltip:AddLine("Trial ceiling unavailable: no positive market-volume evidence.",.7,.7,.7,true) end
+    if row.opportunity then GameTooltip:AddLine("Demand rank uses profit per unit, market volume and listed supply. It is a comparison score, not your expected gold/day.",.7,.7,.7,true) end
     if row.guild then GameTooltip:AddLine("Crafters: " .. CrafterNames(row, 6), 1, 1, 1, true) end
     if SKILL_CHANCE[row.diff] then
       GameTooltip:AddLine("Skill-up: " .. (row.diff == "o" and "orange, every craft" or "yellow, most crafts"))
@@ -1023,7 +1048,7 @@ local function Refresh()
   frame.chart:SetShown(gatheringOverview and #rows > 0)
   local shown = not craftMode and Plot(rows)
   local label = (activeSource.key == "tsm" and "Price × sell-through per item")
-    or (activeSource.key == "ledger" and "Estimated market gold/day") or "Listing price per item"
+    or (activeSource.key == "ledger" and "Market turnover score (not your gold/day)") or "Listing price per item"
   frame.context:ClearAllPoints()
   frame.context:SetPoint("TOPLEFT", 12, -64 - offset)
   frame.context:SetPoint("RIGHT", -12, 0)
@@ -1131,10 +1156,10 @@ local function Refresh()
         .. (row.diff == "o" and "orange" or "yellow") .. " skill-up · " .. row.profession
     elseif row.guild then
       summary = Gold(row.profit) .. "/craft · " .. ProfitPercent(row.roi)
-        .. (row.volume and (" · " .. Sales(row.volume) .. " sold/day") or "") .. " · " .. CrafterNames(row, 2)
+        .. (row.volume and (" · " .. Sales(row.volume) .. " market units/day") or "") .. " · " .. CrafterNames(row, 2)
     elseif craftMode then
       summary = Gold(row.profit) .. "/craft · " .. ProfitPercent(row.roi)
-        .. (row.volume and (" · " .. Sales(row.volume) .. " sold/day") or "") .. " · " .. row.profession
+        .. (row.volume and (" · " .. Sales(row.volume) .. " market units/day") or "") .. " · " .. row.profession
     else
       summary = Gold(row.price) .. " · " .. Sales(row.volume) .. "/day"
         .. (routeOrder and row.gph and (" · " .. Gold(row.gph) .. "/hr") or "")
@@ -1210,7 +1235,7 @@ RenderDetail = function()
       or "See Profession guides for gathering locations."
     local mates = #GuildGatherers(row)
     if mates > 0 then location = location .. string.format(" · %d guildmate%s can gather this", mates, mates == 1 and "" or "s") end
-    frame.detailText:SetText(string.format("%s\n%s · %s sold/day\n%s\nYour gross estimate %s",
+    frame.detailText:SetText(string.format("%s\n%s · %s market units/day\n%s\nYour gross estimate %s",
       requirement, Gold(row.price), Sales(row.volume), location,
       row.gph and Gold(row.gph) .. "/hr" or "—"))
     local yields = ns.cdb.herbYield and ns.cdb.herbYield[map]
@@ -1262,7 +1287,7 @@ RenderDetail = function()
     frame.detailText:SetText(string.format("Makes %d · sale %s\nProfit after AH cut %s (%s)\nBuy the ingredients %s\nCrafters: %s",
       crafts * row.quantity, sale, Gold(budget.profit), ProfitPercent(row.roi), Gold(plan.buyCost), CrafterNames(row, 4)))
   elseif buySort then
-    frame.detailText:SetText(string.format("Makes %d · %s sold/day%s\nSale %s\nProfit after AH cut %s (%s)\nBuy missing ingredients %s",
+    frame.detailText:SetText(string.format("Makes %d · %s market units/day%s\nSale %s\nProfit after AH cut %s (%s)\nBuy missing ingredients %s",
       crafts * row.quantity, Sales(row.volume), row.listed and (" · " .. Sales(row.listed) .. " listed") or "", sale,
       Gold(budget.profit), ProfitPercent(row.roi), Gold(plan.buyCost)))
   else
