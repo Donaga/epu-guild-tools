@@ -95,17 +95,43 @@ local function EdgeColor(f, c)
   for _, t in ipairs(f.edges or {}) do t:SetColorTexture(c[1], c[2], c[3], 1) end
 end
 
-local function Font(parent, size, c, layer, heading)
+-- Only widgets explicitly created/adopted by this main window participate.
+-- Weak keys and original design sizes avoid a second owner/cache or compounding.
+local readableFonts=setmetatable({}, {__mode='k'})
+local readableControls=setmetatable({}, {__mode='k'})
+local function ReadingSize(base) return ns.ReadabilityFontSize and ns.ReadabilityFontSize(base) or base end
+local function ReadingDelta() return ReadingSize(12)-12 end
+local function ApplyReadingFont(fs)
+  local spec=readableFonts[fs]
+  if not spec or fs.epuCustomFont or (fs.IsProtected and fs:IsProtected()) then return end
+  if fs:SetFont(spec.path,ReadingSize(spec.base),spec.flags or '')==false then
+    fs:SetFont(fallbackFont,ReadingSize(spec.base),spec.flags or '')
+  end
+end
+local function RegisterReadingFont(fs,base,path)
+  if not readableFonts[fs] then
+    local actual,_,flags=fs:GetFont()
+    readableFonts[fs]={base=base,path=actual or path or FONT,flags=flags or ''}
+  end
+  ApplyReadingFont(fs)
+end
+local function RegisterReadingControl(w,base)
+  readableControls[w]=readableControls[w] or base
+  w:SetHeight(readableControls[w]+2*ReadingDelta())
+end
+local function Font(parent, size, c, layer, heading, external)
   local fs = parent:CreateFontString(nil, layer or "OVERLAY")
   if fs:SetFont(heading and HEADING or FONT, size or 12, "") == false then
     fs:SetFont(fallbackFont, size or 12, "")
   end
+  if not external then RegisterReadingFont(fs,size or 12,heading and HEADING or FONT) end
   fs:SetTextColor((c or C.text)[1], (c or C.text)[2], (c or C.text)[3])
   fs:SetJustifyH("LEFT")
   fs:SetWordWrap(false)
   return fs
 end
-ns.InterfaceFont = Font
+-- Independent chat/log/rate panels retain their own font policies.
+ns.InterfaceFont = function(parent,size,c,layer,heading) return Font(parent,size,c,layer,heading,true) end
 
 local function SetColor(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
 local function TextWidth(fs)
@@ -113,7 +139,7 @@ local function TextWidth(fs)
 end
 
 -- style: nil (plain), "accent" (gold), "chip" (rounded-ish filter chip)
-local function Btn(parent, label, w, h, style)
+local function Btn(parent, label, w, h, style, external)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(w or 80, h or 22)
   b.style = style
@@ -122,7 +148,8 @@ local function Btn(parent, label, w, h, style)
   Edges(b, C.line)
   b.mark = Tex(b, "BORDER", C.gold)
   b.mark:SetPoint("BOTTOMLEFT",1,1); b.mark:SetPoint("BOTTOMRIGHT",-1,1); b.mark:SetHeight(2)
-  b.text = Font(b, 12, C.text)
+  b.text = Font(b, 12, C.text,nil,nil,external)
+  if not external then RegisterReadingControl(b,h or 22) end
   b.text:SetPoint("LEFT",5,0); b.text:SetPoint("RIGHT",-5,0)
   b.text:SetJustifyH("CENTER")
   b.text:SetText(label or "")
@@ -188,7 +215,7 @@ local function Btn(parent, label, w, h, style)
   Paint(b)
   return b
 end
-ns.InterfaceButton = Btn
+ns.InterfaceButton = function(parent,label,w,h,style) return Btn(parent,label,w,h,style,true) end
 
 function ns.InterfaceWindow(name, parent, heading, width, height)
   local frame=CreateFrame("Frame",name,parent)
@@ -199,10 +226,10 @@ function ns.InterfaceWindow(name, parent, heading, width, height)
   frame:EnableMouse(true)
   Tex(frame,"BACKGROUND",C.bg):SetAllPoints()
   Edges(frame,C.line)
-  frame.TitleText=Font(frame,16,C.white)
+  frame.TitleText=Font(frame,16,C.white,nil,nil,true)
   frame.TitleText:SetPoint("TOPLEFT",14,-10)
   frame.TitleText:SetText(heading)
-  local close=Btn(frame,"×",24,22)
+  local close=Btn(frame,"×",24,22,nil,true)
   close:SetPoint("TOPRIGHT",-7,-6)
   close:SetScript("OnClick",function() frame:Hide() end)
   local rule=Tex(frame,"BORDER",C.line)
@@ -238,7 +265,7 @@ local function IconBtn(parent, texture, tip, size)
 end
 
 local UI   -- forward
-local function Box(parent, w, placeholder, numeric)
+local function Box(parent, w, placeholder, numeric, external)
   local e = CreateFrame("EditBox", nil, parent)
   e:SetSize(w or 120, 22)
   e:SetAutoFocus(false)
@@ -249,7 +276,8 @@ local function Box(parent, w, placeholder, numeric)
   e.bg = Tex(e, "BACKGROUND", C.input)
   e.bg:SetAllPoints()
   Edges(e, C.line)
-  e.ph = Font(e, 11, C.muted)
+  if not external then RegisterReadingFont(e,12,FONT); RegisterReadingControl(e,22) end
+  e.ph = Font(e, 11, C.muted,nil,nil,external)
   e.ph:SetPoint("LEFT", 6, 0)
   e.ph:SetPoint("RIGHT", -6, 0)
   e.ph:SetJustifyH("LEFT")
@@ -280,7 +308,7 @@ local function Box(parent, w, placeholder, numeric)
   e:HookScript("OnMouseDown", function(self) TakeCursorItem(self) end)
   return e
 end
-ns.InterfaceInput = Box
+ns.InterfaceInput = function(parent,w,placeholder,numeric) return Box(parent,w,placeholder,numeric,true) end
 
 local function Money(c)
   c = math.floor(tonumber(c) or 0)
@@ -375,7 +403,8 @@ local function OpenMenu(anchor, items, current, onPick)
       Menu.rows[i] = r
     end
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 22); r:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * 22)
+    r:SetHeight(22+2*ReadingDelta())
+    r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * (22+2*ReadingDelta())); r:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * (22+2*ReadingDelta()))
     r.value = it.value
     r.header = it.header
     local on = it.value ~= nil and it.value == current
@@ -389,7 +418,7 @@ local function OpenMenu(anchor, items, current, onPick)
   for i = #items + 1, #Menu.rows do Menu.rows[i]:Hide() end
   Menu.onPick = onPick
   Menu:SetScale(UI and UI:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1)
-  Menu:SetSize(w, #items * 22 + 2)
+  Menu:SetSize(w, #items * (22+2*ReadingDelta()) + 2)
   Menu:ClearAllPoints()
   Menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
   Menu:Show()
@@ -788,7 +817,7 @@ local function HomePlacer(width)
   end
   local place = {}
   function place.Height(d)
-    return d.section and 28 or d.tile and 52 or d.compact and 44 or 58
+    return (d.section and 28 or d.tile and 52 or d.compact and 44 or 58)+ReadingDelta()*6
   end
   function place.Next(d)
     local h = place.Height(d)
@@ -916,6 +945,10 @@ local function ShowRows(data, width, viewIcon)
       rightEdge=140
     end
     local textW = math.max(60, rowWidth - 48 - rightEdge - 6)
+    r.barBg:ClearAllPoints(); r.barBg:SetPoint("TOPLEFT",48,-24)
+    r.title:SetWordWrap(ReadingDelta()>0 and not home)
+    r.sub:SetWordWrap(ReadingDelta()>0 and not home)
+    r.title:SetHeight(0); r.sub:SetHeight(0)
     r.title:SetWidth(textW)
     r.title:SetText(d.title or "")
     SetColor(r.title, d.titleColor or C.text)
@@ -990,6 +1023,18 @@ local function ShowRows(data, width, viewIcon)
       r.sub:SetWidth(math.max(20, rowWidth - 54))
     end
 
+    if ReadingDelta()>0 then
+      r.pill:SetHeight(math.max(16,ReadingSize(10)+6))
+      if not home then
+        local th=math.max(ReadingSize(12)+2,r.title:GetStringHeight() or 0)
+        local sh=r.sub:IsShown() and math.max(ReadingSize(11)+2,r.sub:GetStringHeight() or 0) or 0
+        height=math.max(ROW_H,th+sh+16)
+        r.title:ClearAllPoints(); r.title:SetPoint('TOPLEFT',48,-6)
+        r.sub:ClearAllPoints(); r.sub:SetPoint('TOPLEFT',48,-10-th)
+        if d.frac then r.barBg:ClearAllPoints(); r.barBg:SetPoint('TOPLEFT',48,-th-12); height=math.max(height,th+26) end
+        r:SetHeight(height); y=y+height-ROW_H
+      end
+    else r.pill:SetHeight(16) end
     local selected = UI.selected ~= nil and UI.selected.key ~= nil and UI.selected.key == d.key
     r.hl:SetShown(selected)
     r.selectedMark:SetShown(selected)
@@ -1180,9 +1225,9 @@ function det:Text(str, color)
   if tf then
     if fs:SetFont(tf[1], tf[2], tf[3] or "") == false then fs:SetFont(fallbackFont, tf[2], tf[3] or "") end
     fs.epuCustomFont = true
-  elseif fs.epuCustomFont then
-    if fs:SetFont(FONT, 11, "") == false then fs:SetFont(fallbackFont, 11, "") end
+  else
     fs.epuCustomFont = nil
+    ApplyReadingFont(fs)
   end
   fs:SetText(str)
   SetColor(fs, color or C.text)
@@ -1198,16 +1243,19 @@ function det:Field(label, value, width, numeric)
   l:SetText(label)
   local b = self:Take("box", function() return Box(self.body, 100, "") end)
   b:SetNumeric(numeric == true)
-  b:SetWidth(math.min(width or 150, self.panelWidth - 90 - 14))
-  b:SetPoint("TOPLEFT", 90, self.y)
+  local left=ReadingDelta()>0 and math.min(self.panelWidth*.45,math.max(90,TextWidth(l)+24)) or 90
+  l:SetWidth(left-20); l:SetWordWrap(ReadingDelta()>0)
+  b:SetWidth(math.min(width or 150, self.panelWidth - left - 14))
+  RegisterReadingControl(b,22)
+  b:SetPoint("TOPLEFT", left, self.y)
   b:SetText(value or "")
   b.onChange, b.onEnter = nil, nil
-  self.y = self.y - 28
+  self.y = self.y - math.max(28,b:GetHeight()+6,(ReadingDelta()>0 and (l:GetStringHeight() or 0)+12 or 0))
   return b
 end
 
 function det:Buttons(specs)
-  local x = 12
+  local x,rowH = 12,22+2*ReadingDelta()
   for _, s in ipairs(specs) do
     local b = self:Take("btn", function() return Btn(self.body, "", 80, 22) end)
     b.style = s.accent and "accent" or nil
@@ -1215,14 +1263,17 @@ function det:Buttons(specs)
     b:SetOn(s.on == true)
     b:SetLabel(s[1])
     local w = math.max(56, (b.text:GetStringWidth() or 40) + 18)
-    b:SetWidth(w)
-    if x + w > self.panelWidth - 16 then x = 12; self.y = self.y - 28 end
+    if ReadingDelta()>0 then w=math.min(w,self.panelWidth-28) end
+    b:SetWidth(w); b.text:SetWordWrap(ReadingDelta()>0)
+    if x + w > self.panelWidth - 16 then x = 12; self.y = self.y - rowH-6; rowH=22+2*ReadingDelta() end
+    local bh=math.max(22+2*ReadingDelta(),ReadingDelta()>0 and (b.text:GetStringHeight() or 0)+8 or 0)
+    b:SetHeight(bh); rowH=math.max(rowH,bh)
     b:SetPoint("TOPLEFT", x, self.y)
     b.tip = s.tip
     b:SetScript("OnClick", s[2])
     x = x + w + 6
   end
-  self.y = self.y - 30
+  self.y = self.y - rowH-8
 end
 
 function det:Gap(n) self.y = self.y - (n or 6) end
@@ -3030,12 +3081,16 @@ local function NewBar(view)
   function bar:Fit(width)
     width=math.max(40,tonumber(width) or 400)
     local rightTotal=0
+    self.rowStep=28+2*ReadingDelta()
     for _,entry in ipairs(self.controls) do
       local button=entry.button
       if button:IsShown() then
         local padding=button.arrow and 31 or button.icon and 34 or 16
         local size=math.min(width-20,math.max(104,width*.43),math.max(entry.width,TextWidth(button.text)+padding))
         button:SetWidth(size); button:ClearAllPoints()
+        button.text:SetWordWrap(ReadingDelta()>0)
+        local h=math.max(entry.height or 22,22+2*ReadingDelta(),ReadingDelta()>0 and (button.text:GetStringHeight() or 0)+8 or 0)
+        button:SetHeight(h); if ReadingDelta()>0 then self.rowStep=math.max(self.rowStep,h+6) end
         if entry.right then rightTotal=rightTotal+size+6 end
       end
     end
@@ -3056,7 +3111,7 @@ local function NewBar(view)
       local size=button:GetWidth()
       local reserve=row==1 and pinRight and right or 10
       if x+size+reserve>width then row=row+1; x=10; reserve=10 end
-      button:SetPoint("TOPLEFT",self,"TOPLEFT",x,-6-(row-1)*28)
+      button:SetPoint("TOPLEFT",self,"TOPLEFT",x,-6-(row-1)*self.rowStep)
       rowWidths[row]=math.max(rowWidths[row] or 0,x+size+reserve)
       x=x+size+4
     end
@@ -3074,6 +3129,8 @@ local function NewBar(view)
   end
   function bar:Add(w, side, onClick, tip)
     w:SetParent(self)
+    if w.text then RegisterReadingFont(w.text,12,FONT) end
+    RegisterReadingControl(w,readableControls[w] or w:GetHeight() or 22)
     if w.text and not w.arrow and (w.text:GetText() or "") ~= "" then   -- fit plain buttons to their label
       w:SetWidth(math.max(36, (w.text:GetStringWidth() or 40) + 18))
     end
@@ -3087,7 +3144,7 @@ local function NewBar(view)
     end
     if onClick then w:SetScript("OnClick", onClick) end
     w.tip = tip
-    self.controls[#self.controls+1]={button=w,width=w:GetWidth(),right=side=="right"}
+    self.controls[#self.controls+1]={button=w,width=w:GetWidth(),height=readableControls[w],right=side=="right"}
     return w
   end
   bar.chips = {}
@@ -3320,9 +3377,10 @@ function UI:ShowSuggestions(box, list, pick)
       sug.rows[i] = r
     end
     r.i = i
+    r:SetHeight(20+2*ReadingDelta())
     r:ClearAllPoints()
-    r:SetPoint("BOTTOMLEFT", 1, 1 + (#list - i) * 20)
-    r:SetPoint("BOTTOMRIGHT", -1, 1 + (#list - i) * 20)
+    r:SetPoint("BOTTOMLEFT", 1, 1 + (#list - i) * (20+2*ReadingDelta()))
+    r:SetPoint("BOTTOMRIGHT", -1, 1 + (#list - i) * (20+2*ReadingDelta()))
     r.text:ClearAllPoints()
     r.text:SetPoint("LEFT", m.icon and 24 or 8, 0)
     r.icon:SetShown(m.icon ~= nil)
@@ -3333,7 +3391,7 @@ function UI:ShowSuggestions(box, list, pick)
     sug.names[i] = m.value
   end
   for i = #list + 1, #sug.rows do sug.rows[i]:Hide() end
-  sug:SetSize(w, #list * 20 + 2)
+  sug:SetSize(w, #list * (20+2*ReadingDelta()) + 2)
   sug:ClearAllPoints()
   sug:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, 2)     -- the form sits at the bottom, so open upwards
   sug:Show()
@@ -4853,6 +4911,11 @@ local NAV_BREAK = { bank = 1, membertools = 2 }
 -- Layout / view switching / refresh
 ---------------------------------------------------------------------------
 function UI:Layout()
+  local delta=ReadingDelta()
+  HEADER_H,TOOLBAR_H,COMPOSER_H,FOOTER_H,ROW_H=36+2*delta,34+2*delta,36+2*delta,24+2*delta,40+4*delta
+  SIDEBAR_W,SUBNAV_W,DETAILS_W=88+4*delta,158+6*delta,300+12*delta
+  header:SetHeight(HEADER_H); footer:SetHeight(FOOTER_H); side:SetWidth(SIDEBAR_W)
+  syncText:SetWidth(SIDEBAR_W-16); page:SetHeight(48+2*delta)
   local v = Views[self.view]
   local group = groupFor[self.view]
   self.wideNav = group ~= nil and self:GetWidth() >= 930 and not (ns.MailboxOpen and ns.MailboxOpen())
@@ -4874,7 +4937,7 @@ function UI:Layout()
   else
     sectionTabs:SetPoint("TOPLEFT", content, "TOPLEFT")
     sectionTabs:SetPoint("TOPRIGHT", content, "TOPRIGHT")
-    sectionTabs:SetHeight(group and 30 or 0.01)
+    sectionTabs:SetHeight(group and 30+2*delta or 0.01)
     sectionLine:SetPoint("BOTTOMLEFT"); sectionLine:SetPoint("BOTTOMRIGHT"); sectionLine:SetHeight(1)
     page:SetPoint("TOPLEFT", sectionTabs, "BOTTOMLEFT")
     page:SetPoint("TOPRIGHT", sectionTabs, "BOTTOMRIGHT")
@@ -4928,6 +4991,26 @@ function UI:Layout()
     self.itemBox.ph:SetText(itemW >= 200 and "Item: shift-click or drag it here" or (itemW >= 150 and "Item: shift-click or drag" or "Item (shift-click)"))
     self.action:SetLabel(need and "Set need" or "Request")
     if wantFor and not officerFor then self:UpdateForButton() end
+    for _,control in ipairs({self.itemBox,self.qtyBox,self.noteBox,self.kindBtn,self.forBox,self.forBtn,self.action}) do control:ClearAllPoints() end
+    if delta>0 then
+      local rowH=22+2*delta
+      composer:SetHeight(2*rowH+18)
+      self.action:SetWidth(math.max(90,TextWidth(self.action.text)+18))
+      self.qtyBox:SetWidth(46+delta*3)
+      self.itemBox:SetWidth(math.max(80,width-32-self.qtyBox:GetWidth()-self.action:GetWidth()))
+      self.itemBox:SetPoint('TOPLEFT',10,-6)
+      self.qtyBox:SetPoint('TOPLEFT',self.itemBox,'TOPRIGHT',6,0)
+      self.action:SetPoint('TOPRIGHT',-10,-6)
+      self.kindBtn:SetWidth(math.max(96,TextWidth(self.kindBtn.text)+18)); self.kindBtn:SetPoint('TOPLEFT',10,-rowH-12)
+      self.noteBox:SetWidth(math.max(80,width-forW-26)); self.noteBox:SetPoint('TOPLEFT',10,-rowH-12)
+      self.forBox:SetPoint('TOPRIGHT',-10,-rowH-12); self.forBtn:SetPoint('TOPRIGHT',-10,-rowH-12)
+    else
+      self.action:SetWidth(90); self.qtyBox:SetWidth(46); self.kindBtn:SetWidth(96)
+      self.itemBox:SetPoint('LEFT',10,0); self.qtyBox:SetPoint('LEFT',self.itemBox,'RIGHT',6,0)
+      self.noteBox:SetPoint('LEFT',self.qtyBox,'RIGHT',6,0); self.kindBtn:SetPoint('LEFT',self.qtyBox,'RIGHT',6,0)
+      self.forBox:SetPoint('LEFT',self.noteBox,'RIGHT',6,0); self.forBtn:SetPoint('LEFT',self.noteBox,'RIGHT',6,0)
+      self.action:SetPoint('RIGHT',-10,0)
+    end
   end
 end
 
@@ -5041,6 +5124,7 @@ function UI:Refresh()
     end
     if group and group[1] == key then
       local button = group.button
+      button:SetWidth(SIDEBAR_W-12)
       button:SetHeight(step - 2)
       button.text:SetShown(not compact)
       button:ClearAllPoints(); button:SetPoint("TOPLEFT", 6, y); y = y - step
@@ -5058,15 +5142,15 @@ function UI:Refresh()
         b.icon:Show()
         b.label:Show()
         if self.wideNav then
-          b:SetSize(SUBNAV_W-16,34)
+          b:SetSize(SUBNAV_W-16,34+2*ReadingDelta())
           b:SetPoint("TOPLEFT",8,subY)
-          subY=subY-37
+          subY=subY-37-2*ReadingDelta()
           b.strip:SetPoint("TOPLEFT"); b.strip:SetPoint("BOTTOMLEFT"); b.strip:SetWidth(2)
           b.label:SetPoint("LEFT",b.icon,"RIGHT",7,0)
           b.badge:SetHeight(14)
           b.badge:SetPoint("RIGHT",-6,0)
         else
-          b:SetSize(tabWidth,28)
+          b:SetSize(tabWidth,28+2*ReadingDelta())
           b:SetPoint("TOPLEFT",tabX,-1)
           tabX=tabX+tabWidth
           b.strip:SetPoint("BOTTOMLEFT"); b.strip:SetPoint("BOTTOMRIGHT"); b.strip:SetHeight(2)
@@ -5283,11 +5367,11 @@ function UI:Refresh()
     local extraRows=math.max(0,(bar.rowCount or 1)-1)
     if syncFiltersVisible then
       bar.status:ClearAllPoints(); bar.sort:ClearAllPoints()
-      bar.status:SetPoint("TOPLEFT",bar,"TOPLEFT",10,-6-(extraRows+1)*28)
-      bar.sort:SetPoint("TOPLEFT",bar,"TOPLEFT",148,-6-(extraRows+1)*28)
+      bar.status:SetPoint("TOPLEFT",bar,"TOPLEFT",10,-6-(extraRows+1)*bar.rowStep)
+      bar.sort:SetPoint("TOPLEFT",bar,"TOPLEFT",148,-6-(extraRows+1)*bar.rowStep)
       extraRows=extraRows+1
     end
-    toolbar:SetHeight(TOOLBAR_H+extraRows*28)
+    toolbar:SetHeight(6+(extraRows+1)*bar.rowStep)
   end
   ShowRows(rows, width, v.icon)
   local filtersOn=v.filtered and v.filtered()
@@ -5338,12 +5422,25 @@ function UI:Refresh()
   end
 end
 
+function UI:ApplyReadability()
+  self.readabilityPasses=(self.readabilityPasses or 0)+1
+  local count=0
+  for fs in pairs(readableFonts) do ApplyReadingFont(fs); count=count+1 end
+  for control,base in pairs(readableControls) do if not (control.IsProtected and control:IsProtected()) then control:SetHeight(base+2*ReadingDelta()) end end
+  self.readabilityFontVisits=count
+end
+ns.ReadabilityChanged=function()
+  UI:ApplyReadability(); UI:Layout()
+  if UI:IsShown() then UI:Refresh() end
+  if ns.RefreshGoldReadability then ns.RefreshGoldReadability() end
+end
 UI:SetScript("OnShow", function(self)
+  self:ApplyReadability()
   ns.RequestRoster()
   if not self.view then self:SetView("home") else self:Layout(); self:Refresh() end
 end)
 
-ns.On("PLAYER_LOGIN", function() UI:RestoreLayout() end)
+ns.On("PLAYER_LOGIN", function() UI:ApplyReadability(); UI:RestoreLayout() end)
 local function RefreshMailboxLayout()
   if UI:IsShown() then UI:Layout(); UI:Refresh() end
 end
