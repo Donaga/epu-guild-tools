@@ -107,3 +107,5 @@ DeliveryClaimsUI.lua
 FulfillmentQueue.lua
 FulfillmentQueueUI.lua
 TrainingPlannerUI.lua
+RecipeWishlist.lua
+RecipeWishlistUI.lua
