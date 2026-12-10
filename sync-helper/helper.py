@@ -155,12 +155,36 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     ttk.Button(buttons,text='Minimize',command=root.iconify).pack(side='right')
     preferences=app_update.read(HOME/'update-settings.json')
     automatic=tk.BooleanVar(value=preferences.get('automatic',True))
+    accepted_pilot=app_update.update_channel(preferences)=='pilot'
+    pilot=tk.BooleanVar(value=accepted_pilot)
     update_status=tk.StringVar(value='Version '+app_update.VERSION+' - automatic update checks every 30 minutes.')
     ttk.Label(frame,textvariable=update_status,wraplength=600).pack(anchor='w',pady=(10,0))
     def save_update_preference():
-        try:app_update.atomic(HOME/'update-settings.json',{'automatic':automatic.get()})
-        except OSError:update_status.set('Could not save the update preference; check local disk permissions.')
+        try:
+            app_update.atomic(HOME/'update-settings.json',{'automatic':automatic.get(),
+                'channel':'pilot' if pilot.get() else 'stable','pilot_opt_in':pilot.get() is True})
+            return True
+        except OSError:
+            update_status.set('Could not save the update preference; check local disk permissions.')
+            return False
+    def change_pilot_channel():
+        nonlocal accepted_pilot,pending_update
+        if checking_update:
+            pilot.set(accepted_pilot)
+            messagebox.showinfo('Update channel','Wait for the current update check to finish before changing channels.',parent=root)
+            return
+        if pilot.get() and not messagebox.askyesno('Opt into pilot updates?',
+            'Pilot releases are prereleases for consenting testers. Keep private backups and retain the previous helper. '
+            'Enable pilot updates on this installation? Turning this off stops future pilot selection; it does not downgrade the installed helper.',parent=root):
+            pilot.set(accepted_pilot);return
+        if not save_update_preference():
+            pilot.set(accepted_pilot);return
+        accepted_pilot=pilot.get() is True
+        pending_update=None
+        restart_button.state(['disabled'])
+        update_status.set('Update channel: '+('pilot (explicit opt-in)' if accepted_pilot else 'stable')+'. Check for updates when ready.')
     ttk.Checkbutton(frame,text='Keep this helper up to date automatically',variable=automatic,command=save_update_preference).pack(anchor='w')
+    ttk.Checkbutton(frame,text='Opt into pilot helper updates on this installation',variable=pilot,command=change_pilot_channel).pack(anchor='w')
     update_buttons=ttk.Frame(frame);update_buttons.pack(fill='x',pady=(6,0))
     def restart_for_update():
         nonlocal restart_code,restart_not_before
