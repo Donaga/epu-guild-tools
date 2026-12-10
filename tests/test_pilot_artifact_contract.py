@@ -70,7 +70,8 @@ with tempfile.TemporaryDirectory(prefix='epu-composed-pilot-') as temporary:
     check('composition does not queue or activate a candidate', not (home/'app.json').exists())
     ids = publisher.records(api.meta, 'v0.44.0', True)
     evidence = dict(schema=1, simulation=False, tag='v0.44.0', source_commit='a'*40, release_id=17,
-        assets=manifest['assets'], gate_profile=manifest['gate_profile'], manifest_sha256=next(r['sha256'] for r in ids if r['name']==publisher.MANIFEST),
+        assets=manifest['assets'], gate_profile=manifest['gate_profile'],
+        review_checks={key:'REVIEWED' for key in manifest['gate_profile']['required_reviews']},excluded_scopes=manifest['gate_profile']['excluded_scopes'], manifest_sha256=next(r['sha256'] for r in ids if r['name']==publisher.MANIFEST),
         reviewed_by='synthetic test', evidence_reference='fixture only, not live evidence',
         recorded_at=dt.datetime.now(dt.timezone.utc).isoformat(), live_checks={k:'PASS' for k in publisher.LIVE_CHECKS})
     receipt = publisher.promote(api, 'v0.44.0', evidence, root/'promotion')

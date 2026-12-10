@@ -5,7 +5,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = {'v0.44.0': 'roadmap-0.44-v1'}
-REQUIRED_CHECKS = tuple(f'{group}{number:02d}' for group in 'ABCDE' for number in range(1, 13)) + (
+ROADMAP_CHECKS = tuple(f'{group}{number:02d}' for group in 'ABCDE' for number in range(1, 13))
+REQUIRED_REVIEWS = ('E12',)
+EXCLUDED_SCOPES = {
+    'C09': 'Questie/Attune runtime completion adapter excluded: no verified supported API and Forever ID mapping; no completion claims.',
+    'D10.Routes': 'Third-party Routes adapter excluded pending verified contract; the implemented EPU route review/import scope still requires D10 live evidence.',
+}
+REQUIRED_CHECKS = tuple(key for key in ROADMAP_CHECKS if key not in ('C09', 'E12')) + (
     'rollback', 'adapters.exact-versions', 'protocol.mixed-clients',
     'ui.large-font', 'calendar.native', 'mail.unsent-drafts',
     'helper.provider-roundtrip', 'helper.packaged-startup')
@@ -38,10 +44,12 @@ def profile_binding(tag, root=ROOT, verify_inventory=False):
     profile = json.loads(path.read_text(encoding='utf-8-sig'))
     if (not isinstance(profile, dict) or type(profile.get('schema')) is not int or profile['schema'] != 1
             or profile.get('id') != identifier or profile.get('tag') != tag
-            or profile.get('required_checks') != list(REQUIRED_CHECKS)):
+            or profile.get('required_checks') != list(REQUIRED_CHECKS)
+            or profile.get('required_reviews') != list(REQUIRED_REVIEWS)
+            or profile.get('excluded_scopes') != EXCLUDED_SCOPES):
         raise ValueError('Unknown or reduced live-gate profile')
     descriptions = profile.get('requirements')
-    if (not isinstance(descriptions, dict) or set(descriptions) != set(REQUIRED_CHECKS)
+    if (not isinstance(descriptions, dict) or set(descriptions) != set(REQUIRED_CHECKS) | set(REQUIRED_REVIEWS) | {'C09'}
             or any(not isinstance(v, str) or not v.strip() for v in descriptions.values())):
         raise ValueError('Missing live-gate requirement definition')
     inventory = profile.get('source_inventory')
@@ -51,7 +59,8 @@ def profile_binding(tag, root=ROOT, verify_inventory=False):
     if verify_inventory and inventory != source_inventory(root):
         raise ValueError('Candidate modules changed; review a new live-gate profile')
     return dict(id=identifier, sha256=digest(profile), required_checks=list(REQUIRED_CHECKS),
-                source_inventory_sha256=digest(inventory))
+                source_inventory_sha256=digest(inventory), required_reviews=list(REQUIRED_REVIEWS),
+                excluded_scopes=dict(EXCLUDED_SCOPES))
 
 
 def validate_binding(tag, binding, root=ROOT):

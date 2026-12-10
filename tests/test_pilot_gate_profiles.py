@@ -18,7 +18,7 @@ def rejects(fn):
     return False
 
 actual=gates.profile_binding('v0.44.0',verify_inventory=True)
-check('full versioned profile includes all sixty roadmap and eight cross-cutting gates',len(actual['required_checks'])==68)
+check('profile separates 66 live gates, one review and unsupported scopes',len(actual['required_checks'])==66 and actual['required_reviews']==['E12'] and set(actual['excluded_scopes'])=={'C09','D10.Routes'})
 check('unknown release version has no foundation fallback',rejects(lambda:gates.profile_binding('v0.44.1')))
 check('missing manifest profile rejected',rejects(lambda:gates.validate_binding('v0.44.0',None)))
 profile=json.loads((gates.ROOT/'docs/release-gates/roadmap-0.44-v1.json').read_text())

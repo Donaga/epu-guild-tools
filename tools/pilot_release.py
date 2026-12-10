@@ -84,7 +84,13 @@ def validate_evidence(evidence, manifest, manifest_record):
     recorded = dt.datetime.fromisoformat(evidence.get('recorded_at', ''))
     require(recorded.tzinfo is not None and recorded <= dt.datetime.now(dt.timezone.utc), 'Invalid evidence time')
     checks = evidence.get('live_checks')
-    require(isinstance(checks, dict) and all(checks.get(k) == 'PASS' for k in required_checks), 'E06 live checks must all PASS')
+    require(isinstance(checks, dict) and set(checks) == set(required_checks)
+            and all(checks.get(k) == 'PASS' for k in required_checks), 'Required scoped live checks must all PASS')
+    reviews = evidence.get('review_checks')
+    required_reviews = manifest['gate_profile']['required_reviews']
+    require(isinstance(reviews, dict) and set(reviews) == set(required_reviews)
+            and all(reviews.get(k) == 'REVIEWED' for k in required_reviews), 'Documentary reviews must be recorded separately')
+    require(evidence.get('excluded_scopes') == manifest['gate_profile']['excluded_scopes'], 'Excluded or blocked scope must remain explicit')
 
 
 def attach(api, tag, source, directory):
