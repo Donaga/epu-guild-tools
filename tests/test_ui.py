@@ -363,6 +363,7 @@ tick_until(lambda: F.ev('#__ns.RecipeIndex()') == 2 and F.ev('__ns.IsDesignated(
 check("late joiner gets recipes and guild crafters", F.ev('#__ns.RecipeIndex()') == 2 and F.ev('__ns.IsDesignated("Tyler Baker", "Tailoring")') == True)
 
 # ===================== 0.7.0 crafting features =====================
+for c in clients.values(): c.ex("GetBuildInfo=function() return '1.60.1','60001','synthetic',16001 end;WOW_PROJECT_ID=1;GetTradeSkillNumMade=function() return 1,1 end")
 # Tyler rescans: Linen Bag is orange for him, the bolt is gray; reagents come along.
 B.ex('__TS = { { "Cloth", "header" }, { "Bolt of Linen Cloth", "trivial", 2996 }, { "Linen Bag", "optimal", 30001 }, { "BoP Robe", "easy", 30002 } }')
 B.ex('__TSR = { [2] = { {2589, 2} }, [3] = { {2996, 3}, {2589, 1} } }')

@@ -53,20 +53,22 @@ function ns.ProjectProgress(p)
   return done,total
 end
 function ns.ProjectMaterials(p)
-  local g=ns.PlanningStore(); local need={}
+  local g=ns.PlanningStore(); local need,unknown={},{}
   for _,task in ipairs(p.tasks) do
     local r=g.requests[task.rid]
     if r and r.status~="cancelled" and r.status~="rejected" and r.status~="filled" then
       if not r.crafter and r.item then need[r.item]=(need[r.item] or 0)+ns.Remaining(r)
-      else for _,m in ipairs(ns.MatsFor(task.key)) do need[m.id]=(need[m.id] or 0)+m.n*ns.Remaining(r) end end
+      else local plan=ns.CraftMaterialPlan(r);if not plan.known then unknown[#unknown+1]={id=task.rid,reason=plan.reason} else for _,m in ipairs(plan.materials) do need[m.id]=(need[m.id] or 0)+m.n end end end
     end
   end
-  return need
+  return need,unknown
 end
 function ns.StockProject(id)
   local g=ns.PlanningStore(); local p=g and g.projects[id]
   if not p or not ns.IsTrusted(ns.me) then return end
-  for item,qty in pairs(ns.ProjectMaterials(p)) do
+  local materials,unknown=ns.ProjectMaterials(p)
+  if #unknown>0 then return ns.Print("Project material totals are unknown: "..unknown[1].reason.." No needs policy was changed.") end
+  for item,qty in pairs(materials) do
     local old=ns.NeedEntry(g.needs.list[item])
     if qty>old then ns.SetNeed(item,qty) end
   end

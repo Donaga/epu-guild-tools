@@ -74,6 +74,7 @@ check('deeply nested data rejected safely', A.ev('(function() return pcall(__ns.
 
 # New features use the same authenticated, persistent sync as existing records.
 A.ex("__ns.G().recipes['Tyler Baker']={t=__now,profs={Tailoring={items={30001},rank=150}}}; __ns.recipeIndex=nil; __ns.G().mats['item:30001']={t=__now,r={2589,6}}")
+fixed_output_fixture(A,'Tyler Baker','Tailoring','item:30001',{2589:6})
 pid=A.ev('__ns.CreateProject("Bags for recruits","Two bags for new members")')
 check('officer creates a crafting project', pid is not None)
 check('member cannot create a project', B.ev('__ns.CreateProject("Fake","")') is None)

@@ -1496,23 +1496,24 @@ Views.shopping = {
     bar.export.disabledTip = "Load Auctionator to send your shopping list to it."
   end,
   rows = function(g, q)
-    local out = {}
-    for _, r in ipairs(ns.ShoppingList()) do
+    local out = {};local shopping,unknown=ns.ShoppingList()
+    for _, r in ipairs(shopping) do
       local name = ns.ItemName(r.id, true)
       if Match(q, name) then
         local id = r.id
         out[#out + 1] = {
           key = "item:" .. id, item = id, icon = ns.ItemIcon(id), qcolor = QColor(Quality(id)), titleColor = QColor(Quality(id)),
-          title = name, sub = "need " .. r.need .. "  ·  approved requests " .. r.req,
+          title = name, sub = "need "..r.need.." · known approved requests "..r.req..(r.uncertain and " · known minimum only; other craft demand UNKNOWN" or ""),
           stock=tostring(r.have), right=tostring(r.buy), rightColor=C.gold,
           onClick = function() UI:OpenDetails("item", id) end,
         }
       end
     end
+    if #unknown>0 then table.insert(out,1,{key="shopping-unknown",title="Additional craft material demand UNKNOWN",sub=unknown[1].reason,titleColor=C.gold}) end
     if #out>0 then table.insert(out,1,{key="shopping-columns",title="Item",stock="On hand",right="To buy",titleColor=C.muted,rightColor=C.muted}) end
     return out
   end,
-  footer = function() return ns.HasAuctionator() and "Shortfalls plus approved requests the bank can't cover." or "Install Auctionator to send this list to the auction house." end,
+  footer = function() local _,unknown=ns.ShoppingList();if #unknown>0 then return "Listed quantities are known minimums only. Review recipe evidence; rescan missing/outdated sources or arrange unsupported inputs manually." end;return ns.HasAuctionator() and "Shortfalls plus verified approved request materials." or "Install Auctionator to send this list to the auction house." end,
   empty = "Nothing to buy. Every need is stocked and every approved request is covered.",
 }
 
@@ -1665,6 +1666,7 @@ Views.bank = {
     if UI.state.bank.mode == 'sort' then return UI.BankSortRows(q) end
     if UI.state.bank.mode == 'stv' then return UI.StvRows(q) end
     local st = UI.state.bank
+    local readStock=ns.BankRequestReader()
     local totals, holders = {}, {}
     for id in pairs(ns.BankCatalog()) do totals[id]=0 end
     for alt, s in pairs(g.bank) do
@@ -1717,7 +1719,7 @@ Views.bank = {
         local okc, cat = pcall(ns.ItemCategory, id)
         cat = (okc and type(cat) == "string") and cat or "Other"
         local stock=st.stock or 'all'
-        local held,asked,free=ns.BankRequestStock(id)
+        local held,asked,free,uncertainty=readStock(id)
         local stockMatch=stock=='all' or (stock=='stocked' and held>0) or (stock=='available' and free>0) or (stock=='restock' and (held==0 or asked>held))
         local _, _, quality, ilvl = GetItemInfo(id)
         local wanted=st.quality
@@ -1730,6 +1732,7 @@ Views.bank = {
           local function Row(placeN, placeTab)
             local misplaced = MisplacedText(id, placeTab or (onlyPlace and onlyPlace.kind == "tab" and onlyPlace.order) or nil)
             local subs = {}
+            if #uncertainty>0 then subs[#subs+1]="Available quantity unknown: craft output evidence missing" end
             if c==0 then subs[#subs + 1] = "Out of stock · requests wait for restock" elseif asked>0 then subs[#subs + 1] = asked.." requested" end
             if several and not placeTab and c > 0 then subs[#subs + 1] = PlaceText(id) end
             if misplaced then subs[#subs + 1] = misplaced end
@@ -1737,7 +1740,7 @@ Views.bank = {
             return {
               key = "item:" .. id .. (placeTab and (":" .. placeTab) or ""), item = id, icon = ns.ItemIcon(id), qcolor = QColor(Quality(id)), titleColor = QColor(Quality(id)),
               title = name, sub = #subs > 0 and table.concat(subs, "  ·  ") or nil,
-              stock=tostring(n), right=tostring(free), rightColor=free>0 and C.green or C.muted, count=n, sort=name,
+              stock=tostring(n), right=#uncertainty>0 and "Unknown" or tostring(free), rightColor=#uncertainty>0 and C.gold or free>0 and C.green or C.muted, count=n, sort=name,
               quality=quality or 1, ilvl=tonumber(ilvl) or 0, cat=cat, catOrder=order[cat] or 99,
               onClick = function() UI:OpenDetails("item", id) end,
             }
@@ -1912,6 +1915,7 @@ function UI.StvRows(q)
     local status = c.done and "|cff4ade80you've finished this chapter|r"
       or ((c.sets > 0 and (c.sets .. " full set" .. (c.sets == 1 and "" or "s") .. " in the bank") or "no full set in the bank")
       .. (#c.short > 0 and ("  ·  short on page" .. (#c.short > 1 and "s " or " ") .. table.concat(c.short, ", ")) or ""))
+    if c.availabilityUnknown and not c.done then status="Available sets UNKNOWN: approved craft output evidence missing" end
     out[#out + 1] = { key = "cat:stv" .. i, title = "|cfff2c14e" .. c.name .. "|r  ·  pages " .. table.concat(nums, ", "), sub = status,
       right = c.done and "Done" or nil, onClick = function() UI:OpenDetails("stvchapter", i) end }
     for _, p in ipairs(c.pages) do
@@ -1924,7 +1928,7 @@ function UI.StvRows(q)
         elseif p.missing then parts[#parts + 1] = "|cffffb347you need this|r" end
         out[#out + 1] = { key = "stv:" .. p.page, item = p.item, icon = ns.ItemIcon(p.item),
           titleColor = p.held > 0 and QColor(1) or C.muted, title = name, sub = table.concat(parts, "  ·  "),
-          right = tostring(p.free), onClick = function() UI:OpenDetails("stvchapter", i) end }
+          right = p.availabilityUnknown and "Unknown" or tostring(p.free), onClick = function() UI:OpenDetails("stvchapter", i) end }
       end
     end
   end
@@ -2003,8 +2007,8 @@ Views.requests = {
         if r.to and r.to ~= r.who then table.insert(parts, 1, "|cfff2c14eMail to " .. r.to .. "|r") end
         parts[#parts + 1] = Ago(r.t)
         if not r.crafter then
-          local waiting=ns.RequestRestock(rid)
-          if waiting>0 then parts[#parts+1]='|cfff2c14eAwaiting restock: '..waiting..'|r' end
+          local waiting,why=ns.RequestRestock(rid)
+          if waiting==nil then parts[#parts+1]="Available quantity unknown: "..(why or "craft output evidence missing") elseif waiting>0 then parts[#parts+1]='|cfff2c14eAwaiting restock: '..waiting..'|r' end
         end
         if r.via == "discord" then parts[#parts + 1] = "|cff8b9cffDiscord|r" end
         if r.status == "rejected" and r.reason and r.reason ~= "" then parts[#parts + 1] = "|cffff6b6b" .. r.reason .. "|r"
@@ -3762,20 +3766,24 @@ end
 -- Details content
 ---------------------------------------------------------------------------
 -- Reagent lines for a recipe: icon, name x count, how many the bank has.
-local function MatsLines(key, times)
-  local mats = ns.MatsFor(key)
-  if #mats == 0 then
-    det:Text("Materials: not shared yet (the crafter's addon sends them when they open their profession window).", C.muted)
-    return mats
+local function MatsLines(key,times,crafter,request)
+  local mats,plan
+  if crafter then
+    local output=tonumber(key:match("^item:(%d+)$"));local spell=key:match("^spell:(.+)$")
+    plan=ns.CraftMaterialPlan(request or {key=key,crafter=crafter,item=output,spell=spell,qty=times or 1})
+    if not plan.known then det:Text("Exact material quantities UNKNOWN: "..plan.reason,C.gold);return {} end
+    mats=plan.materials
+    det:Text(plan.units.." remaining "..plan.unit.." → "..plan.crafts.." fresh crafts at observed yield "..plan.yield.." ("..plan.extra.." extra output).",C.muted)
+    det:Text("Recipe observation "..Ago(plan.observedAt).." · "..plan.crafter.." / "..plan.profession..". "..plan.caution,C.muted)
+  else
+    local evidence,why=ns.CommonRecipeOutput(key)
+    if not evidence then det:Text("Paired materials/output evidence unavailable: "..(why or "choose a specific crafter"),C.gold);return {} end
+    mats=evidence.perCraft;det:Text("Observed ingredients per craft ("..evidence.quantity.." "..evidence.unit.." per craft).",C.muted)
   end
-  det:Text(times and times > 1 and ("Materials for " .. times .. ":") or "Materials:", C.muted)
-  for _, m in ipairs(mats) do
-    local need = m.n * (times or 1)
-    local bank = ns.BankCount(m.id)
-    local col = (bank >= need) and "|cff4ade80" or "|cff7e8590"
-    det:Text("|T" .. (ns.ItemIcon(m.id) or "") .. ":14:14|t " .. ns.ItemName(m.id, true) .. " x" .. need
-      .. "   " .. col .. "bank " .. bank .. "|r")
-    det.y = det.y + 4
+  for _,m in ipairs(mats) do
+    local bank=ns.BankCount(m.id)
+    det:Text("|T"..(ns.ItemIcon(m.id) or "")..":14:14|t "..ns.ItemName(m.id,true).." x"..m.n.."   bank "..bank,bank>=m.n and C.green or C.muted)
+    det.y=det.y+4
   end
   return mats
 end
@@ -3896,7 +3904,9 @@ function UI:FillDetails()
     end
     if p.recipient then det:Text("Starter kit for "..p.recipient,C.gold) end
     det:Section("Materials and bank supplies")
-    for item,n in pairs(ns.ProjectMaterials(p)) do det:Text(ns.ItemName(item,true).." x"..n.." (bank: "..ns.BankCount(item)..")") end
+    local materials,unknown=ns.ProjectMaterials(p)
+    for item,n in pairs(materials) do det:Text(ns.ItemName(item,true).." x"..n.." (bank: "..ns.BankCount(item)..")") end
+    for _,missing in ipairs(unknown) do det:Text("Additional project materials UNKNOWN: "..missing.reason,C.gold) end
     if officer then
       det:Buttons({{"Archive project",function() ns.ArchiveProject(key); UI:CloseDetails() end}})
     end
@@ -3964,7 +3974,7 @@ function UI:FillDetails()
     if r.note and r.note ~= "" then det:Text("Note: " .. r.note) end
     if r.status == "rejected" and r.reason and r.reason ~= "" then det:Text("Reason: " .. r.reason, C.red) end
     det:Gap()
-    MatsLines(r.key, r.qty)
+    MatsLines(r.key,ns.Remaining(r),r.crafter,r)
     det:Gap()
     local iCraft, own = r.crafter == ns.me, r.who == ns.me
     local pending = (r.status == "pending" or r.status == "open")
@@ -3983,8 +3993,9 @@ function UI:FillDetails()
       end
     end
     if ns.IsActiveRequest(r) and ((own and r.mats == "me") or (bankOfficer and r.mats == "bank")) then
-      det:Buttons({ { "Mail materials to " .. (r.crafter:match("^(%S+)") or r.crafter), function() ns.MailCraftMats(key) end,
-        tip = "With a mailbox open: attaches the materials for " .. r.qty .. " from your bags." } })
+      local materialReview=ns.CraftMaterialReview(key)
+      det:Buttons({ { "Mail materials to " .. (r.crafter:match("^(%S+)") or r.crafter), function() ns.MailCraftMats(key,materialReview) end,
+        tip = "Requires matching observed output evidence. Reviews a fresh-craft material calculation for the remaining output; existing work/material supplies are unknown." } })
     end
     if own and ns.IsActiveRequest(r) then
       det:Buttons({ { "Cancel request", function() ns.EditRequest(key, { status = "cancelled" }) end } })
@@ -4223,7 +4234,7 @@ function UI:FillDetails()
       end, tip = "Which of your characters gets it" } })
     end
     det:Gap()
-    MatsLines(rkey, ask.qty)
+    MatsLines(rkey,ask.qty,crafter)
     det:Gap()
     det:Buttons({ { "Send request", function()
       local rid = ns.NewCraftRequest(rkey, crafter, ask.qty, ask.mats, ask.note, chars[ask.forIndex])
@@ -4291,8 +4302,8 @@ function UI:FillDetails()
     if r.by and r.status ~= "pending" then det:Text("Last changed by " .. r.by .. " " .. Ago(r.u), C.muted) end
     det:Text("In bank: " .. ns.BankCount(r.item) .. "   You carry: " .. ns.ItemCount(r.item), C.muted)
     det:StockEvidence(r.item)
-    local waiting=ns.RequestRestock(key)
-    if waiting>0 then det:Text('Awaiting restock: '..waiting..' of the remaining '..ns.Remaining(r)..'. Stock is based on the latest shared bank snapshot.',C.gold) end
+    local waiting,why=ns.RequestRestock(key)
+    if waiting==nil then det:Text("Restock quantity UNKNOWN: "..(why or "craft output evidence missing"),C.gold) elseif waiting>0 then det:Text('Awaiting restock: '..waiting..' of the remaining '..ns.Remaining(r)..'. Stock is based on the latest shared bank snapshot.',C.gold) end
     det:Gap()
     local own, pending = (r.who == ns.me), (r.status == "pending" or r.status == "open")
     local canEdit = bankOfficer or (own and pending)
@@ -4429,7 +4440,7 @@ function UI:FillDetails()
         end
       end
       if #toggles == 0 then
-        det:Text("The bank has no free copies of these pages yet.", C.muted)
+        det:Text(c.availabilityUnknown and "Available copies are UNKNOWN because approved craft source evidence is missing." or "The bank has no free copies of these pages yet.",C.muted)
       else
         det:Buttons(toggles)
         local chosen = {}
@@ -4594,11 +4605,11 @@ function UI:FillDetails()
     for _, p in ipairs(places) do
       if p.items[key] then holders[#holders + 1] = p.label .. ": " .. p.items[key] end
     end
-    local held, asked, free=ns.BankRequestStock(key)
+    local held, asked, free,uncertainty=ns.BankRequestStock(key)
     local icon=ns.ItemIcon(key)
     det:Reset(icon, Quality(key), ns.ItemName(key, true), ns.ItemCategory(key))
     local reserved=held-free
-    det:ShowItemSummary(icon, free, held, reserved)
+    if #uncertainty>0 then det:Text(held.." recorded in bank; available/reserved quantities UNKNOWN because approved craft output evidence is missing.",C.gold) else det:ShowItemSummary(icon,free,held,reserved) end
     if asked>reserved then det:Text((asked-reserved).." requested beyond current stock", C.muted) end
     det:StockEvidence(key)
     det:Buttons({{"Availability details",function() UI:OpenDetails("itemledger",key) end}})
