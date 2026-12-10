@@ -139,7 +139,12 @@ def read_report(guild,helper,entry,now=None):
             if payload is not None:found.append((packet,payload))
         except (OSError,ValueError,TypeError,KeyError,RecursionError):continue
     if not found:return None
-    packet,payload=max(found,key=lambda row:row[0]['sequence'])
-    if not payload['enabled']:return dict(status='WITHDRAWN')
+    highest=max(packet['sequence'] for packet,payload in found)
+    latest=[(packet,payload) for packet,payload in found if packet['sequence']==highest]
+    # Provider enumeration is not authority. Equal-sequence withdrawal always
+    # suppresses an enabled copy; divergent enabled copies stay unknown.
+    if any(not payload['enabled'] for packet,payload in latest):return dict(status='WITHDRAWN')
+    if len({bridge.canonical(packet) for packet,payload in latest})!=1:return None
+    packet,payload=latest[0]
     return dict(status='HELPER_REPORTED',version=payload['helper_version'],observed_at=packet['issued'],
                 age=int(now-packet['issued']),observations=dict(payload['observations']))
