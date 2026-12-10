@@ -1,4 +1,4 @@
--- Explicit owner-authenticated D.supply v1. Promises are never stock deductions.
+-- Explicit sender-authenticated D.supply v1. Promises are never stock deductions.
 local _,ns=...
 local DAY=86400
 local issued=setmetatable({},{__mode='k'})
@@ -111,7 +111,7 @@ local function Publish(kind,id,r,target)
     return current==s and key==guild and ns.me==actor and ns.cdb==character and current[kind][id]==r
       and Member(actor) and (not target or Member(target)) and (kind=='p' or ns.IsBankTrusted(actor)) and not current.conflicts[kind..id]
   end)~=false
-  return queued,queued and 'Saved; addon delivery queued, not acknowledged.' or 'Saved locally; sharing unavailable. Use Share my records.'
+  return queued,queued and 'Saved; addon delivery queued, not acknowledged.' or 'Saved locally; sharing unavailable. Use Share eligible records.'
 end
 -- Pledges repair only from their own current character. Current officers may
 -- attest and relay immutable contract/receipt evidence, never another pledge.

@@ -110,5 +110,3 @@ ok('demoted officer cannot relay cached authority records','#captured==0',P)
 ok('no source runtime errors','(__errors or 0)==0')
 ok('no recipient runtime errors','(__errors or 0)==0',B)
 sys.exit(1 if check.failed else 0)
-
-
