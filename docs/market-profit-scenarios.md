@@ -24,3 +24,11 @@ The model assumes **all output sells after the specified number of failed whole-
 Missing fees, prices, deposits needed for relist losses or material quotes stay unavailable. Zero fees/costs/prices/deposits are valid; zero-cost ROI stays unavailable instead of infinity. Non-finite inputs and unsafe integer magnitudes never become profit. Inputs are not mutated.
 
 Automated tests cover fee rounding/minimal break-even thresholds, owned-material valuation versus cash, unknown and zero inputs, explicit loss cases, vendor-only discounts, duplicate ingredient cash adjustments and real recipe/material-plan wiring. Live fee validation and user-facing controls remain NOT RUN/unimplemented. This is **partial D05**, not a completed market-fee integration.
+
+## Explicit player controls (candidate)
+
+A separate `Profit scenario` window is now reachable from a selected craft's market detail. It snapshots the current craft/ingredient plan, accepts explicit fee %, whole-batch deposit in copper, failed whole-batch listing count, unit sale-price assumption and additional vendor-reference discount. Fee/deposit start blank; changing selected snapshot clears previous assumptions. Fields are session-only. Calculate never purchases/crafts, changes rankings, changes the main batch or saves spending settings.
+
+The result scrolls and distinguishes all-material economic profit, missing-material cash surplus, break-even unit prices and relist cash requirements. Non-numeric and non-whole assumptions cannot become a profit claim. Quotes remain snapshot evidence, fee/deposit mechanics remain explicit unverified assumptions, and no sales forecast is claimed. Fourteen actual-control/snapshot-isolation tests pass. Live fee/source and layout validation remain NOT RUN.
+
+Final local validation for the integrated controls: full suite **3,075 checks passed in 100 seconds** on the market-only candidate stack. This branch is based on D01/D02/D05, not the separate foundation/UI candidate stack. Fourteen control tests and the existing 182 market tests passed. Host/client visual and fee verification remain NOT RUN.

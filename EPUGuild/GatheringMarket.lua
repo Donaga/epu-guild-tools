@@ -1401,6 +1401,8 @@ RenderDetail = function()
   frame.detailScroll:SetShown(craftMode)
   local routable = ns.GatheringRouteProfession(row.gatherProfession)
   frame.startTarget:SetShown(routable)
+  frame.scenario:SetShown(craftMode and row.recipe~=nil)
+  frame.detailScroll:SetPoint("BOTTOMRIGHT",-20,craftMode and 58 or 29)
   frame.markTarget:SetShown(routable)
   frame.yieldLabel:SetShown(not craftMode)
   frame.yieldInput:SetShown(not craftMode)
@@ -1450,6 +1452,8 @@ RenderDetail = function()
     frame.zonePreview:SetShown(count>0 and ns.UI:GetHeight()>=480)
     return
   end
+  frame.scenario:Show()
+  frame.detailScroll:SetPoint("BOTTOMRIGHT",-20,58)
   local crafts = math.min(999, math.max(1, math.floor(tonumber(frame.crafts:GetText()) or 1)))
   frame.detailScroll:SetPoint("TOPLEFT",frame.detailText,"BOTTOMLEFT",0,-6)
   local plan = ns.CraftingMaterialPlan(activeSource.key, row, crafts, frame.professions)
@@ -1758,6 +1762,13 @@ local function Create(parent, footer, sectionTabs)
     button:SetScript("OnClick", click)
     return button
   end
+  frame.scenario=DetailButton("Profit scenario",120,"BOTTOMLEFT",0,28,function()
+    local row=frame.selected
+    if not row or not craftMode or not row.recipe then return end
+    local crafts=math.min(999,math.max(1,math.floor(tonumber(frame.crafts:GetText()) or 1)))
+    local plan=ns.CraftingMaterialPlan(activeSource.key,row,crafts,frame.professions)
+    ns.OpenMarketProfitScenario(row,crafts,plan)
+  end)
   frame.startTarget = DetailButton("Start route", 128, "TOPLEFT", 0, -181, function()
     if ns.GatheringRouteCommand("start", frame.selected.item, frame.selected.gatherProfession) then ns.UI:Hide() end
   end,"accent")
