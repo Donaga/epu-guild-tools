@@ -10,7 +10,13 @@ local function Duration(n)
   if n>=3600 then return string.format("%dh %dm",math.floor(n/3600),math.floor(n%3600/60)) end
   return string.format("%dm %ds",math.floor(n/60),math.floor(n%60))
 end
-local function Realm() local r=GetRealmName and GetRealmName();return ns.IsReadableString(r) and r or "Unknown realm" end
+local function Scope()
+  if ns.GetXPHistoryScope then return ns.GetXPHistoryScope() end
+  local r=GetRealmName and GetRealmName()
+  if ns.IsReadableString(r) and r~="" then return r,r,true end
+  return "","Unknown scope",false
+end
+local function Realm() local key=Scope();return key end
 local function Preferences()
   local d=ns.cdb and ns.cdb.xpHistoryView
   return type(d)=="table" and d.version==1 and d or {}
@@ -20,8 +26,9 @@ local function Save(self)
   ns.cdb.xpHistoryView={version=1,period=self.period,all=self.all==true}
 end
 local function Context(self)
-  if self.who~=ns.me or self.character~=ns.cdb or self.realm~=Realm() then
-    local p=Preferences();self.who,self.character,self.realm=ns.me,ns.cdb,Realm()
+  local key,label=Scope();self.scopeLabel=label
+  if self.who~=ns.me or self.character~=ns.cdb or self.realm~=key then
+    local p=Preferences();self.who,self.character,self.realm=ns.me,ns.cdb,key
     self.period=(p.period=="day" or p.period=="week" or p.period=="month") and p.period or "week"
     self.all=p.all==true;self.page=0;self.selected=nil
   end
@@ -62,8 +69,10 @@ function ns.OpenXPHistory()
       Context(self);local pool=self.pool;pool:ReleaseAll()
       local C=ns.InterfaceColors;local y=-4
       local function Text(s,color,size,tag)
-        local f=pool:Font(size or 12,color or C.text,tag);f:SetPoint("TOPLEFT",0,y);f:SetWidth(660);f:SetText(s)
-        y=y-math.max(22,f:GetStringHeight()+8);return f
+        local f=pool:Font(size or 12,color or C.text,tag);f:SetPoint("TOPLEFT",0,y);f:SetWidth(660);f:SetHeight(0)
+        f:SetWordWrap(true);f:SetNonSpaceWrap(true);f:SetJustifyV("TOP");f:SetText(s)
+        local h=math.max(14,math.ceil(f:GetStringHeight() or 14));f:SetHeight(h)
+        y=y-math.max(22,h+8);return f
       end
       local function Row(items)
         local x=0
@@ -82,14 +91,14 @@ function ns.OpenXPHistory()
       Row({{"Daily",70,function() self.period="day";self.page=0;self.selected=nil end,self.period=="day"},
         {"Weekly",76,function() self.period="week";self.page=0;self.selected=nil end,self.period=="week"},
         {"Monthly",80,function() self.period="month";self.page=0;self.selected=nil end,self.period=="month"},
-        {self.all and "All alts (realm)" or "This character",142,function() self.all=not self.all;self.page=0;self.selected=nil end},
-        {"Gold tracker",104,function() if ns.OpenGoldTracker then ns.OpenGoldTracker() end end}})
+        {self.all and (self.realm:match("^@region:") and "All alts (region)" or self.realm=="" and "All alts (scope)" or "All alts (realm)") or "This character",142,function() self.all=not self.all;self.page=0;self.selected=nil end},
+        {"Gold tracker",104,function() if ns.OpenGoldTracker then ns.OpenGoldTracker();if _G.EPUGuildGoldTracker and _G.EPUGuildGoldTracker:IsShown() then self:Hide() end end end}})
       local trend=ns.GetXPTrend(self.period,self.page,not self.all)
       self.page=trend.page or self.page;local bins=trend.buckets or {}
       Row({{"Previous period",132,function() self.page=math.min(10000,self.page+1);self.selected=nil end,false,trend.canOlder~=false},
         {"Next period",110,function() self.page=math.max(0,self.page-1);self.selected=nil end,false,self.page>0},
         {"Current period",124,function() self.page=0;self.selected=nil end}})
-      Text(self.realm.." - "..(self.all and "all locally recorded characters" or (ns.me or "Current character")),C.gold)
+      Text((self.scopeLabel or "Unknown scope").." - "..(self.all and "all locally recorded characters" or (ns.me or "Current character")),C.gold)
       Text(date("%Y-%m-%d %H:%M",trend.start).." to "..date("%Y-%m-%d %H:%M",trend.finish).." (computer local time)",C.muted,11)
       local summary=ns.GetXPSummary(trend.start,trend.finish,not self.all)
       if summary.available==false then
@@ -102,12 +111,18 @@ function ns.OpenXPHistory()
       Text("This login, current character: "..Number(session.xp).." XP / "..Duration(session.seconds).."; "..Number(session.rate).." XP/hr; level ETA "..Duration(session.eta),C.muted,11)
       if session.coverage then Text(session.coverage,C.muted,11) end
       if summary.coverage then Text(summary.coverage,C.muted,11) end
+      if self.realm~="" and ns.GetXPUnscopedSummary then
+        local unknown=ns.GetXPUnscopedSummary(0,nil,not self.all)
+        if unknown.available~=false and (unknown.total or 0)>0 then
+          Text(Number(unknown.total).." earlier XP has no verified region/realm. It remains saved separately and is not added to these totals.",C.gold,11)
+        end
+      end
       if summary.coarse or trend.coarse then Text("Older summaries retain totals and sources; unavailable hourly detail is not reconstructed.",C.gold,11) end
       Text("XP by source - hover or click a column for exact recorded amounts",C.gold)
       local box,inner=pool:Frame("xp-chart");box:SetSize(660,170);box:SetPoint("TOPLEFT",0,y)
       local bg=inner:Texture("BACKGROUND","bg");bg:SetAllPoints(box);bg:SetTexture("Interface\\BUTTONS\\WHITE8X8");bg:SetVertexColor(.06,.08,.11,1)
-      local max=1;for _,b in ipairs(bins) do if b.available~=false then max=math.max(max,b.total or 0) end end
-      local count=math.max(1,#bins);local width=600/count;local base=140
+      local max=10;for _,b in ipairs(bins) do if b.available~=false then max=math.max(max,b.total or 0) end end
+      local count=math.max(1,#bins);local width=600/count;local base=140;local labels={};local measure=inner:Font(10,C.muted,"date-measure");measure:SetWordWrap(false)
       for i,b in ipairs(bins) do
         local x=50+(i-1)*width;local h=0
         if b.available~=false then
@@ -128,9 +143,20 @@ function ns.OpenXPHistory()
           self.selected=w.xpBucket.start;self:Refresh()
         end)
         if count<=7 or i==1 or i==count or i%5==0 then
-          local f=inner:Font(10,C.muted,"x-label");f:SetPoint("TOPLEFT",box,"TOPLEFT",x,-145);f:SetWidth(width*2);f:SetText(b.label or date("%d",b.start))
+          local label=b.label or date("%d",b.start);measure:SetText(label)
+          local size=math.min(600,math.ceil(measure:GetStringWidth())+2)
+          local left=math.max(50,math.min(650-size,x+width/2-size/2))
+          if i==count then
+            while #labels>0 and labels[#labels].right+6>left do table.remove(labels) end
+          end
+          if #labels==0 or labels[#labels].right+6<=left then labels[#labels+1]={left=left,right=left+size,text=label} end
         end
         if b.available==false then local f=inner:Font(10,C.muted,"unknown");f:SetPoint("TOPLEFT",box,"TOPLEFT",x,-122);f:SetText("?") end
+      end
+      measure:Hide()
+      for _,label in ipairs(labels) do
+        local f=inner:Font(10,C.muted,"x-label");f:SetWordWrap(false);f:SetPoint("TOPLEFT",box,"TOPLEFT",label.left,-145)
+        f:SetWidth(label.right-label.left);f:SetText(label.text);f.xpPlotLeft=label.left;f.xpPlotRight=label.right
       end
       for i=0,2 do local f=inner:Font(10,C.muted,"y-label");f:SetPoint("TOPLEFT",box,"TOPLEFT",1,-base+i*58);f:SetText(Number(max*i/2)) end
       y=y-180

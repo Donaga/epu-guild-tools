@@ -2,8 +2,8 @@ EPU Guild Tools updater
 =======================
 
 Current role-based install/support guide:
-https://github.com/Donaga/epu-guild-tools/blob/feat/xp-history/docs/install-and-support.md
-Stable: 0.43.3 (checked 2026-12-10). The 0.45.0 roadmap build is unreleased.
+https://github.com/Donaga/epu-guild-tools/blob/fix/xp-pilot-layout/docs/install-and-support.md
+Stable: 0.43.3 (checked 2026-12-10). The 0.45.1 roadmap build is unreleased.
 The addon updater is separate from EPU-Sync-Helper.exe.
 
 Tip: the easiest way to get and update the addon is now the CurseForge app:
@@ -35,4 +35,6 @@ in a sibling .EPUGuild-backup-* folder. If recovery is needed, close WoW and the
 companion before restoring that folder as EPUGuild. Old backup folders can be
 removed once the new version has been checked in game.
 
-0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.0 XP history candidate in this checkout is not published and is not part of that pilot.
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.45.1 XP history candidate in this checkout is not published and is not part of that pilot.
+
+The 0.45.0 pilot is already published; this checkout contains its 0.45.1 follow-up candidate.
