@@ -18,6 +18,7 @@ local MINING_NODES = {
 }
 local STONE_ORE = {[2835] = 2770, [2836] = 2771, [2838] = 2772, [7912] = 3858, [12365] = 10620}
 local ARRIVAL = 12
+local AVOID_RADIUS, STUCK_SECONDS = 100, 30
 local route, hud
 
 function ns.GatheringRouteProfession(id)
@@ -240,22 +241,38 @@ local function Offset(current, point, x, y)
 end
 
 local function Stop(message)
+  ns.GatheringSessionStop(message)
   route = nil
   if hud then hud:Hide() end
   if message then ns.Print(message) end
 end
 
+local function Avoided(current, point)
+  for _, region in ipairs(current.avoids) do
+    local dx, dy = Offset(current, point, region.x, region.y)
+    if dx * dx + dy * dy <= AVOID_RADIUS * AVOID_RADIUS then return true end
+  end
+  return false
+end
+
 local function Next(current, x, y)
   local nearest, distance
   for _, point in ipairs(current.points) do
-    if not point.visited then
+    if not point.visited and not point.skipped and not Avoided(current, point) then
       local dx, dy = Offset(current, point, x, y)
       local candidate = dx * dx + dy * dy
       if not nearest or candidate < distance then nearest, distance = point, candidate end
     end
   end
   current.target = nearest
-  if not nearest then Stop("Route complete.") end
+  current.bestDistance, current.progressAt = nil, nil
+  if not nearest then
+    local pending = false
+    for _, point in ipairs(current.points) do
+      if not point.visited and not point.skipped then pending = true end
+    end
+    if not pending then Stop("Route pass ended; arrival does not confirm a live node or harvest.") end
+  end
 end
 
 local function Advance(current, x, y)
@@ -267,22 +284,44 @@ end
 local function Update()
   local current = route
   if not current then return end
+  local session = ns.GatheringSessionSummary()
+  local measuring = session and session.active
+  hud.sessionToggle:SetText(measuring and "End session" or "Track session")
+  hud.sessionPhase:SetText("Phase: " .. (measuring and session.phase or "travel"))
+  hud.sessionText:SetText(measuring and string.format("Reported: %d units / %.0fs (all time)", session.units, session.seconds)
+    or "Optional session: manually report new units; Enter to add.")
   local x, y, map = Position()
   if map and map ~= current.map then return Stop("Route ended when you left the zone.") end
+  if not current.target then
+    hud.arrow:Hide()
+    hud.title:SetText("Remaining spots are avoided")
+    hud.progress:SetText("Clear avoids to continue, or Stop")
+    hud.advice:SetText("Avoid regions apply only to this route pass.")
+    return
+  end
   local facing = GetPlayerFacing and GetPlayerFacing()
   if not x or (issecretvalue and issecretvalue(facing)) or type(facing) ~= "number" then
     hud.arrow:Hide()
+    current.bestDistance, current.progressAt = nil, nil
     hud.title:SetText("Waiting for player position")
+    hud.advice:SetText("Position or facing unavailable; progress cannot be assessed.")
     return
   end
   local dx, dy = Offset(current, current.target, x, y)
   local distance = math.sqrt(dx * dx + dy * dy)
   if distance <= ARRIVAL then
     Advance(current, x, y)
-    if not route then return end
+    if not route or not current.target then return end
     dx, dy = Offset(current, current.target, x, y)
     distance = math.sqrt(dx * dx + dy * dy)
   end
+  local now = GetTime()
+  if not current.bestDistance or distance <= current.bestDistance - 5 then
+    current.bestDistance, current.progressAt = distance, now
+  end
+  hud.advice:SetText(now - current.progressAt >= STUCK_SECONDS
+    and "No closer for 30s. Check terrain; Skip, Avoid or Rejoin."
+    or "Recorded locations only; terrain and live nodes unknown.")
   local atan2 = math.atan2 or math.atan
   local angle = atan2(-dx, -dy) - facing
   local sin, cos = math.sin(angle), math.cos(angle)
@@ -293,12 +332,12 @@ local function Update()
   end
   hud.arrow:Show()
   hud.title:SetText(string.format("%s · %d yd", current.name, math.floor(distance + .5)))
-  hud.progress:SetText(string.format("Recorded spot %d of %d", current.visited + 1, #current.points))
+  hud.progress:SetText(string.format("Recorded spot %d of %d", current.visited + current.skipped + 1, #current.points))
 end
 
 local function MakeHUD()
   hud = CreateFrame("Frame", "EPUGuildRouteArrow", UIParent, "BackdropTemplate")
-  hud:SetSize(390, 53)
+  hud:SetSize(430, 173)
   hud:SetClampedToScreen(true)
   hud:SetMovable(true)
   hud:EnableMouse(true)
@@ -321,7 +360,7 @@ local function MakeHUD()
   end
   hud.arrow = CreateFrame("Frame", nil, hud)
   hud.arrow:SetSize(34, 34)
-  hud.arrow:SetPoint("LEFT", 8, 0)
+  hud.arrow:SetPoint("TOPLEFT", 8, -7)
   hud.strokes = {}
   for _, endpoint in ipairs({{0, -11}, {-8, 4}, {8, 4}}) do
     local line = hud.arrow:CreateLine(nil, "ARTWORK")
@@ -331,15 +370,56 @@ local function MakeHUD()
   end
   hud.title = ns.InterfaceFont(hud,14,{.95,.76,.31})
   hud.title:SetPoint("TOPLEFT", 49, -9)
+  hud.title:SetWidth(370)
+  hud.title:SetJustifyH("LEFT")
   hud.progress = ns.InterfaceFont(hud,12,{.64,.69,.76})
   hud.progress:SetPoint("TOPLEFT", 49, -29)
+  hud.advice = ns.InterfaceFont(hud,12,{.8,.8,.8})
+  hud.advice:SetPoint("TOPLEFT", 8, -48)
+  hud.advice:SetWidth(414)
+  hud.advice:SetJustifyH("LEFT")
   local function Button(label, width, offset, command)
     local button = ns.InterfaceButton(hud,label,width,23)
-    button:SetPoint("RIGHT", offset, 0)
+    button:SetPoint("TOPLEFT", offset, -81)
     button:SetScript("OnClick", function() ns.GatheringRouteCommand(command) end)
+    hud[command] = button
   end
-  Button("Next spot", 74, -61, "next")
-  Button("Stop", 51, -7, "stop")
+  Button("Skip", 49, 8, "skip")
+  Button("Avoid 100 yd", 102, 61, "avoid")
+  Button("Rejoin", 62, 167, "rejoin")
+  Button("Clear avoids", 104, 233, "clearavoids")
+  Button("Stop", 51, 341, "stop")
+  hud.sessionText = ns.InterfaceFont(hud,12,{.8,.8,.8})
+  hud.sessionText:SetPoint("TOPLEFT", 8, -112)
+  hud.sessionText:SetWidth(414)
+  hud.sessionText:SetJustifyH("LEFT")
+  local function SessionButton(key, label, width, x, callback)
+    local button = ns.InterfaceButton(hud,label,width,23)
+    button:SetPoint("BOTTOMLEFT", x, 8)
+    button:SetScript("OnClick", callback)
+    hud[key] = button
+  end
+  SessionButton("sessionToggle", "Track session", 107, 8, function()
+    local s = ns.GatheringSessionSummary()
+    ns.GatheringRouteCommand(s and s.active and "session stop" or "session start")
+  end)
+  SessionButton("sessionPhase", "Phase: travel", 125, 119, function()
+    local s = ns.GatheringSessionSummary()
+    local nextPhase = {travel = "gathering", gathering = "bags", bags = "contested", contested = "other", other = "travel"}
+    ns.GatheringRouteCommand("session phase " .. (s and nextPhase[s.phase] or "travel"))
+  end)
+  SessionButton("sessionReport", "Report", 60, 248, ns.GatheringSessionReport)
+  hud.sessionUnits = ns.InterfaceInput(hud,102,"",true)
+  hud.sessionUnits:SetSize(102, 23)
+  hud.sessionUnits:SetPoint("BOTTOMLEFT", 312, 8)
+  hud.sessionUnits:SetAutoFocus(false)
+  hud.sessionUnits:SetNumeric(true)
+  hud.sessionUnits:SetMaxLetters(6)
+  hud.sessionUnits:SetScript("OnEnterPressed", function(self)
+    local ok, message = ns.GatheringSessionUnits(tonumber(self:GetText()))
+    if ok then self:SetText(""); self:ClearFocus() else ns.Print(message) end
+    Update()
+  end)
   local elapsed = 0
   hud:SetScript("OnUpdate", function(_, delta)
     elapsed = elapsed + delta
@@ -351,20 +431,49 @@ end
 
 function ns.GatheringRouteCommand(action, item, profession)
   action = (action or ""):lower():match("^%s*(.-)%s*$")
+  local sessionAction, value = action:match("^session%s+(%S+)%s*(.-)$")
+  if sessionAction then
+    local ok, message
+    if sessionAction == "start" then
+      ok, message = ns.GatheringSessionStart(route and route.item, route and route.map)
+    elseif sessionAction == "stop" then ns.GatheringSessionStop(); ns.GatheringSessionReport(); ok = true
+    elseif sessionAction == "units" then ok, message = ns.GatheringSessionUnits(tonumber(value))
+    elseif sessionAction == "phase" then ok, message = ns.GatheringSessionPhase(value)
+    elseif sessionAction == "price" then ok, message = ns.GatheringSessionPrice(value)
+    elseif sessionAction == "report" then ns.GatheringSessionReport(); ok = true
+    else message = "Use /epu route session start|stop|units N|phase travel|price ledger|report." end
+    if not ok then ns.Print(message) end
+    Update()
+    return
+  end
   if action == "stop" then return Stop(route and "Route stopped.") end
   if action == "ore" or action == "ores" or action == "mining" then action, profession = "start", 186 end
   if action == "herb" or action == "herbs" then action, profession = "start", 182 end
-  if action == "next" then
+  if action == "next" then action = "skip" end
+  if action == "skip" or action == "avoid" or action == "rejoin" or action == "clearavoids" then
     if not route then return ns.Print("Start a route first.") end
     local x, y, map = Position()
-    if map == route.map then
-      Advance(route, x, y)
-      Update()
+    if map ~= route.map then return ns.Print("Return to the route zone with known coordinates first.") end
+    if action == "skip" then
+      if not route.target then return ns.Print("All remaining spots are avoided; clear avoids or stop.") end
+      route.target.skipped = true
+      route.skipped = route.skipped + 1
+    elseif action == "avoid" then
+      if not route.target then return ns.Print("All remaining spots are already avoided.") end
+      route.avoids[#route.avoids + 1] = {x = route.target.x, y = route.target.y}
+      ns.Print("Avoiding recorded spots within 100 yd of the target for this pass. This does not plan a path around terrain.")
+    elseif action == "clearavoids" then
+      route.avoids = {}
+    end
+    Next(route, x, y)
+    Update()
+    if action == "rejoin" and route and route.target then
+      ns.Print("Rejoined the nearest remaining recorded spot by straight-line distance; access and live nodes are unknown.")
     end
     return
   end
   if action ~= "" and action ~= "start" then
-    return ns.Print("Use /epu route, /epu route ore, /epu route next, or /epu route stop.")
+    return ns.Print("Use /epu route [ore|skip|avoid|rejoin|clearavoids|stop]. Next is an alias for skip.")
   end
   profession = profession or (item and ns.GatherItemProfession(item)) or 182
   local kind = TYPES[profession]
@@ -376,7 +485,8 @@ function ns.GatheringRouteCommand(action, item, profession)
     return ns.Print("No recorded spots for this route in your current zone yet. When you find a node, open Market, choose Gather, select the material and press Record spot.")
   end
   if not hud then MakeHUD() end
-  route = {map = map, width = width, height = height, points = points, visited = 0,
+  ns.GatheringSessionStop("New route started")
+  route = {item = item, map = map, width = width, height = height, points = points, visited = 0, skipped = 0, avoids = {},
     name = item and ns.ItemName(item, true) or kind.name}
   Next(route, x, y)
   hud:Show()
