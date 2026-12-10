@@ -1,0 +1,78 @@
+{
+  "names": [
+    {
+      "first": "Élodie",
+      "last": "O'Connell"
+    },
+    {
+      "first": "Élodie",
+      "last": "D’Arcy"
+    },
+    {
+      "first": "Nicolás",
+      "last": "D’Arcy"
+    },
+    {
+      "first": "Averylongfirstnamehere",
+      "last": "Averylongsurnamehere"
+    }
+  ],
+  "professions": [
+    {
+      "id": 171,
+      "localized": "Alchimie",
+      "canonical": "Alchemy",
+      "rank": 125
+    },
+    {
+      "id": 186,
+      "localized": "Bergbau",
+      "canonical": "Mining",
+      "rank": 175
+    },
+    {
+      "id": 356,
+      "localized": "Pêche",
+      "canonical": "Fishing",
+      "rank": 225
+    },
+    {
+      "id": 129,
+      "localized": "Erste Hilfe",
+      "canonical": "First Aid",
+      "rank": 150
+    }
+  ],
+  "clocks": [
+    {
+      "wall": "2026-01-15 19:00",
+      "zone": "Asia/Kolkata",
+      "offset": "+05:30"
+    },
+    {
+      "wall": "2026-01-15 19:00",
+      "zone": "Asia/Kathmandu",
+      "offset": "+05:45"
+    },
+    {
+      "wall": "2026-01-15 19:00",
+      "zone": "Pacific/Chatham",
+      "offset": "+13:45"
+    },
+    {
+      "wall": "2026-07-15 19:00",
+      "zone": "Pacific/Chatham",
+      "offset": "+12:45"
+    },
+    {
+      "wall": "2026-01-15 19:00",
+      "zone": "Australia/Adelaide",
+      "offset": "+10:30"
+    },
+    {
+      "wall": "2026-07-15 19:00",
+      "zone": "Australia/Adelaide",
+      "offset": "+09:30"
+    }
+  ]
+}
