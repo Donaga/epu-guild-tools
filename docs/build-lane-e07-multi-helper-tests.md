@@ -33,4 +33,3 @@ All data is synthetic and all filesystem writes made by the fixture are under an
 - Revocation coverage begins when the signed disable reaches the helper. A disconnected helper cannot learn revocation immediately; no stronger guarantee is asserted.
 - Discord rendering/message deduplication remains covered by existing simulation suites, not by real Discord operations here.
 - Live WoW, native cloud-provider, packaged GUI, real Discord, release and rollout gates: **NOT RUN**. No merge, release or deployment occurred. E07 has a regression candidate, not verified full live-workflow completion.
-

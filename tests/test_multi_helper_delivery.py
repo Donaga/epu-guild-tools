@@ -191,6 +191,3 @@ with tempfile.TemporaryDirectory(prefix='epu-e07-') as directory, \
 
 print('Multi-helper delivery:', check.failed, 'failed')
 sys.exit(bool(check.failed))
-
-
-
