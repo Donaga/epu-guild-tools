@@ -102,7 +102,7 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
     except (OSError,ValueError,TypeError,KeyError,AttributeError):
         add('Bot queue','UNKNOWN','No current verified feed. Discord queue state is unknown; check setup and the cloud client.')
         add('Incoming cloud feed','WAIT','No valid signed feed for this connection. Old or modified copies are not treated as progress.')
-        for stage in ('Local inbox staging','Saved game handling','Saved importer outcomes','Saved game export','Local upload','Bot receipt'):
+        for stage in ('Local inbox staging','Saved game handling','Saved importer outcomes','Bot importer receipt','Saved game export','Local upload','Bot receipt'):
             add(stage,'UNKNOWN','Cannot correlate this stage without a current verified feed.')
         return rows
     add('Bot queue','OBSERVED',str(len(ids))+' queued ID(s) in this signed feed; Discord messages after it was issued are unknown.',feed['issued'])
@@ -164,6 +164,9 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
     add('Local upload','WRITTEN' if sent else 'WAIT',
         'An upload was recorded locally. A local write alone does not prove cloud delivery.' if sent else
         'No upload recorded yet; start syncing after saving approved game data.',local.get('uploaded_at') if sent else None)
+    receipt_status,receipt_detail=import_outcomes.receipt_summary(payload,local,cfg,now)
+    receipt_at=(payload.get('import_receipts_v1') or {}).get('received') if receipt_status in ('ACKNOWLEDGED','PARTIAL','IDLE') else None
+    add('Bot importer receipt',receipt_status,receipt_detail,receipt_at)
     received=payload.get('received_sequence',0)
     ack=sent is not None and type(received) is int and received>=sent
     add('Bot receipt','ACKNOWLEDGED' if ack else 'WAIT',
