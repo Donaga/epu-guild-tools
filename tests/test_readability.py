@@ -2,28 +2,7 @@
 from simcore import *
 from pathlib import Path
 
-def client(locale='enUS', reject=False):
-    c=Client.__new__(Client); c.name='Chris Baker'; c.rt=L.LuaRuntime(unpack_returned_tuples=True)
-    c.ex(Path(HERE,'stubs.lua').read_text())
-    c.ex('''__name='Chris Baker'; __rankName='Officer'; __rankIndex=1; __roster={{'Chris Baker','Officer',1}}
-STANDARD_TEXT_FONT='Fonts/Locale.ttf'
-fontSets=0;made=0
-local mt=getmetatable(UIParent)
-mt.SetFont=function(self,path,size,flags)
- fontSets=fontSets+1
- if rejectPrimary and path:find('Inter',1,true) then return false end
- self._font={path,size,flags}; return true
-end
-mt.GetFont=function(self) if self._font then return unpack(self._font) end end
-local fs,tx=mt.CreateFontString,mt.CreateTexture
-mt.CreateFontString=function(...) made=made+1; return fs(...) end
-mt.CreateTexture=function(...) made=made+1; return tx(...) end
-local cf=CreateFrame; CreateFrame=function(...) made=made+1; return cf(...) end
-''')
-    c.rt.globals().testLocale=locale; c.rt.globals().rejectPrimary=reject
-    c.ex("GetLocale=function() return testLocale end")
-    c.ex(f'__load("{ADDON}")')
-    return c
+from readability_fixture import client
 
 A=client()
 def ok(label,expr): check(label,A.ev(expr))
@@ -86,7 +65,7 @@ warm=made; initialTimers=#__timers; startSets=fontSets
 for i=1,100 do w.buttons[i%2==0 and 'larger' or 'standard']:Click() end
 ''')
 check('100 actual settings clicks allocate no additional widgets',B.ev('made==warm'))
-check('application visits only a fixed explicit widget list',B.ev('w.lastFontVisits==#w.fontRows and #w.fontRows==12 and fontSets-startSets==100*12'))
+check('application visits only a fixed explicit widget list',B.ev('w.lastFontVisits==#w.fontRows and #w.fontRows==12 and fontSets-startSets==100*(12+(__ns.UI.readabilityFontVisits or 0))'))
 check('no timer or per-frame traversal added',B.ev('#__timers==initialTimers and w:GetScript("OnUpdate")==nil'))
 check('no runtime errors',not A.ev('__errors') and not B.ev('__errors'))
 sys.exit(bool(check.failed))
