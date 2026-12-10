@@ -72,3 +72,5 @@ EventBubble.lua
 GuildMap.lua
 LFGList.lua
 WorkflowTools.lua
+DeliveryClaims.lua
+DeliveryClaimsUI.lua
