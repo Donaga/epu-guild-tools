@@ -8,7 +8,7 @@ User authorized starting the recommended build plan and a morning report. This l
 
 Integration branch: `feat/roadmap-foundation`. Candidate version: **0.44.0 (unreleased)**.
 Integration checkout: `C:/Users/Owner/.codex/worktrees/roadmap-foundation/epu-guild-tools`.
-Morning report: one-time heartbeat at **2026-12-10 08:00 America/Indianapolis**, automation `769815d4-6e00-486e-89c0-9eeb621c72a5`.
+Morning report: one-time heartbeat at **2026-12-10 08:00 America/Indianapolis**, automation `769815d4-6e00-486e-89c0-9eeb621c72a5`. Two bounded continuation sessions are scheduled at **04:00 and 06:00** the same morning, automation `b21bdc5d-4cbe-409c-b77a-ac61801d504d` (two executions, no indefinite recurrence).
 
 | Roadmap ID | Implemented candidate | Status / remaining validation |
 |---|---|---|
@@ -32,7 +32,7 @@ Seven implementation candidates are in this batch; the checklist is supporting w
 - Final combined full suite: **PASS, 3,068 checks in 58 seconds**, using the isolated Windows test environment with inherited UTF-8. All suites passed.
 - Generated guide registry check: PASS.
 - Windows staged updater/inbox-preservation/recovery checks: PASS (10 checks).
-- GitHub PR/checks: pending publication of this candidate branch; update before reporting.
+- GitHub: draft [PR #117](https://github.com/Donaga/epu-guild-tools/pull/117). Initial helper/updater jobs passed; the suite caught an exact changelog-heading mismatch after candidate version stamping. Corrected to the expected `## 0.44.0` heading with an explicit unreleased notice below it; final checks pending this log revision. Query exact current checks before reporting.
 - Live WoW / native calendar / actual mail smoke: **NOT RUN**. Mock/stub successes are not live verification.
 - Stable release / CurseForge / volunteer rollout: **NOT DONE**. Do not imply these candidates shipped merely because a PR exists.
 

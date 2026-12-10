@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.44.0 - unreleased roadmap foundation
+## 0.44.0
+
+Unreleased roadmap foundation candidate; live validation is pending.
 
 - Add explicit, revocable confirmation before clearing permanent gold history.
 - Refine recipe requirement explanations and expose excluded items; keep ambiguous red effects unconfirmed.
