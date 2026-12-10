@@ -1,6 +1,6 @@
 # E11 opt-in pilot channel: verified contract, runtime deferred
 
-This is a design and local verification candidate. It does not enable a pilot updater, change stable selection, publish a release, promote assets or execute downloaded binaries. E06 live evidence remains a promotion gate.
+This document records the initial design and local verification contract. The subsequent [workflow implementation](pilot-release-workflow.md) adds guarded build and metadata-only promotion source; the runtime opt-in lives in a separate candidate. No workflow has been deployed or dispatched. It does not enable a pilot updater, change stable selection, publish a release, promote assets or execute downloaded binaries. E06 live evidence remains a promotion gate.
 
 ## Observed source constraints
 

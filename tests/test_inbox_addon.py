@@ -18,7 +18,7 @@ check('EPU loads EPUGuild_Inbox first (OptionalDeps)', 'EPUGuild_Inbox' in [d.st
 check('the repo never contains an EPUGuild_Inbox folder', not (ROOT / core.INBOX_ADDON).exists())
 release = (ROOT / '.github' / 'workflows' / 'release.yml').read_text(encoding='utf-8')
 zips = re.findall(r'zip -r "[^"]*EPUGuild-[^"]*\.zip"\s+(\S+)', release) + re.findall(r'zip -r "\$CF_ZIP"\s+(\S+)', release)
-check('every addon zip (GitHub, WowUp, CurseForge) holds only the EPUGuild folder', len(zips) >= 2 and set(zips) == {'EPUGuild'})
+check('every addon zip (GitHub, WowUp, CurseForge) holds only the EPUGuild folder', len(zips) == 1 and set(zips) == {'EPUGuild'} and 'promotion/payload/EPUGuild-${VERSION}.zip' in (ROOT / '.github/workflows/promote-pilot.yml').read_text(encoding='utf-8'))
 stub = (REPO_ADDON / 'Inbox.lua').read_text(encoding='utf-8')
 check('the shipped Inbox.lua is still the empty stub older companions expect', re.search(r'^EPUGuildInbox = \{\}$', stub, re.M) is not None)
 

@@ -5,7 +5,7 @@ Needs:
   CURSEFORGE_PROJECT_ID  - the numeric Project ID from the project's page sidebar
 Usage: python tools/curseforge_upload.py dist/EPUGuild-1.2.3.zip 1.2.3 CHANGELOG.md
 """
-import json, os, re, sys, urllib.request, uuid
+import hashlib, json, os, re, sys, urllib.request, uuid
 
 API = "https://wow.curseforge.com/api"
 
@@ -37,6 +37,19 @@ def changelog_for(path, version):
     return (m.group(1).strip() if m else "") or f"Version {version}"
 
 
+def require_promotion(zip_path, version, receipt):
+    if receipt.get('prerelease') is not False or receipt.get('tag') != 'v'+version:
+        raise ValueError('Stable promotion receipt required')
+    name = 'EPUGuild-'+version+'.zip'
+    matches = [r for r in receipt.get('assets', []) if r.get('name') == name]
+    if len(matches) != 1 or os.path.basename(zip_path) != name:
+        raise ValueError('Promoted addon identity required')
+    with open(zip_path, 'rb') as stream:
+        data = stream.read()
+    if len(data) != matches[0].get('bytes') or hashlib.sha256(data).hexdigest() != matches[0].get('sha256'):
+        raise ValueError('Addon bytes differ from promotion receipt')
+
+
 def main():
     zip_path, version = sys.argv[1], sys.argv[2]
     changelog_path = sys.argv[3] if len(sys.argv) > 3 else "CHANGELOG.md"
@@ -44,6 +57,12 @@ def main():
     if not token or not project:
         print("CurseForge upload skipped (set the CF_API_KEY secret and CURSEFORGE_PROJECT_ID variable to turn it on).")
         return
+    try:
+        with open(os.environ['EPU_STABLE_PROMOTION_RECEIPT'], encoding='utf-8') as stream:
+            receipt = json.load(stream)
+        require_promotion(zip_path, version, receipt)
+    except (OSError, ValueError, KeyError, TypeError):
+        sys.exit('CurseForge upload refused: a verified stable promotion receipt and identical addon bytes are required.')
     versions = forever_versions(token)
     print("Uploading for CurseForge game version:", versions[0].get("name"), versions[0]["id"])
     meta = {"changelog": changelog_for(changelog_path, version), "changelogType": "markdown",

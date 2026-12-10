@@ -1,0 +1,53 @@
+name: Promote verified pilot
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing pilot tag (vX.Y.Z), with reviewed E06 record on main
+        required: true
+        type: string
+      confirmation:
+        description: Type PROMOTE after reviewing the exact pilot evidence
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PROMOTE'
+    environment: stable-release
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      PROMOTION_CONFIRMATION: ${{ inputs.confirmation }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify reviewed live evidence and retained bytes; promote metadata only
+        run: python tools/pilot_release.py promote --tag "$RELEASE_TAG" --directory promotion --execute
+      - name: Preserve promotion audit receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: promotion-receipt
+          path: promotion-receipt.json
+      - name: Upload the same verified addon bytes to CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          EPU_STABLE_PROMOTION_RECEIPT: promotion-receipt.json
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          CF_ZIP="promotion/payload/EPUGuild-${VERSION}.zip"
+          python tools/pilot_release.py verify-stable --tag "$RELEASE_TAG" --directory promotion/payload --execute
+          python tools/check_addon_zip.py "$CF_ZIP" "$VERSION"
+          python tools/curseforge_upload.py "$CF_ZIP" "$VERSION" CHANGELOG.md
