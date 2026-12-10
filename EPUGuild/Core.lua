@@ -379,6 +379,7 @@ local HELP = {
   "|cffffd100/epu net|r - show EPU's queued messages, throttle counts and cooldown",
   "|cffffd100/epu save|r - save now (a /reload) so the Discord companion sees the latest",
   "|cffffd100/epu groups|r - see who wants a group; /epu lfg starts one",
+  "|cffffd100/epu lfglist|r - the game's Group Finder players with their zones, sorted by role or class; /epu lfglist auto on opens it beside the Group Finder, zones off takes zones off the game's list",
   "|cffffd100/epu who|r - guildmates online and where they are (/epu who <item> asks who can craft it)",
   "|cffffd100/epu link <code>|r - link your characters to Discord with the code from /link there; /epu link off stops",
   "|cffffd100/epu mail <member>|r - combine their approved bank requests into one mail draft",
@@ -477,6 +478,8 @@ SlashCmdList.EPUGUILD = function(msg)
     ns.GatheringRouteCommand(args)
   elseif cmd == "groups" or cmd == "lfg" or cmd == "group" then
     if ns.UI then ns.UI:Show(); ns.ShowGroups(); if cmd ~= "groups" then ns.UI:OpenDetails("groupform", "new") end end
+  elseif cmd == "lfglist" or cmd == "findgroup" or cmd == "groupfinder" then
+    if ns.LFGListCommand then ns.LFGListCommand(args) end
   elseif cmd == "who" or cmd == "online" or cmd == "guildmates" then
     if ns.UI then ns.UI:Show(); ns.UI.state.roster.filter = "online"; ns.UI:SetView("roster") end
   elseif cmd == "link" then

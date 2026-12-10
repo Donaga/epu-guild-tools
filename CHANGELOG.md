@@ -2,8 +2,17 @@
 
 ## Unreleased
 
-A /reload is enough after updating: this version adds no new files.
+Restart WoW fully after updating (quit the game, not just /reload): this version adds a new file, LFGList.lua.
 
+- **Group Finder players: who's listed, where they are, sorted by role and class.** The game's Group Finder (Find a group tab) lists people but can't be sorted and doesn't say where anyone is. This window shows everyone in your last Group Finder search, one line per player, including each member of a listed group.
+  - **Open it** from the **Group Finder players** tile in **Member tools**, the **EPU list** button beside the game's Find a group tab, or `/epu lfglist`. It follows the Group Finder: search there and the list updates. It never searches by itself.
+  - **Each line:** name (class colored, guildmates marked), level, class, role, **zone**, and what they're listed for (or the group they're in). Solo players show every role they listed; group members show their role in the group.
+  - **Zone** comes from the Group Finder. When the game leaves it out, a guildmate's zone comes from the guild roster (marked "roster"); anyone else shows Unknown, and the status line says how many.
+  - **Sort** by clicking a column heading (Role, Class, Zone, Level, Name or the Group Finder's own order); click it again to reverse. Role sorts tanks, then healers, then DPS, by class within each role.
+  - **Filter** with the **Tank / Healer / DPS** buttons (pick one or more), the **class** buttons (each shows how many are listed), **Everyone / Solo players / In groups**, and a search box for name, zone, class or activity. Your choices are remembered.
+  - **Click** a line to whisper; **right-click** a solo player to invite them.
+  - **Opens with Group Finder** (off by default, also `/epu lfglist auto on|off`): opens the list beside the Find a group tab every time.
+  - **Zones on the game's list** (on by default, also `/epu lfglist zones on|off`): adds the zone to solo players' lines in the game's own Group Finder list.
 - **Right-click a player for a menu, like WoW's own chat.** Right-clicking a name in EPU's chat (the Chat page and the pop-out chat window, including Party, Raid, Guild and Tells) no longer jumps to the tell window. It opens a menu instead: the player's name and whether they're online (with their zone when EPU knows it), then **Whisper**, **Invite to group**, **Add friend**, **Ignore** (or **Stop ignoring**), **Who is this?** and **Copy name**. Guildmates also get **Set a waypoint**, **Ask to join their layer** and **Guildmate details**. **More WoW options** opens the game's own player menu for the rest, such as Report. Left-clicking a name still opens your conversation with them.
   - The same menu opens from a right-click on guildmates in the Guildmates list, on conversations in the Chat list, on guild map pins, from the **More** button in a conversation, and from the name at the top of a one-person chat window. It now works for anyone you whisper, not just guildmates.
   - **Online status** comes from the guild roster, your friends list, or your party or raid. For anyone else it says so, and **Who is this?** asks the game.

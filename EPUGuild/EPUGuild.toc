@@ -70,3 +70,4 @@ Extras.lua
 CommunityNotices.lua
 EventBubble.lua
 GuildMap.lua
+LFGList.lua
