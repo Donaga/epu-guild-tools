@@ -75,4 +75,4 @@ Latest locally passing combined source: `542d652`, **6,130 checks passed in 110 
 
 Of the 60 roadmap entries, **57 have source candidates**. D10 has the implemented EPU-owned route exchange/navigation scope, with its external Routes adapter blocked by an unverified contract. E06 has prepared tooling/checklists but actual live execution remains NOT RUN. C09 has research only: supported historical completion and authoritative Forever readiness mappings were not verified. This is not a claim that 60 items are production-ready.
 
-All feasible scoped source work is composed; final transport correction, clean combined verification and reviewable packaging are being finished. No source test or inaccessible third-party page can substitute for native client/provider/host acceptance.
+All feasible scoped source work is composed, including bounded interactive queue priority. Clean final combined verification and reviewable packaging are being finished. No source test or inaccessible third-party page can substitute for native client/provider/host acceptance.
