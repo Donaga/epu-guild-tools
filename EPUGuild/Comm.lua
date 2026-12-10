@@ -140,6 +140,7 @@ local function NotFoundName(msg)
   end
   return msg:match(notFoundPattern)
 end
+ns.WhisperNotFoundName = NotFoundName
 local function OurWhisperFailed(msg)
   local name = NotFoundName(msg)
   local key = name and NameKey(name)
