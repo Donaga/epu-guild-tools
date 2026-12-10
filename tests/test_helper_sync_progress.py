@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
  def rows(local=None):return {r['stage']:r for r in helper.sync_progress(folder,wow,local,now)}
  feed()
  r=rows()
- check('seven stages are visible',len(r)==7)
+ check('eight stages distinguish importer outcomes',len(r)==8)
  check('queue is a signed feed observation, not live Discord',r['Bot queue']['status']=='OBSERVED' and 'unknown' in r['Bot queue']['detail'])
  check('unwritten local stage remains waiting',r['Local inbox staging']['status']=='WAIT')
  check('missing saved export and upload remain waiting',r['Saved game export']['status']=='WAIT' and r['Local upload']['status']=='WAIT')
@@ -89,5 +89,5 @@ with tempfile.TemporaryDirectory() as tmp:
  check('forged receipt cannot prove progress',rows(local)['Bot receipt']['status']=='UNKNOWN')
  payload['characters']=[{}];feed()
  check('malformed approval data remains non-actionable',rows(local)['Saved game export']['status']=='WAIT')
- check('missing connection returns a safe complete unknown view',len(helper.sync_progress(root/'missing',wow))==7)
+ check('missing connection returns a safe complete unknown view',len(helper.sync_progress(root/'missing',wow))==8)
 print(str(n)+' sync-progress checks passed')
