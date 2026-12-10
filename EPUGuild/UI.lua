@@ -2320,10 +2320,10 @@ local function RequirementKind(text,itemType,subtype,loc)
   -- Effect text and negative attributes can be red without blocking use.
   for _,format in ipairs({ITEM_SPELL_TRIGGER_ONEQUIP or false,ITEM_SPELL_TRIGGER_ONUSE or false,
       ITEM_SPELL_TRIGGER_ONPROC or false}) do
-    if HasFormatPrefix(text,format) then return "effect" end
+    if HasFormatPrefix(text,format) then return "ambiguous-effect" end
   end
-  if text:match("^Equip:") or text:match("^Use:") or text:match("^Chance on hit:")
-      or text:match("^%-%d") then return "effect" end
+  if text:match("^Equip:") or text:match("^Use:") or text:match("^Chance on hit:") then return "ambiguous-effect" end
+  if text:match("^%-%d") then return "effect" end
 end
 -- Read the game's character-specific tooltip requirements, including untrained
 -- proficiencies and profession requirements. Do not call CanUseItem: the API is

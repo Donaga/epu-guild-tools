@@ -22,7 +22,11 @@ ITEM_REQ_SKILL='Requires %s (%d)'; ITEM_SPELL_TRIGGER_ONEQUIP='Equip: %s'
 __tip={lines={{leftText='Example Armor'}, {leftText='Plate',leftColor=__white}, {leftText='Equip: Reduces movement speed',leftColor=__red}}}
 C_TooltipInfo={GetItemByID=function() return __tip end}
 ''')
-check('red item effect is not a usage restriction',A.ev('(__ns.RecipeUseStatus({item=30000}))') is True)
+check('ambiguous red effects remain unconfirmed rather than admitted',A.ev('(__ns.RecipeUseStatus({item=30000}))') is None)
+A.ex("__tip.lines[3]={leftText='-5 Stamina',leftColor=__red}")
+check('known negative stat is not a use restriction',A.ev('(__ns.RecipeUseStatus({item=30000}))') is True)
+A.ex("__tip.lines[3]={leftText='Use: Requires Engineering (100)',leftColor=__red}")
+check('red activated-effect requirement is never admitted as usable',A.ev('(__ns.RecipeUseStatus({item=30000}))') is None)
 A.ex("__tip.lines[3]={leftText='Requires Engineering (100)',leftColor=__red}")
 check('actual red requirement remains excluded',A.ev('(__ns.RecipeUseStatus({item=30000}))') is False)
 A.ex("__tip.lines[3]={leftText='Unfamiliar red restriction',leftColor=__red}")
