@@ -1,5 +1,8 @@
 local ADDON,ns=...
-local win,status,capDraft
+local win,status,capDraft,context
+local function Owner(c) return c and c.character==ns.cdb and c.who==ns.me and c.guild==ns.GuildKey() end
+local function Current(c) return Owner(c) and c.store==(ns.cdb and ns.cdb.trainingPlanner) end
+local function Bind() return {character=ns.cdb,who=ns.me,guild=ns.GuildKey(),store=ns.cdb and ns.cdb.trainingPlanner} end
 local function Money(value) return value~=nil and ns.MoneyText(value) or 'Unavailable' end
 function ns.OpenTrainingPlanner()
   if not win then
@@ -10,6 +13,7 @@ function ns.OpenTrainingPlanner()
     scroll:SetScript('OnMouseWheel',function(self,delta) self:SetVerticalScroll(math.min(math.max(0,child:GetHeight()-self:GetHeight()),math.max(0,self:GetVerticalScroll()-delta*36))) end)
     win.pool=ns.NewWidgetPool(child)
     function win:Refresh()
+      if not Current(context) then capDraft=nil;status=nil;context=Bind() end
       local pool,C=self.pool,ns.InterfaceColors
       pool:ReleaseAll()
       local y=-4
@@ -20,7 +24,16 @@ function ns.OpenTrainingPlanner()
       end
       local function Button(text,width,x,callback,enabled)
         local b=pool:Button(text,width,22)
-        b:SetPoint('TOPLEFT',x,y);b:SetScript('OnClick',function() callback();win:Refresh() end)
+        local captured=context
+        b:SetPoint('TOPLEFT',x,y);b:SetScript('OnClick',function()
+          if captured~=context or not Current(captured) then
+            if not Current(context) then win:Refresh() end
+            ns.Print('Character, guild or planner store changed; reopen the training plan.');return
+          end
+          callback()
+          if Owner(captured) then captured.store=ns.cdb and ns.cdb.trainingPlanner end
+          win:Refresh()
+        end)
         if enabled==false then b:SetEnabled(false) end
         return b
       end
@@ -39,7 +52,8 @@ function ns.OpenTrainingPlanner()
       if summary.unidentified>0 then Line(summary.unidentified..' trainer rows lacked a verified spell identity and cannot enter the plan.',C.gold) end
       local draft=capDraft or (summary.cap and tostring(summary.cap/10000) or '')
       win.capInput=pool:Input(110,'My plan cap (g)','training-cap');win.capInput:SetPoint('TOPLEFT',0,y);win.capInput:SetText(draft)
-      win.capInput:SetScript('OnTextChanged',function(self) capDraft=self:GetText() end)
+      local captured=context
+      win.capInput:SetScript('OnTextChanged',function(self) if captured==context and Current(captured) then capDraft=self:GetText() end end)
       Button('Set plan cap',108,118,function()
         local text=win.capInput:GetText()
         local gold=tonumber(text)
@@ -67,7 +81,7 @@ function ns.OpenTrainingPlanner()
   win:Refresh();win:Show()
 end
 function ns.RefreshTrainingPlanner()
-  if win and win:IsShown() and not (win.capInput and win.capInput.HasFocus and win.capInput:HasFocus()) then win:Refresh() end
+  if win and win:IsShown() and (not Current(context) or not (win.capInput and win.capInput.HasFocus and win.capInput:HasFocus())) then win:Refresh() end
 end
 SLASH_EPUTRAINING1='/eputraining'
 SlashCmdList.EPUTRAINING=function() ns.OpenTrainingPlanner() end

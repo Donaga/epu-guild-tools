@@ -1,6 +1,24 @@
 -- Independent explicit controls. No scans, whispers, requests or purchases on open.
 local _,ns=...
-local win,selected,page= nil,nil,1
+local win,selected,page,context= nil,nil,1,nil
+local function Current(c) return c and c.character==ns.cdb and c.who==ns.me and c.guild==ns.GuildKey() and c.store==(ns.cdb and ns.cdb.recipeWishlist) end
+local function Bind() return {character=ns.cdb,who=ns.me,guild=ns.GuildKey(),store=ns.cdb and ns.cdb.recipeWishlist} end
+local function GuardActions()
+  local captured=context
+  for _,button in ipairs({win.save,win.remove,win.candidate,win.capture,win.previous,win.next,win.refresh}) do
+    button.wishAction=button.wishAction or button:GetScript('OnClick')
+    button:SetScript('OnClick',function(...)
+      if captured~=context or not Current(captured) then
+        if not Current(context) then
+          selected=nil;page=1;for _,box in ipairs({win.key,win.prof,win.note,win.recipe}) do box:SetText('') end
+          win.details:SetText('Private context changed. Reopen to review this character’s wishes.')
+        end
+        win.status:SetText('Character, guild or wishlist store changed; reopen the private wishlist.');return
+      end
+      button.wishAction(...)
+    end)
+  end
+end
 local function Label(parent,text,x,y,width,size)
   local f=ns.InterfaceFont(parent,size or 12,ns.InterfaceColors.text); f:SetPoint('TOPLEFT',x,-y);f:SetWidth(width);f:SetWordWrap(true);f:SetText(text);return f
 end
@@ -11,7 +29,12 @@ local function Input(parent,x,y,width,hint)
   local b=ns.InterfaceInput(parent,width,hint);b:SetPoint('TOPLEFT',x,-y);b:SetAutoFocus(false);return b
 end
 local function Render()
-  local list,hidden=ns.RecipeWishList();page=math.max(1,math.min(page,math.max(1,#list)))
+  if not Current(context) then
+    selected=nil;page=1;context=Bind()
+    for _,box in ipairs({win.key,win.prof,win.note,win.recipe}) do box:SetText('') end
+    win.candidateIndex=nil;win.status:SetText('Current character/context loaded. Private drafts and selection were reset.')
+  end
+  local list,hidden=ns.RecipeWishList();context.store=ns.cdb and ns.cdb.recipeWishlist;GuardActions();page=math.max(1,math.min(page,math.max(1,#list)))
   local row=list[page];selected=row and row.id
   win.counter:SetText(#list..' relevant wishes; '..hidden..' retained for inactive professions. '..page..' / '..math.max(1,#list))
   local profs={};for id,p in pairs(ns.GuidePlayer().professions) do profs[#profs+1]=ns.GUIDE_PROFESSIONS[id]..'='..id end;table.sort(profs)
