@@ -30,6 +30,23 @@ ok('disposable actual kit commit creates pending requests', 'plan~=nil')
 ok('kit commit makes old restock proposal stale', 'not __ns.ApplyRestockTarget(r,20,"goal")')
 A.ex('r=__ns.PreviewRestockTarget(2589,options)')
 ok('launched kit not double counted as upcoming', 'r.kit.units==0 and r.ledger.requested==7 and r.target==7')
+A.ex('''
+child=__ns.cdb.kitBuilder.plans[plan].batch.ids[1]
+__ns.G().requests[child].status='approved'
+__ns.AutoFillFor('Tyler Baker',{{2589,2}},child)
+r=__ns.PreviewRestockTarget(2589,options)
+''')
+ok('real partial delivery accounting records exactly two units', '__ns.G().requests[child].delivered==2 and __ns.Remaining(__ns.G().requests[child])==3')
+ok('partial mailed kit is not forecast again before recipient collection', 'r~=nil and r.kit.units==0 and r.ledger.requested==5')
+ok('delivery history buffer stays separate from covered upcoming kit', 'r~=nil and r.history.units==2 and r.target==6')
+A.ex('options.counts={[2589]=5};r=__ns.PreviewRestockTarget(2589,options)')
+ok('collected units are not credited twice against kit goal', 'r.kit.units==0 and r.kit.goalCovered==5')
+A.ex('options.counts={[2589]=3};savedChild=__ns.G().requests[child];__ns.G().requests[child]=nil;r=__ns.PreviewRestockTarget(2589,options)')
+ok('missing exact child blocks rather than guessing tracked coverage', 'r==nil')
+A.ex('__ns.G().requests[child]=savedChild;__ns.G().kitTemplates.other={title="Other goal",lines={{item=2589,qty=10,mode="bank"}}};options.template="other";r=__ns.PreviewRestockTarget(2589,options)')
+ok('other template never borrows private cycle credit', 'r.kit.recordedCredit==0 and r.kit.units==2')
+A.ex('options.template="test";r=__ns.PreviewRestockTarget(2589,options);__ns.AutoFillFor("Tyler Baker",{{2589,1}},child)')
+ok('new partial delivery makes captured coverage stale', 'not __ns.ApplyRestockTarget(r,20,"goal")')
 A.ex('options.counts={};r=__ns.PreviewRestockTarget(2589,options)')
 ok('actual unknown remote count blocks restock kit forecast', 'r==nil')
 A.ex('options.recipient=__ns.me;__bags[0]={{2589,4}};r=__ns.PreviewRestockTarget(2589,options)')
@@ -39,10 +56,11 @@ ok('changed current bags invalidate apply', 'not __ns.ApplyRestockTarget(r,20,"g
 A.ex('r=__ns.PreviewRestockTarget(2589,options);__ns.G().kitTemplates.test.lines[1].qty=12')
 ok('changed template invalidates apply', 'not __ns.ApplyRestockTarget(r,20,"goal")')
 A.ex('''
+__ns.G().kitTemplates.test.lines[1].qty=10
 __ns.ShowRestockTargets(2589);w=EPUGuildRestockTargets
 w.template='test';w.recipient:SetText('Tyler Baker');w.have:SetText('3');w.review:Click()
 ''')
-ok('actual B12 UI consumes actual B10 preview', 'w.report~=nil and w.report.kit.units==2')
+ok('actual B12 UI consumes actual B10 preview', 'w.report~=nil and w.report.kit.units==0 and w.report.kit.recordedCredit==3')
 A.ex('w.clear:Click()')
 ok('clear upcoming kit invalidates UI evidence', 'w.report==nil and w.template==nil')
 ok('combined modules report no runtime errors', '(__errors or 0)==0')
