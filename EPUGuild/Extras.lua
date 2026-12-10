@@ -195,8 +195,11 @@ end
 function ns.RefreshBagMarkers()
   for i = 1, (NUM_CONTAINER_FRAMES or 13) do pcall(UpdateContainerFrame, _G["ContainerFrame" .. i]) end
   pcall(UpdateContainerFrame, _G.ContainerFrameCombinedBags)
-  if Baganator and Baganator.API and Baganator.API.RequestItemButtonsRefresh then
-    pcall(Baganator.API.RequestItemButtonsRefresh, { Baganator.Constants and Baganator.Constants.RefreshReason and Baganator.Constants.RefreshReason.ItemWidgets })
+  if ns.OptionalAddonAvailable("baganator.refresh") then
+    local ok, reason = pcall(function()
+      return Baganator.Constants and Baganator.Constants.RefreshReason and Baganator.Constants.RefreshReason.ItemWidgets
+    end)
+    ns.CallOptionalAddon("baganator.refresh", {ok and reason or nil})
   end
 end
 
@@ -211,14 +214,23 @@ ns.On("PLAYER_LOGIN", function()
   if ContainerFrame_Update then hooksecurefunc("ContainerFrame_Update", function(self) pcall(UpdateContainerFrame, self) end) end
 
   -- Baganator: a corner widget users can move in Baganator's settings
-  if Baganator and Baganator.API and Baganator.API.RegisterCornerWidget then
-    pcall(Baganator.API.RegisterCornerWidget, "EPU: guild bank needs this", "epu_guild_needs",
-      function(corner, details)
+  if ns.OptionalAddonAvailable("baganator.widget") then
+    local function GuardWidget(callback)
+      return function(...)
+        if not ns.OptionalAddonAvailable("baganator.widget") then return nil end
+        local ok, value = pcall(callback, ...)
+        if ok then return value end
+        ns.OptionalAddonDeferredFailure("baganator.widget")
+        return nil
+      end
+    end
+    ns.CallOptionalAddon("baganator.widget", "EPU: guild bank needs this", "epu_guild_needs",
+      GuardWidget(function(corner, details)
         local id = details and (details.itemID or ns.ItemID(details.itemLink))
         if id == nil then return nil end
         return Needed(id)
-      end,
-      function(itemButton) return Marker(itemButton) end,
+      end),
+      GuardWidget(function(itemButton) return Marker(itemButton) end),
       { corner = "top_left", priority = 1 })
   end
 end)

@@ -180,18 +180,31 @@ local function Points(map, item, profession)
     end
   end
   -- GatherMate2 is optional and its API is not ours: a failure there must never break a route.
-  local gather = GatherMate2
   local nodes = profession == 186 and MINING_NODES[STONE_ORE[item] or item]
-  if gather and gather.GetNodesForZone and gather.DecodeLoc and (not item or kind.matchNames or nodes) then
-    pcall(function()
+  if ns.OptionalAddonAvailable("gathermate.nodes") and ns.OptionalAddonAvailable("gathermate.decode")
+      and (not item or kind.matchNames or nodes) then
+    local before = #points
+    local ran = pcall(function()
       local name = item and kind.matchNames and ns.ItemName(item, true)
-      for key, node in gather:GetNodesForZone(map, kind.gatherMate, true) do
-        if not item or (nodes and nodes[node]) or
-          (name and gather.GetNameForNode and gather:GetNameForNode(kind.gatherMate, node) == name) then
-          Add(gather:DecodeLoc(key))
+      local ok, iterator, state, initial = ns.CallOptionalAddon("gathermate.nodes", map, kind.gatherMate, true)
+      if not ok then return end
+      for key, node in iterator, state, initial do
+        local matches = not item or (nodes and nodes[node])
+        if not matches and name then
+          local named, nodeName = ns.CallOptionalAddon("gathermate.name", kind.gatherMate, node)
+          matches = named and nodeName == name
+        end
+        if matches then
+          local decoded, x, y = ns.CallOptionalAddon("gathermate.decode", key)
+          if decoded then Add(x, y) end
         end
       end
     end)
+    if not ran then
+      -- Deferred iterator errors cannot remove EPU's own known route points.
+      for i = #points, before + 1, -1 do points[i] = nil end
+      ns.OptionalAddonDeferredFailure("gathermate.nodes")
+    end
   end
   return points
 end

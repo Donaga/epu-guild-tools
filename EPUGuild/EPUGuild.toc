@@ -12,6 +12,7 @@ Libs/Libraries.xml
 
 Core.lua
 FilterPreferences.lua
+OptionalAddons.lua
 WidgetPool.lua
 Comm.lua
 Data.lua
