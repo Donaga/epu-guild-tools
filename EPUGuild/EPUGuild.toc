@@ -121,3 +121,5 @@ KitBuilder.lua
 KitBuilderUI.lua
 SyncTimeline.lua
 SyncTimelineUI.lua
+SupplyContracts.lua
+SupplyContractsUI.lua
