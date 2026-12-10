@@ -188,6 +188,8 @@ function ns.EventWaitlistEvidence(id)
       nativeBasis="EPU places only; fresh WoW responses are shown separately."}
     if status=="Confirmed" then row.reason="Organiser confirmed this exact response and role."
     elseif reply.state~="going" then row.reason="Not Going; no active confirmed place."
+    elseif event.places[reply.role]==nil or event.places[reply.role]==0 then
+      row.reason="No "..(ns.EVENT_ROLES[reply.role] or reply.role).." slots are configured; choose another role or ask the organiser to adjust the group."
     elseif place and place.role~=reply.role then
       row.reason="Role changed from "..(ns.EVENT_ROLES[place.role] or place.role).."; previous confirmation released. Organiser must confirm the new role."
     elseif place and place.at~=reply.t then
