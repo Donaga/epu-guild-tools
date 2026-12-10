@@ -57,5 +57,6 @@ A.ex('__ns.cdb.privateGatherRoutes={version=2,routes={}}; __future=__ns.cdb.priv
 check('unsupported stored schema is not reset or migrated implicitly',A.ev('__r==nil and __ns.cdb.privateGatherRoutes==__future'))
 A.ex('__ns.cdb.privateGatherRoutes=__full; __full.routes[__id].text="BAD"; __r,__token=__ns.PrepareEpuRouteImport(__wire)')
 check('corrupt prior route prevents partial collection rewrite',A.ev('__r==nil and __ns.cdb.privateGatherRoutes==__full and __full.routes[__id].text=="BAD"'))
+check('invalid confirmation handles fail without table indexing errors',A.ev('__ns.ApplyEpuRouteImport(0/0,__wire)==nil and __ns.ApplyEpuRouteImport(nil,__wire)==nil'))
 check('no runtime errors',A.ev('(__errors or 0)==0'))
 sys.exit(bool(check.failed))

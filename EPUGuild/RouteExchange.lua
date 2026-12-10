@@ -165,6 +165,7 @@ function ns.PrepareEpuRouteImport(text)
   return review,token
 end
 function ns.ApplyEpuRouteImport(token,currentText)
+  if not Public(token) or type(token)~="table" then return nil,"Review the exact text again before confirming." end
   local staged=pending[token]
   if token then pending[token]=nil end -- one-use confirmation, including failed attempts
   if not staged or not Public(currentText) or currentText~=staged.raw then return nil,"Review the exact text again before confirming." end
