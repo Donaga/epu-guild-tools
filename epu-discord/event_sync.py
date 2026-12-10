@@ -154,6 +154,51 @@ def view(event,enabled):
         options=[discord.SelectOption(label=name,value=role) for role,name in ROLES.items()],custom_id=f'epuevent:role:{key}',disabled=not enabled))
     return v
 
+def waitlist_evidence(event, replies):
+    """Existing EPU place semantics, deterministic queue; never auto-promotes."""
+    places = event.get('places')
+    if not isinstance(places, dict) or any(type(places.get(k)) is not int or not 0 <= places[k] <= 40 for k in ('t', 'h', 'd')):
+        return []
+    confirmed = event.get('confirmed')
+    confirmed = confirmed if isinstance(confirmed, dict) else {}
+    def current_status(reply):
+        if reply.get('state') != 'going':
+            return reply.get('state')
+        place = confirmed.get(reply['who'])
+        return 'Confirmed' if isinstance(place, dict) and place.get('role') == reply.get('role') and place.get('at') == reply.get('t') else 'Waitlist'
+    ordered = sorted(replies, key=lambda r: (r.get('t') if type(r.get('t')) in (int, float) else float('inf'), r['who']))
+    used = {role: sum(current_status(r) == 'Confirmed' and r.get('role') == role for r in ordered) for role in ('t', 'h', 'd')}
+    positions = {}; queue = 0; result = []
+    for reply in ordered:
+        role = reply.get('role'); status = current_status(reply); place = confirmed.get(reply['who'])
+        row = dict(who=reply['who'], role=role, state=reply.get('state'), status=status,
+            source='Discord imported' if reply.get('via') == 'discord' else 'In game', responseAt=reply.get('t'),
+            queueBasis='Current EPU response time, then character name; updates may move the queue.',
+            roleCapacity=places.get(role), roleConfirmed=used.get(role),
+            openRoleSlots=max(0, places[role] - used.get(role, 0)) if role in places else None,
+            nativeBasis='EPU places only; fresh WoW responses are shown separately.')
+        if status == 'Confirmed':
+            row['reason'] = 'Organiser confirmed this exact response and role.'
+        elif reply.get('state') != 'going':
+            row['reason'] = 'Not Going; no active confirmed place.'
+        elif isinstance(place, dict) and place.get('role') != role:
+            row['reason'] = f"Role changed from {ROLES.get(place.get('role'), place.get('role'))}; previous confirmation released. Organiser must confirm the new role."
+        elif isinstance(place, dict) and place.get('at') != reply.get('t'):
+            row['reason'] = 'Response changed since confirmation; organiser must reconfirm.'
+        else:
+            row['reason'] = 'Awaiting organiser confirmation; an open slot does not automatically confirm you.'
+        if status == 'Waitlist':
+            queue += 1; positions[role] = positions.get(role, 0) + 1
+            row.update(position=queue, rolePosition=positions[role])
+        result.append(row)
+    return result
+
+def waitlist_text(row):
+    label = row['status']
+    if row.get('position'):
+        label = f"Waitlist #{row['position']} ({ROLES.get(row['role'], row['role'])} #{row['rolePosition']})."
+    return label + ' ' + row['reason']
+
 def card(gd,state,event,r):
     status='Cancelled' if r.get('status')=='cancelled' else ('Upcoming' if active(r) else 'Ended')
     embed=discord.Embed(title=(r.get('title') or 'Guild event')[:256],description=(r.get('note') or '')[:500],color=discord.Color.gold() if active(r) else discord.Color.dark_grey())
@@ -171,16 +216,27 @@ def card(gd,state,event,r):
             place=confirmed.get(reply['who'])
             return 'confirmed' if isinstance(place,dict) and place.get('role')==reply.get('role') and place.get('at')==reply.get('t') else 'waitlist'
         return reply.get('state')
+    evidence={entry['who']: entry for entry in waitlist_evidence(r,rows)}
     groups=[('going','Going'),('tentative','Maybe'),('declined','Can’t make it')]
     if places:
         embed.add_field(name='Group slots',value=' · '.join(f"{places[k]} {ROLES[k]}" for k in ('t','h','d')),inline=False)
         groups=[('confirmed','Confirmed'),('waitlist','Waitlist'),*groups[1:]]
     for state_name,label in groups:
-        members=[f"{reply['who']} · {ROLES.get(reply.get('role'),'Helper')}" for reply in rows if signup_status(reply)==state_name]
+        group_rows=[reply for reply in rows if signup_status(reply)==state_name]
+        if state_name=='waitlist':
+            group_rows.sort(key=lambda reply:evidence[reply['who']]['position'])
+        members=[]
+        for reply in group_rows:
+            line=f"{reply['who']} · {ROLES.get(reply.get('role'),'Helper')}"
+            if state_name=='waitlist':
+                line+=' · '+waitlist_text(evidence[reply['who']])
+            members.append(line)
         # Discord's field limit: retain the total and a clearly labelled preview.
         text='\n'.join(members) or 'None yet'
         if len(text)>1000:text=text[:950]+'\n…more signups in EPU'
         embed.add_field(name=f'{label} ({len(members)})',value=text,inline=False)
+    if places:
+        embed.add_field(name='Waitlist order',value='Current EPU response time, then character name. Updates may move the queue; organisers confirm places manually.',inline=False)
     waiting=pending(state,gd,event)
     if waiting:
         text='\n'.join(f"{e['who']} · {e['state']} · {ROLES[e['role']]}" for e in waiting)
