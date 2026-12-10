@@ -16,6 +16,7 @@ OptionalAddons.lua
 WidgetPool.lua
 Comm.lua
 Data.lua
+ItemEvidence.lua
 RecipeReview.lua
 Alts.lua
 Guild.lua
