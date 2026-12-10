@@ -79,3 +79,4 @@ WorkflowTools.lua
 BankLedger.lua
 EventPreparation.lua
 ProfileSettings.lua
+NoticeRoutingUI.lua
