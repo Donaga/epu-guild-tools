@@ -69,8 +69,8 @@ function ns.ReadabilityLegendRows(series)
   for i,s in ipairs(type(series)=='table' and series or {}) do
     if i>20 then return rows,true end
     if type(s)=='table' and Public(s.label) and type(s.label)=='string' then
-      local label=s.label:gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r',''):sub(1,160)
-      local value=Public(s.valueText) and type(s.valueText)=='string' and s.valueText:gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r',''):sub(1,160) or ''
+      local label=s.label:gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','')
+      local value=Public(s.valueText) and type(s.valueText)=='string' and s.valueText:gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','') or ''
       rows[#rows+1]={marker=tostring(i),label=label,text=i..'. '..label..(value~='' and (': '..value) or '')}
     end
   end
