@@ -98,3 +98,9 @@ SHA256 of exact producer **committed Git blobs** (normalized repository bytes, n
   "tests/simcore.py": "17dae30c5ef6f8e79437771a020367137b9bd66c521db82805b0f3630b39d7a4"
 }
 ```
+
+## Reason-specific guidance follow-up
+
+Runtime follow-up `4881774e88bb6e3850f98b56e661a960dde40ca9` derives its explanation from the first usable unknownMaterials reason, falling back to stockUncertainty. Missing/unshared/outdated or mismatched-client evidence gets a rescan/share step. Variable yield, optional ingredients and ambiguous recipes retain their actual producer explanation and direct the player to review requirements with the crafter or arrange materials manually; they are not promised a rescan fix. Refusal policy, typed values and donation completion are unchanged.
+
+Latest clean producer robustness head **c2ca5202b9f4e468afc70621f741b25361f6cf72** is composed at **af2fd925fdb85968bb97a229eab8a7a44434ac76**. Exact rerun: **147 supply checks PASS/2s** and **116 craft-material checks PASS/1s** (39 context,5 performance,72 material). Actual scan/UI checks cover missing proof, mismatched build, variable output, optional ingredient choices, ambiguous same-output recipes and retained typed quantity. The final producer follow-up changes Python robustness only; the previously recorded committed Lua producer blob hashes remain unchanged. No API, approval, protocol or source-inventory change.
