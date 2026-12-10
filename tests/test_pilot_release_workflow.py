@@ -38,10 +38,16 @@ class FakeGitHub:
         self.blobs = {}
         self.uploads = []
         self.promotions = []
+        self.stable = dict(id=66,tag_name='v0.43.3',draft=False,prerelease=False)
     def commit(self, tag):
         return self.source
     def release(self, tag):
         return copy.deepcopy(self.meta)
+    def latest(self):
+        return copy.deepcopy(self.meta if self.meta['prerelease'] is False else self.stable)
+    def changelog(self, source):
+        assert source == self.source
+        return b'## 0.44.0\nExact pilot source notes\n'
     def upload(self, tag, paths):
         self.uploads.append([p.name for p in paths])
         for path in paths:
@@ -91,10 +97,13 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
     check('moved source tag blocks promotion',rejects(lambda:release.promote(moved,TAG,evidence,root/'moved')) and not moved.promotions)
     replaced=copy.deepcopy(api);replaced.meta['assets'][0]['id']=999
     check('replacement asset ID blocks promotion even with identical bytes',rejects(lambda:release.promote(replaced,TAG,evidence,root/'replaced')) and not replaced.promotions)
+    old=copy.deepcopy(api);old.stable['tag_name']='v0.45.0'
+    check('promotion cannot move latest backward',rejects(lambda:release.promote(old,TAG,evidence,root/'older')) and not old.promotions)
     before=copy.deepcopy(api.meta['assets']);blob_before=copy.deepcopy(api.blobs)
     receipt=release.promote(api,TAG,evidence,root/'verified')
     check('promotion only flips same release metadata after exact evidence',api.promotions==[77] and api.meta['prerelease'] is False and receipt['prerelease'] is False)
     check('promotion retains IDs and bytes and never uploads or builds',api.meta['assets']==before and api.blobs==blob_before and len(api.uploads)==2)
+    check('CurseForge notes are retained from exact pilot source', (root/'verified'/'CHANGELOG.md').read_bytes()==api.changelog(SHA))
     addon=root/'verified'/'payload'/'EPUGuild-0.44.0.zip'
     check('CurseForge accepts only retained stable addon bytes',cf.require_promotion(str(addon),'0.44.0',receipt) is None)
     check('CurseForge refuses pilot receipt',rejects(lambda:cf.require_promotion(str(addon),'0.44.0',dict(receipt,prerelease=True))))

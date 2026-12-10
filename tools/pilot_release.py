@@ -3,6 +3,7 @@
 Tests inject a fixture API. No build, extraction or executable launch occurs here.
 """
 import argparse
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -115,6 +116,10 @@ def promote(api, tag, evidence, destination):
     version(tag)
     before = api.release(tag)
     published_pilot(before, tag)
+    latest = api.latest()
+    require(latest.get('prerelease') is False and latest.get('draft') is False
+            and tuple(map(int, version(tag).split('.'))) > tuple(map(int, version(latest.get('tag_name')).split('.'))),
+            'Promotion must advance the current stable version')
     identities = records(before, tag, manifest=True)
     manifest_record = next(r for r in identities if r['name'] == MANIFEST)
     require(manifest_record['bytes'] <= 1024*1024, 'Manifest too large')
@@ -141,6 +146,12 @@ def promote(api, tag, evidence, destination):
     published_pilot(current, tag)
     require(current['id'] == before['id'] and records(current,tag,True) == identities
             and api.commit(tag) == manifest['source_commit'], 'Pilot changed during verification')
+    current_latest = api.latest()
+    require(current_latest.get('id') == latest.get('id') and current_latest.get('tag_name') == latest.get('tag_name'),
+            'Latest stable release changed during verification')
+    changelog = api.changelog(manifest['source_commit'])
+    require(isinstance(changelog, bytes) and len(changelog) <= 1024*1024, 'Invalid source changelog')
+    (destination/'CHANGELOG.md').write_bytes(changelog)
     # The only promotion mutation changes metadata of this release. No upload/build.
     api.promote(before['id'])
     after = api.release(tag)
@@ -162,6 +173,14 @@ class GitHub:
 
     def commit(self, tag):
         return json.loads(self.run('api', f'repos/{REPO}/commits/{tag}'))['sha']
+
+    def latest(self):
+        return json.loads(self.run('api', f'repos/{REPO}/releases/latest'))
+
+    def changelog(self, source):
+        data = json.loads(self.run('api', f'repos/{REPO}/contents/CHANGELOG.md?ref={source}'))
+        require(data.get('encoding') == 'base64', 'Source changelog unavailable')
+        return base64.b64decode(data['content'])
 
     def upload(self, tag, paths):
         self.run('release', 'upload', tag, *(str(p) for p in paths), '--repo', REPO)

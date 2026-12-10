@@ -31,7 +31,7 @@ No valid evidence file is supplied in this candidate. Reviewers must record actu
 
 Promotion downloads the existing manifest and every retained payload into fresh local directories, verifies digest/size/IDs/source against reviewed evidence, then rechecks the release immediately before mutation. It calls only the existing release's metadata PATCH (`prerelease=false`, `make_latest=true`); it does not build, retag, rename, replace or upload an asset. It verifies the same IDs/hashes/source after mutation and writes an audit receipt. A failure after mutation stops subsequent distribution and requires release-owner review; it does not claim an atomic cross-service rollback.
 
-Only the promotion workflow has a CurseForge step. It rechecks stable state and retained local bytes, runs addon package validation, and passes the same downloaded addon ZIP to the uploader. The uploader requires a stable promotion receipt matching the ZIP hash/size; it never rebuilds the ZIP. Missing CurseForge credentials skip that external service as before. This task has not accessed credentials or exercised either publisher.
+Promotion must advance the current stable numeric version and rechecks latest before mutation. CurseForge notes are fetched from the exact pilot source commit. Only the promotion workflow has a CurseForge step. It rechecks stable state and retained local bytes, runs addon package validation, and passes the same downloaded addon ZIP to the uploader. The uploader requires a stable promotion receipt matching the ZIP hash/size; it never rebuilds the ZIP. Missing CurseForge credentials skip that external service as before. This task has not accessed credentials or exercised either publisher.
 
 ## Remaining operational gates and integration
 

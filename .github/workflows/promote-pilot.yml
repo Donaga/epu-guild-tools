@@ -50,4 +50,4 @@ jobs:
           CF_ZIP="promotion/payload/EPUGuild-${VERSION}.zip"
           python tools/pilot_release.py verify-stable --tag "$RELEASE_TAG" --directory promotion/payload --execute
           python tools/check_addon_zip.py "$CF_ZIP" "$VERSION"
-          python tools/curseforge_upload.py "$CF_ZIP" "$VERSION" CHANGELOG.md
+          python tools/curseforge_upload.py "$CF_ZIP" "$VERSION" promotion/CHANGELOG.md
