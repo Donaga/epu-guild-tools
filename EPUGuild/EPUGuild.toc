@@ -75,3 +75,5 @@ WorkflowTools.lua
 NoticeRoutingUI.lua
 EventReminders.lua
 EventReminderUI.lua
+MentorMatching.lua
+MentorMatchingUI.lua
