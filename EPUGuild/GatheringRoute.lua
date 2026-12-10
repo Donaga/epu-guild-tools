@@ -20,6 +20,7 @@ local STONE_ORE = {[2835] = 2770, [2836] = 2771, [2838] = 2772, [7912] = 3858, [
 local ARRIVAL = 12
 local AVOID_RADIUS, STUCK_SECONDS = 100, 30
 local route, hud
+local routeRevision = 0
 
 function ns.GatheringRouteProfession(id)
   return TYPES[id] ~= nil
@@ -147,7 +148,9 @@ local function Position()
   local ok, x, y, map = pcall(hbd.GetPlayerZonePosition, hbd)
   if not ok or not (Coordinate(x) and Coordinate(y) and ns.PositiveInt(map)) then return end
   local sized, width, height = pcall(hbd.GetZoneSize, hbd, map)
-  if not sized or type(width) ~= "number" or type(height) ~= "number" or width <= 0 or height <= 0 then return end
+  if not sized or (issecretvalue and (issecretvalue(width) or issecretvalue(height)))
+    or type(width) ~= "number" or type(height) ~= "number"
+    or not (width > 0 and width < math.huge and height > 0 and height < math.huge) then return end
   return x, y, map, width, height
 end
 
@@ -226,7 +229,7 @@ local function Version(addon)
 end
 
 local function SourceEvidence(points, map)
-  local counts = {bundled = 0, personal = 0, guild = 0, gathermate = 0}
+  local counts = {bundled = 0, personal = 0, guild = 0, gathermate = 0, imported = 0}
   for _, point in ipairs(points) do
     for source in pairs(point.sources) do counts[source] = counts[source] + 1 end
   end
@@ -251,6 +254,9 @@ end
 function ns.GatheringRouteSourceReport()
   if not route then return ns.Print("Start a route first to inspect its source snapshot.") end
   local s = route.sourceEvidence
+  if s.privateRouteID then
+    return ns.Print("Private imported route " .. s.privateRouteID .. ": " .. s.uniquePoints .. " historical points; sender provenance, capture age and map/data revisions unknown. Not a Routes adapter; no live-node or safe-path claim.")
+  end
   ns.Print(string.format("Route sources: %d unique recorded locations; bundled %d, personal %d, guild %d, GatherMate2 %d (addon %s). Counts overlap at shared coordinates. UiMapID %d; client interface %s; map revision unknown; data revision unknown. Historical locations, not live nodes. Routes exchange not verified.",
     s.uniquePoints, s.counts.bundled, s.counts.personal, s.counts.guild, s.counts.gathermate,
     s.gatherMateVersion, s.mapID, tostring(s.clientInterface or "unknown")))
@@ -281,6 +287,7 @@ local function Offset(current, point, x, y)
 end
 
 local function Stop(message)
+  routeRevision = routeRevision + 1
   ns.GatheringSessionStop(message)
   route = nil
   if hud then hud:Hide() end
@@ -296,6 +303,7 @@ local function Avoided(current, point)
 end
 
 local function Next(current, x, y)
+  routeRevision = routeRevision + 1
   local nearest, distance
   for _, point in ipairs(current.points) do
     if not point.visited and not point.skipped and not Avoided(current, point) then
@@ -469,6 +477,39 @@ local function MakeHUD()
   end)
 end
 
+local function StartPoints(item,map,width,height,points,x,y,avoids,sourceEvidence,name)
+  if not hud then MakeHUD() end
+  ns.GatheringSessionStop("New route started")
+  route = {item=item,map=map,width=width,height=height,points=points,visited=0,skipped=0,avoids=avoids,
+    sourceEvidence=sourceEvidence,name=name}
+  Next(route,x,y)
+  hud:Show()
+  ns.GatheringRouteSourceReport()
+  Update()
+  return true
+end
+function ns.GatheringRouteStartContext()
+  return routeRevision, route and #route.avoids or 0
+end
+function ns.StartImportedGatheringRoute(text,expectedRevision)
+  if expectedRevision~=routeRevision then return nil,"Active route changed; review again." end
+  local review,reason=ns.ReviewSavedEpuRouteText(text)
+  if not review then return nil,reason end
+  local eligible,detail=ns.ImportedRouteGatheringEligibility(review.item)
+  if not eligible then return nil,detail end
+  local x,y,map,width,height=Position()
+  if not map or map~=review.mapID or width~=width or height~=height or width==math.huge or height==math.huge then
+    return nil,"Current route position or zone dimensions unavailable; review again."
+  end
+  if route and #route.avoids>0 and route.map~=map then return nil,"Existing avoids belong to another map; stop that route explicitly first." end
+  local avoids={}
+  for _,region in ipairs(route and route.avoids or {}) do avoids[#avoids+1]={x=region.x,y=region.y} end
+  local points={}
+  for _,point in ipairs(review.points) do points[#points+1]={x=point.x,y=point.y,mapID=map,sources={imported=true}} end
+  local evidence=SourceEvidence(points,map); evidence.privateRouteID=review.privateID
+  return StartPoints(review.item,map,width,height,points,x,y,avoids,evidence,"Imported "..ns.ItemName(review.item,true))
+end
+
 function ns.GatheringRouteCommand(action, item, profession)
   action = (action or ""):lower():match("^%s*(.-)%s*$")
   local sessionAction, value = action:match("^session%s+(%S+)%s*(.-)$")
@@ -525,14 +566,5 @@ function ns.GatheringRouteCommand(action, item, profession)
   if #points == 0 then
     return ns.Print("No recorded spots for this route in your current zone yet. When you find a node, open Market, choose Gather, select the material and press Record spot.")
   end
-  if not hud then MakeHUD() end
-  ns.GatheringSessionStop("New route started")
-  route = {item = item, map = map, width = width, height = height, points = points, visited = 0, skipped = 0, avoids = {},
-    sourceEvidence = SourceEvidence(points, map),
-    name = item and ns.ItemName(item, true) or kind.name}
-  Next(route, x, y)
-  hud:Show()
-  ns.GatheringRouteSourceReport()
-  Update()
-  return true
+  return StartPoints(item,map,width,height,points,x,y,{},SourceEvidence(points,map),item and ns.ItemName(item,true) or kind.name)
 end

@@ -49,7 +49,8 @@ function ns.BeginInboxOutcome(e)
 end
 local function Store()
   local s=ns.db.importOutcomes
-  if type(s)~='table' or s.v~=1 or type(s.rows)~='table' then s={v=1,rows={}};ns.db.importOutcomes=s end
+  if type(s)=='table' and (not Readable(s.v) or s.v~=1) then return end -- preserve unsupported/future schema
+  if type(s)~='table' or type(s.rows)~='table' then s={v=1,rows={}};ns.db.importOutcomes=s end
   -- Keep only recent, structurally readable records; cap globally, not per guild.
   local rows={}
   for index,r in ipairs(s.rows) do
@@ -66,7 +67,7 @@ local function Store()
 end
 function ns.FinishInboxOutcome(e,before,handled,reason)
   if not ns.db or type(before)~='table' or not before.signature or before.guild~=ns.GuildKey() or before.character~=ns.me then return end
-  local rows=Store();local state,code='unknown','unobserved';local after=Snapshot(e)
+  local rows=Store();if not rows then return end;local state,code='unknown','unobserved';local after=Snapshot(e)
   if reason=='already_handled' then
     for _,r in ipairs(rows) do if r.guild==before.guild and r.character==ns.me and r.id==e.id and r.signature==before.signature then return end end
     code='already_handled'

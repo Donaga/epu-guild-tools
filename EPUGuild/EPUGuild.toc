@@ -113,8 +113,11 @@ RecipeWishlist.lua
 RecipeWishlistUI.lua
 PersonalSaleEvidence.lua
 ActivityReviewUI.lua
+GatheringRouteEligibility.lua
 RouteExchange.lua
 RouteExchangeUI.lua
 ReviewedRequests.lua
 KitBuilder.lua
 KitBuilderUI.lua
+SyncTimeline.lua
+SyncTimelineUI.lua

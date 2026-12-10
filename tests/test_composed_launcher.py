@@ -28,6 +28,7 @@ for query, tool, window in [
     ('Training plan','training','EPUGuildTrainingPlanner'),
     ('My other inventory','inventory','EPUGuildPersonalInventory'),
     ('Personal sales','sales','EPUGuildPersonalSaleEvidence'),
+    ('Private sync timeline','timeline','EPUGuildSyncTimeline'),
     ('Reusable kits','kits','EPUGuildKitBuilder'),
     ('My kit progress','kitprogress','EPUGuildKitTracking'),
     ('Restock targets','restock','EPUGuildRestockTargets'),

@@ -203,3 +203,41 @@ function ns.PrivateEpuRouteText(id)
   local record=store.routes[id]
   return record and record.text or nil,"No saved private route selected."
 end
+
+
+local startPending=setmetatable({}, {__mode="k"})
+function ns.ReviewSavedEpuRouteText(text)
+  local review,reason=ns.ReviewEpuRouteText(text)
+  if not review then return nil,reason end
+  local ok,store=pcall(Store)
+  if not ok then return nil,"Private collection is invalid; nothing started." end
+  local canonical=Canonical(review)
+  local id=Identity(canonical)
+  if not store.routes[id] or store.routes[id].text~=canonical then return nil,"Save this route privately, then review again before starting." end
+  review.privateID=id
+  return review
+end
+function ns.PreparePrivateRouteStart(text)
+  local review,reason=ns.ReviewSavedEpuRouteText(text)
+  if not review then return nil,nil,reason end
+  local eligible,detail=ns.ImportedRouteGatheringEligibility(review.item)
+  if not eligible then return nil,nil,detail end
+  local revision,avoids=ns.GatheringRouteStartContext()
+  local now=GetTime()
+  if not Public(now) or type(now)~="number" or not (now>=0 and now<math.huge) then return nil,nil,"Review time unavailable; nothing started." end
+  local token={}
+  startPending[token]={raw=text,revision=revision,at=now}
+  review.startScope="Start replaces the current route pass and stops any measured session; it does not start session tracking. Retains "..avoids.." existing same-map avoid circles. Skips/visited counts begin a new pass."
+  review.eligibility=detail
+  return review,token
+end
+function ns.StartPrivateReviewedRoute(token,text)
+  if not Public(token) or type(token)~="table" then return nil,"Review the saved route before starting." end
+  local staged=startPending[token]; startPending[token]=nil
+  if not staged or not Public(text) or staged.raw~=text then return nil,"Reviewed text changed; review again." end
+  local now=GetTime()
+  if not Public(now) or type(now)~="number" or not (now>=0 and now<math.huge) then return nil,"Review time unavailable; nothing started." end
+  local elapsed=now-staged.at
+  if elapsed<0 or elapsed>60 then return nil,"Start review expired after 60 seconds; review again." end
+  return ns.StartImportedGatheringRoute(text,staged.revision)
+end

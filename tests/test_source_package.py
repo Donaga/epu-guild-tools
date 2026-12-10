@@ -52,12 +52,18 @@ with tempfile.TemporaryDirectory() as temp:
  bad=make('bad.zip',[(device if n=='epu-discord/bot.py' else n,data) for n,data in good.items()])
  check('archive rejects special device-like member types',rejects(lambda:p.check(bad,'bot',version)))
  check('archive check rejects malformed version labels',rejects(lambda:p.check(root/'bot.zip','bot','not-a-version')))
+ rawalias=root/'raw-alias.zip';rawalias.write_bytes((root/'bot.zip').read_bytes().replace(b'epu-discord/bot.py',b'epu-discord\\bot.py'))
+ check('raw Windows separator alias of an allowlisted filename is rejected',rejects(lambda:p.check(rawalias,'bot',version)))
  missing={n:d for n,d in good.items() if n!='epu-discord/import_evidence.py'}
  bad=make('bad.zip',missing.items())
  check('receipt source module omission is rejected',rejects(lambda:p.check(bad,'bot',version)))
  altered=dict(good);altered['epu-discord/bot.py']+=b'\nimport newly_added_local_module\n'
  bad=make('bad.zip',altered.items())
  check('unlisted new Python dependency fails source import closure',rejects(lambda:p.check(bad,'bot',version)))
+ altered=dict(good);altered['epu-discord/README.md']+=b'\n[Missing guide](../docs/not-packaged.md)\n'
+ bad=make('bad.zip',altered.items())
+ check('extracted package rejects links to absent sibling documentation',rejects(lambda:p.check(bad,'bot',version)))
+ check('actual bot README uses public links for guides outside its ZIP',b'](../docs/' not in good['epu-discord/README.md'] and b'](../sync-helper/' not in good['epu-discord/README.md'])
  altered=dict(good);cfg=json.loads(altered['epu-discord/config.example.json']);cfg['token']='PRIVATE';altered['epu-discord/config.example.json']=json.dumps(cfg).encode()
  bad=make('bad.zip',altered.items())
  check('populated token in example config is rejected',rejects(lambda:p.check(bad,'bot',version)))

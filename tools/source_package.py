@@ -6,6 +6,7 @@ configuration/state) are never opened. Archive checks reject all extra entries.
 import argparse
 import ast
 import json
+import posixpath
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -60,6 +61,12 @@ def validate_contents(contents,component,version):
             elif isinstance(node,ast.ImportFrom): imports=[(node.module or '').split('.')[0]]
             else: continue
             if any(m and m not in modules and m not in standard and m!='discord' for m in imports): raise ValueError('Packaged local Python import is missing')
+    for name,value in text.items():
+        if not name.lower().endswith(('.md','.txt')): continue
+        for link in re.findall(r'\]\(([^)\s]+)',value):
+            if link.startswith(('https://','http://','mailto:','#')): continue
+            target=posixpath.normpath(posixpath.join(posixpath.dirname(name),link.split('#',1)[0]))
+            if target not in contents: raise ValueError('Packaged documentation has an unresolved relative link')
     if component=='bot':
         cfg=json.loads(text['epu-discord/config.example.json'])
         if not isinstance(cfg,dict) or cfg.get('token')!='PASTE-YOUR-BOT-TOKEN-HERE' or cfg.get('sync_helpers')!={} or cfg.get('account')!='' or cfg.get('curseforge_api_key')!='':
@@ -80,7 +87,7 @@ def check(path,component,version):
         if len(names)!=len(set(n.casefold() for n in names)): raise ValueError('Duplicate source archive entries')
         expected=set(manifest(component))
         for e in entries:
-            name=e.filename;p=PurePosixPath(name)
+            name=e.orig_filename;p=PurePosixPath(name)
             mode=(e.external_attr>>16)&0xffff
             if name not in expected or p.is_absolute() or '..' in p.parts or '\\' in name or e.is_dir() or stat.S_IFMT(mode) not in (0,stat.S_IFREG): raise ValueError('Unexpected or linked source archive entry')
             if e.flag_bits&1 or not 0<e.file_size<=MAX_FILE: raise ValueError('Encrypted or oversized source archive entry')
