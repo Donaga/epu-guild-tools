@@ -152,7 +152,8 @@ ns.DeferQueuedNotice=function(notice)
       local again=type(c.revision)=='string' and c.revision:find(info.revision..':snooze:',1,true)==1
       -- A queued reminder for an older start time must not be relabelled as
       -- the rescheduled event's phase. Its new canonical phase is separate.
-      if c.revision~=info.revision and not again then return true end
+      local phaseStart=type(c.revision)=='string' and c.revision:match('^reminder:(%d+)')
+      if phaseStart and tonumber(phaseStart)~=info.starts then return true end
       notice.title=(again and 'Snoozed reminder: ' or '')..info.label
       notice.text=info.text
     end
