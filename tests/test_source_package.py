@@ -58,6 +58,10 @@ with tempfile.TemporaryDirectory() as temp:
  altered=dict(good);altered['epu-discord/bot.py']+=b'\nimport newly_added_local_module\n'
  bad=make('bad.zip',altered.items())
  check('unlisted new Python dependency fails source import closure',rejects(lambda:p.check(bad,'bot',version)))
+ altered=dict(good);altered['epu-discord/README.md']+=b'\n[Missing guide](../docs/not-packaged.md)\n'
+ bad=make('bad.zip',altered.items())
+ check('extracted package rejects links to absent sibling documentation',rejects(lambda:p.check(bad,'bot',version)))
+ check('actual bot README uses public links for guides outside its ZIP',b'](../docs/' not in good['epu-discord/README.md'] and b'](../sync-helper/' not in good['epu-discord/README.md'])
  altered=dict(good);cfg=json.loads(altered['epu-discord/config.example.json']);cfg['token']='PRIVATE';altered['epu-discord/config.example.json']=json.dumps(cfg).encode()
  bad=make('bad.zip',altered.items())
  check('populated token in example config is rejected',rejects(lambda:p.check(bad,'bot',version)))
