@@ -39,3 +39,7 @@ Integrated green source packaging fixes37372a4/c7755cd/40594c7 and allowlist wor
 ## Explicit imported-route navigation
 
 Integrated green192 branch through7ef4922c. Twenty-four composed actual navigation checks pass; a player explicitly starts a saved reviewed private route after fresh map/client/skill/requirement checks. Existing route/session stop, skip/rejoin and same-map avoids remain in use; points are not published or copied into provider/guild catalogues. The draft profile explicitly includes `GatheringRouteEligibility.lua` and expands D10 manual acceptance to the new start/stop/avoid scope. This is EPU-owned transfer, not the unsupported third-party Routes adapter or live terrain/node safety proof.
+
+## Passing whole candidate before final boundary follow-ups
+
+Exact source `bf27d4e48644313e18de5d8f8ec9e4d6c5ca97e1`: **5,558 checks passed in 100 seconds**, all suites. Root independently verified PR155 at that exact head had six SUCCESS conclusions. Final kit-cycle/identity, context-isolated draft, D12 and optional-health changes are not included in this count. Native client and actual packaged/provider gates remain NOT RUN.
