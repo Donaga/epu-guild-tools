@@ -34,7 +34,7 @@ check('release reaches the other client',tick_until(lambda:B.ev('__ns.DeliveryCl
 claim=A.ev('__claim');release=A.ev('__release')
 for c in (A,B):
     c.rt.globals()['__oldPayload']=claim
-    c.ex('__accepted=__ns.MergeDeliveryClaim("Chris Baker",{v=1,record=__ns.Deserialize(__oldPayload)},"GUILD")')
+    c.ex('__accepted=__ns.MergeDeliveryClaim("Chris Baker",{v=1,guild=__ns.GuildKey(),record=__ns.Deserialize(__oldPayload)},"GUILD")')
     check(c.name+' rejects older claim after release',c.ev('not __accepted and __ns.DeliveryClaimEvidence("a").status=="none"'))
 
 # Claims made before either participant receives the other are not exclusive.
@@ -54,7 +54,7 @@ for reverse in (False,True):
     c=fixture('Epu Bank');c.rt.globals()['__claim']=claim;c.rt.globals()['__release']=release
     c.ex('__active=__ns.Deserialize(__claim);__off=__ns.Deserialize(__release);__off.revision=__active.revision')
     for record in (['__off','__active'] if reverse else ['__active','__off']):
-        c.ex('__ns.MergeDeliveryClaim("Chris Baker",{v=1,record='+record+'},"GUILD")')
+        c.ex('__ns.MergeDeliveryClaim("Chris Baker",{v=1,guild=__ns.GuildKey(),record='+record+'},"GUILD")')
     check('release wins equal revision regardless of arrival '+str(reverse),c.ev('not __ns.G().deliveryClaimsV1.requests.a["Chris Baker"].on'))
 
 # Authentication and strict protocol shape; no owner may erase another owner.
@@ -71,7 +71,7 @@ for label,mutation,sender,channel in [
  ('wrong channel','r.v=1','Chris Baker','PARTY'),
 ]:
     c=fixture('Epu Bank');c.rt.globals()['__claim']=claim
-    c.ex('local r=__ns.Deserialize(__claim);'+mutation+';__accepted=__ns.MergeDeliveryClaim('+repr(sender)+',{v=1,record=r},'+repr(channel)+')')
+    c.ex('local r=__ns.Deserialize(__claim);'+mutation+';__accepted=__ns.MergeDeliveryClaim('+repr(sender)+',{v=1,guild=__ns.GuildKey(),record=r},'+repr(channel)+')')
     check(label+' is rejected',c.ev('not __accepted and __ns.G().deliveryClaimsV1==nil'))
 
 for label,change in [('request revision','r.u=r.u+1'),('recipient','r.to="Pip Baker"'),('remaining','r.delivered=2'),('item','r.item=4306'),('status','r.status="filled"')]:
@@ -82,10 +82,10 @@ check('expiry is derived without automatic renewal or request edits',c.ev('__e.s
 c.ex('__ok=__ns.ClaimDelivery("a")')
 check('expired claim can be explicitly renewed with a new revision',c.ev('__ok and __ns.DeliveryClaimEvidence("a").status=="mine"'))
 c=fixture('Epu Bank');c.rt.globals()['__claim']=claim
-c.ex('__ns.MergeDeliveryClaim("Chris Baker",{v=1,record=__ns.Deserialize(__claim)},"GUILD");__ns.roster["Chris Baker"].rank=4;__ns.roster["Chris Baker"].rankName="Member"')
+c.ex('__ns.MergeDeliveryClaim("Chris Baker",{v=1,guild=__ns.GuildKey(),record=__ns.Deserialize(__claim)},"GUILD");__ns.roster["Chris Baker"].rank=4;__ns.roster["Chris Baker"].rankName="Member"')
 check('revoked authority is excluded at read time',c.ev('__ns.DeliveryClaimEvidence("a").records[1].status=="authority_changed"'))
 c.rt.globals()['__release']=release
-c.ex('__ok=__ns.MergeDeliveryClaim("Chris Baker",{v=1,record=__ns.Deserialize(__release)},"GUILD")')
+c.ex('__ok=__ns.MergeDeliveryClaim("Chris Baker",{v=1,guild=__ns.GuildKey(),record=__ns.Deserialize(__release)},"GUILD")')
 check('revoked owner can still release its existing record',c.ev('__ok and not __ns.G().deliveryClaimsV1.requests.a["Chris Baker"].on'))
 
 # Real B01 preparation and actual-draft validation wrappers.
@@ -104,7 +104,7 @@ for label,change,reason in [('recipient','SendMailNameEditBox:SetText("Pip Baker
 c=fixture();c.rt.globals()['__claim']=claim
 c.ex("""
 __ns.ClaimDelivery('a');__p=__ns.MemberMailPreflight('Tyler Baker');__ns.MailMemberRequests('Tyler Baker',__p)
-local r=__ns.Deserialize(__claim);r.owner='Epu Bank';__ns.MergeDeliveryClaim('Epu Bank',{v=1,record=r},'GUILD')
+local r=__ns.Deserialize(__claim);r.owner='Epu Bank';__ns.MergeDeliveryClaim('Epu Bank',{v=1,guild=__ns.GuildKey(),record=r},'GUILD')
 """)
 check('post-prepare competing claim refreshes the visible native warning',c.ev('EPUGuildBankMailReview.warning:GetText():find("Competing advisory claims",1,true)~=nil and __attached()==4 and __ns.G().requests.a.delivered==1'))
 
@@ -113,26 +113,26 @@ clients.clear();E=fixture();F=fixture('Epu Bank')
 E.ex('__ns.ClaimDelivery("a");__out={}')
 clients.update({E.name:E,F.name:F});F.ex('__ns.RefreshDeliveryClaims()')
 check('explicit refresh obtains direct owner evidence',tick_until(lambda:F.ev('__ns.DeliveryClaimEvidence("a").status')=='other',20))
-E.ex('__out={};__ns.comm.v("Epu Bank",{v=1,query=true},"WHISPER");__count=#__out;__ns.comm.v("Epu Bank",{v=1,query=true},"WHISPER")')
+E.ex('__out={};__ns.comm.v("Epu Bank",{v=1,guild=__ns.GuildKey(),query=true},"WHISPER");__count=#__out;__ns.comm.v("Epu Bank",{v=1,guild=__ns.GuildKey(),query=true},"WHISPER")')
 check('repeated query is throttled',E.ev('#__out==__count'))
 
 # Replay bounds, persisted tombstones, storage limits and read-only evidence.
 c=fixture();c.ex('__ns.ClaimDelivery("a");__ns.ReleaseDeliveryClaim("a");__saved=__ns.Serialize(__ns.G().deliveryClaimsV1)')
 restored=fixture();restored.rt.globals()['__saved']=c.ev('__saved');restored.rt.globals()['__claim']=claim
-restored.ex('__ns.G().deliveryClaimsV1=__ns.Deserialize(__saved);__ok=__ns.MergeDeliveryClaim("Chris Baker",{v=1,record=__ns.Deserialize(__claim)},"GUILD")')
+restored.ex('__ns.G().deliveryClaimsV1=__ns.Deserialize(__saved);__ok=__ns.MergeDeliveryClaim("Chris Baker",{v=1,guild=__ns.GuildKey(),record=__ns.Deserialize(__claim)},"GUILD")')
 check('persisted tombstone rejects replay after reload',restored.ev('not __ok and __ns.DeliveryClaimEvidence("a").status=="none"'))
 restored.ex('__now=__now+1000;__ns.ClaimDelivery("a");__before=__ns.Canonical(__ns.G());__ns.DeliveryClaimEvidence("a")')
 check('old tombstone can be pruned after every old lease expired',restored.ev('__ns.DeliveryClaimEvidence("a").status=="mine"'))
 check('evidence reads do not mutate stored guild state',restored.ev('__before==__ns.Canonical(__ns.G())'))
-restored.ex('__ok=__ns.MergeDeliveryClaim("Chris Baker",{v=1,record=__ns.Deserialize(__claim)},"GUILD")')
+restored.ex('__ok=__ns.MergeDeliveryClaim("Chris Baker",{v=1,guild=__ns.GuildKey(),record=__ns.Deserialize(__claim)},"GUILD")')
 check('old claim still rejected after tombstone replay window',restored.ev('not __ok'))
 c=fixture();c.rt.globals()['__claim']=claim
 c.ex("""
-for i=1,65 do local r=__ns.Deserialize(__claim);r.request='quota'..i;__last=__ns.MergeDeliveryClaim('Chris Baker',{v=1,record=r},'GUILD') end
+for i=1,65 do local r=__ns.Deserialize(__claim);r.request='quota'..i;__last=__ns.MergeDeliveryClaim('Chris Baker',{v=1,guild=__ns.GuildKey(),record=r},'GUILD') end
 __count=0;for _ in pairs(__ns.G().deliveryClaimsV1.requests) do __count=__count+1 end
 """)
 check('per-owner storage is capped at 64 records',c.ev('__count==64 and not __last'))
-c.ex("local r=__ns.G().deliveryClaimsV1.requests.quota1['Chris Baker'];r=__ns.Deserialize(__ns.Serialize(r));r.on=false;r.expires=__now;r.issued=__now;r.revision=r.revision+1;__ok=__ns.MergeDeliveryClaim('Chris Baker',{v=1,record=r},'GUILD')")
+c.ex("local r=__ns.G().deliveryClaimsV1.requests.quota1['Chris Baker'];r=__ns.Deserialize(__ns.Serialize(r));r.on=false;r.expires=__now;r.issued=__now;r.revision=r.revision+1;__ok=__ns.MergeDeliveryClaim('Chris Baker',{v=1,guild=__ns.GuildKey(),record=r},'GUILD')")
 check('release remains possible at storage capacity',c.ev('__ok'))
 for label,change in [('alias recipient','__ns.G().requests.a.to="Tyler"'),('pending request','__ns.G().requests.a.status="pending"'),('service request','__ns.G().requests.a.item=nil'),('no guild','IsInGuild=function() return false end'),('unconfirmed request','__ns.Unconf=function() return true end')]:
     c=fixture();c.ex(change+';__ok=__ns.ClaimDelivery("a")')
@@ -145,14 +145,14 @@ check('claims never replace native SendMail',c.ev('SendMail==__nativeSend'))
 # Query responses contain only the sender-owned records and obey throttling.
 c=fixture();c.rt.globals()['__claim']=claim
 c.ex("""
-__ns.ClaimDelivery('a');local r=__ns.Deserialize(__claim);r.owner='Epu Bank';__ns.MergeDeliveryClaim('Epu Bank',{v=1,record=r},'GUILD')
+__ns.ClaimDelivery('a');local r=__ns.Deserialize(__claim);r.owner='Epu Bank';__ns.MergeDeliveryClaim('Epu Bank',{v=1,guild=__ns.GuildKey(),record=r},'GUILD')
 __sent={};__ns.Send=function(k,p,ch,to) __sent[#__sent+1]={k=k,p=p,ch=ch,to=to} end
-__ns.comm.v('Epu Bank',{v=1,query=true},'WHISPER');__first=#__sent
-__ns.comm.v('Epu Bank',{v=1,query=true},'WHISPER')
+__ns.comm.v('Epu Bank',{v=1,guild=__ns.GuildKey(),query=true},'WHISPER');__first=#__sent
+__ns.comm.v('Epu Bank',{v=1,guild=__ns.GuildKey(),query=true},'WHISPER')
 """)
 check('refresh replies only with its own direct-author record',c.ev('__first==1 and __sent[1].p.record.owner=="Chris Baker" and __sent[1].ch=="WHISPER" and __sent[1].to=="Epu Bank"'))
 check('query throttling actually suppresses a second response',c.ev('#__sent==1'))
-c.ex('__now=__now+31;__ns.comm.v("Epu Bank",{v=1,query=true},"WHISPER")')
+c.ex('__now=__now+31;__ns.comm.v("Epu Bank",{v=1,guild=__ns.GuildKey(),query=true},"WHISPER")')
 check('query can refresh again after cooldown',c.ev('#__sent==2'))
 
 # Render actual request-details controls without editing shared navigation.
