@@ -94,3 +94,6 @@ ReloadAdvice.lua
 ReloadAdviceUI.lua
 Walkthroughs.lua
 WalkthroughsUI.lua
+ReviewedRequests.lua
+KitBuilder.lua
+KitBuilderUI.lua
