@@ -483,8 +483,10 @@ function ns.CommunityRows(g,q,st,bar)
         and (not st.eventDate or date("%Y-%m-%d",r.starts)==st.eventDate)
         and (not st.mine or r.who==ns.me or ((myCalendar or response) and (myCalendar or response).state~="declined")) and E.Match(q,r.title,r.note,r.zone,r.who,ns.EVENT_TYPES[r.kind or "other"]) then
         local localTime,server=ns.EventTimes(r.starts); local n=ns.EventCounts(id)
+        local copy=ns.EventCalendarCopyStatus(id)
         out[#out+1]={key="event:"..id,icon=eventIcons[r.kind or "other"],title=ns.EVENT_TYPES[r.kind or "other"].." · "..r.title,sub="Local "..localTime.." · "..r.zone.." · levels "..(r.minLevel or 1).."–"..(r.maxLevel or 60),
-          right=r.status=="cancelled" and "Cancelled" or (n.going.." going · "..n.tentative.." tentative"),at=r.starts,onClick=function() Open("event",id) end}
+          right=r.status=="cancelled" and "Cancelled" or (n.going.." going · "..n.tentative.." tentative"),at=r.starts,tip={"WoW copy: "..copy.label,copy.detail},onClick=function() Open("event",id) end}
+        out[#out].sub="WoW: "..({unverified="Unverified",draft="Draft only",linked="Seen this session",review="Needs review"})[copy.state].." / "..out[#out].sub
       end
     end
     table.sort(out,function(a,b) if a.at~=b.at then return a.at<b.at end return a.key<b.key end)
@@ -699,6 +701,9 @@ function ns.FillCommunityDetails(kind,key,det)
     local localTime,server=ns.EventTimes(r.starts)
     det:Reset(nil,nil,r.title,r.status=="cancelled" and "Cancelled" or (r.ends<=ns.Now() and "Ended" or "Guild event"))
     det:Text("Local: "..localTime.."\nServer (current offset): "..server,C.gold)
+    local copy=ns.EventCalendarCopyStatus(key)
+    det:Text("WoW copy: "..copy.label,copy.state=="review" and C.gold or copy.state=="linked" and C.green or C.muted)
+    det:Text(copy.detail,C.muted)
     det:Text(ns.EVENT_TYPES[r.kind or "other"].." · Suggested levels "..(r.minLevel or 1).."–"..(r.maxLevel or 60)..(r.dungeon and r.dungeon~=r.title and ("\nDungeon: "..r.dungeon) or "").."\nOrganiser: "..r.who.."\nMeet at: "..r.zone.."\nDuration: "..math.floor((r.ends-r.starts)/60).." minutes")
     if r.note~="" then det:Text(r.note) end
     local n=ns.EventCounts(key)
@@ -767,9 +772,12 @@ function ns.FillCommunityDetails(kind,key,det)
   elseif kind=="eventcalendar" then
     local r=g.guildEvents[key]; if not r then UI:CloseDetails(); return true end
     det:Reset(nil,nil,"WoW calendar",r.title)
+    local copy=ns.EventCalendarCopyStatus(key)
+    det:Text("WoW copy: "..copy.label,copy.state=="review" and C.gold or copy.state=="linked" and C.green or C.muted)
+    det:Text(copy.detail,C.muted)
     det:Text("EPU events are not automatically published to WoW's calendar. Organiser: "..r.who..".",C.gold)
     if ns.OpenCalendarMatches(key) then
-      det:Text("Linked WoW event is open. Refresh its attendees below.")
+      det:Text(copy.state=="review" and "WoW event with this marker, title and time is open, but its copied details need review. Attendees can be refreshed separately." or "Matching WoW event is open. Refresh its attendees below.")
     elseif r.status~="scheduled" or r.starts<=ns.Now() then
       det:Text("Draft preparation is available only for scheduled events that have not started.")
     elseif r.who~=ns.me then
@@ -782,7 +790,7 @@ function ns.FillCommunityDetails(kind,key,det)
     det:Buttons({{"Open WoW calendar",function() ns.OpenWoWCalendar() end},{"Refresh open event",function()
       if ns.ReadOpenCalendarSignups() then Open("event",key) else ns.Print("Open this activity's linked guild event and wait for its attendee list to load.") end
     end}})
-    if r.who==ns.me and r.status=="scheduled" and r.starts>ns.Now() then det:Buttons({{"Prepare WoW draft",function() ns.PrepareWoWCalendar(key) end}}) end
+    if r.who==ns.me and r.status=="scheduled" and r.starts>ns.Now() then det:Buttons({{"Prepare WoW draft",function() ns.PrepareWoWCalendar(key); UI:FillDetails() end}}) end
     local l,server=ns.EventTimes(r.starts)
     det:Text("Local: "..l.."\nServer: "..server)
     det:Field("Copy title",ns.EventCalendarTitle(r),160)

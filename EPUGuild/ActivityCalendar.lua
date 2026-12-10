@@ -1,6 +1,7 @@
 -- Optional native calendar bridge. Never writes another member's response.
 local ADDON,ns=...
 local snapshots={}
+local copyEvidence={} -- local session observations, never saved or shared
 local function Clip(text,letters)
   local out={}
   for c in text:gmatch("[%z\001-\127\194-\244][\128-\191]*") do
@@ -28,6 +29,13 @@ function ns.EventCalendarDescription(id,r)
   return Clip(text,255)
 end
 local function Signature(r) return r.title.."\031"..r.starts end
+local function CopySignature(r)
+  return table.concat({r.who,r.status,r.title,tostring(r.starts),tostring(r.ends),tostring(r.slots),r.kind or "other",r.zone or "",r.note or ""},"\031")
+end
+local function CopyKey(id)
+  local guild=ns.GuildKey()
+  return guild and (guild.."\031"..id)
+end
 local function Wall(c)
   if type(c)~="table" then return end
   if not (c.year and c.month and c.monthDay and c.hour and c.minute) then return end
@@ -39,9 +47,23 @@ local function Matches(id,r,info)
   local _,server=ns.EventTimes(r.starts)
   return server~="Unavailable" and Wall(info.time)==server and type(info.description)=="string" and info.description:find(ns.EventCalendarMarker(id),1,true)~=nil
 end
+local function ObserveCopy(id,r,info)
+  local key=CopyKey(id)
+  if not key or not info or r.status~="scheduled" then return end
+  -- A create-mode draft is not publication evidence, even when all fields match.
+  if CalendarCreateEventFrame and CalendarCreateEventFrame.mode=="create" and CalendarCreateEventFrame:IsShown() then return end
+  local identity=info.calendarType=="GUILD_EVENT" and ns.Member(info.creator)==r.who
+    and type(info.description)=="string" and info.description:find(ns.EventCalendarMarker(id),1,true)
+  if not identity then return end
+  local function Lines(text) return text:gsub("\r\n","\n"):gsub("\r","\n") end
+  local matches=Matches(id,r,info) and Lines(info.description)==Lines(ns.EventCalendarDescription(id,r))
+  copyEvidence[key]={kind=matches and "verified" or "review",at=GetTime(),signature=CopySignature(r)}
+end
 function ns.OpenCalendarMatches(id)
   local g=ns.CasualStore(); local r=g and g.guildEvents[id]
-  return r and Matches(id,r,API("GetEventInfo")) or false
+  local info=API("GetEventInfo")
+  if r then ObserveCopy(id,r,info) end
+  return r and Matches(id,r,info) or false
 end
 local function Status(value)
   local e=Enum and Enum.CalendarStatus
@@ -67,12 +89,34 @@ function ns.ReadOpenCalendarSignups(complete)
     if who and state then rows[who]={who=who,state=state,role="g",note="",source="WoW calendar"} end
   end
   snapshots[ns.GuildKey().."\031"..id]={rows=rows,at=GetTime(),signature=Signature(r)}
+  ObserveCopy(id,r,info)
   ns.Changed(); return true
 end
 function ns.CalendarSignupSnapshot(id)
   local g=ns.CasualStore(); local r=g and g.guildEvents[id]; local key=ns.GuildKey()
   local s=key and snapshots[key.."\031"..id]
   if r and s and s.signature==Signature(r) and GetTime()-s.at<180 then return s end
+end
+-- This is evidence about what this client observed, not a synchronized
+-- publication flag. Closed/deleted remote events cannot be inferred from silence.
+function ns.EventCalendarCopyStatus(id)
+  local g=ns.CasualStore(); local r=g and g.guildEvents[id]
+  local key=r and CopyKey(id)
+  if not key then return {state="unverified",label="Not verified",detail="No local verification is available.",sessionOnly=true,attendeesFresh=false} end
+  ObserveCopy(id,r,API("GetEventInfo"))
+  local proof=copyEvidence[key]
+  local fresh=r.status=="scheduled" and ns.CalendarSignupSnapshot(id)~=nil or false
+  if not proof then
+    return {state="unverified",label="Not verified",detail="No matching WoW event has been read here this session. A copy may exist; open it to verify. EPU creation or cancellation does not prove the WoW copy changed.",sessionOnly=true,attendeesFresh=fresh}
+  end
+  local age=math.max(0,math.floor(GetTime()-proof.at))
+  if proof.signature~=CopySignature(r) or proof.kind=="review" then
+    return {state="review",label="Needs review",detail="The observed WoW copy or prepared draft differs from this EPU activity. Review title, time, details and cancellation in both calendars; changes are separate.",at=proof.at,sessionOnly=true,attendeesFresh=fresh}
+  end
+  if proof.kind=="draft" then
+    return {state="draft",label="Draft prepared - not verified published",detail="A draft was prepared here "..age.."s ago. It may have been closed or discarded. Review it and press WoW's Create button, then open the saved event to verify publication.",at=proof.at,sessionOnly=true,attendeesFresh=fresh}
+  end
+  return {state="linked",label="Linked - last verified this session",detail="Matching saved WoW event read here "..age.."s ago. This is a local observation, not a live publication guarantee. "..(fresh and "Attendee snapshot is fresh." or "Attendees are not current; open the event and refresh them."),at=proof.at,sessionOnly=true,attendeesFresh=fresh}
 end
 function ns.WithCalendarResponses(id,out)
   local s=ns.CalendarSignupSnapshot(id); if not s then return out end
@@ -153,6 +197,8 @@ function ns.PrepareWoWCalendar(id)
     CalendarCreateEvent_UpdateEventType(f); C_Calendar.EventSetType(f.selectedEventType)
   end)
   if not ok then ns.Print("Draft could not be prepared, or a matching event already exists. Review WoW's calendar; no event was automatically published."); return false end
+  local key=CopyKey(id)
+  if key then copyEvidence[key]={kind="draft",at=GetTime(),signature=CopySignature(r)} end
   ns.Print("Review the WoW draft, then press its Create button. Keep the EPU marker in the description to link signups."); return true
 end
 for _,event in ipairs({"CALENDAR_OPEN_EVENT","CALENDAR_UPDATE_EVENT","CALENDAR_UPDATE_INVITE_LIST"}) do
