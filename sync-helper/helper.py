@@ -68,7 +68,7 @@ def diagnose(folder,wow,local=None,probe=False):
     else:add('Cloud round trip','NOT TESTED','Use Test cloud round trip to verify both directions. OneDrive and Google Drive are both supported.')
     return rows
 
-def sync_progress(folder,wow,local=None,now=None):
+def sync_progress(folder,wow,local=None,now=None,context=None):
     """Read existing signed receipts and saved exports. No network or file writes.
 
     Stages describe observations, not a promise that Discord/WoW is live. Saved
@@ -85,6 +85,10 @@ def sync_progress(folder,wow,local=None,now=None):
                      'age_seconds':max(0,int(now-at)) if at is not None else None})
     try:
         cfg=connection(folder,wow)
+        if context is not None:
+            same=isinstance(context,dict) and all(context.get(k)==cfg.get(k) for k in ('helper','guild','secret'))
+            same=same and Path(context.get('folder','')).resolve()==Path(cfg['folder']).resolve() and Path(context.get('wow_path','')).resolve()==Path(cfg['wow_path']).resolve()
+            if not same:local={} # old connection receipts are not proof about the selected folders
         minimum=local.get('feed_sequence',0)
         minimum=minimum if type(minimum) is int and minimum>=0 else 0
         feed=bridge.verify(Path(folder)/'to-game.json',cfg['helper'],cfg['guild'],'feed',cfg['secret'],minimum)
@@ -237,7 +241,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     def show_sync_progress():
         if busy:
             messagebox.showinfo('Sync progress','Wait for the current sync check to finish.',parent=root);return
-        messagebox.showinfo('Sync progress - recorded observations',format_sync_progress(sync_progress(folder.get(),wow.get(),local)),parent=root)
+        messagebox.showinfo('Sync progress - recorded observations',format_sync_progress(sync_progress(folder.get(),wow.get(),local,context=config or saved)),parent=root)
     diagnostics=ttk.Frame(frame);diagnostics.pack(fill='x',pady=(8,0))
     ttk.Button(diagnostics,text='Check setup',command=check_setup).pack(side='left')
     ttk.Button(diagnostics,text='Sync progress',command=show_sync_progress).pack(side='left',padx=8)

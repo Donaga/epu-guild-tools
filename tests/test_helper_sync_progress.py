@@ -44,6 +44,12 @@ with tempfile.TemporaryDirectory() as tmp:
   check('read-only view does not alter local state or shared files',before=={p.name:p.read_bytes() for p in folder.iterdir()} and state_before==json.dumps(local,sort_keys=True))
   payload['received_sequence']=300;feed()
   check('only signed sequence receipt acknowledges upload',rows(local)['Bot receipt']['status']=='ACKNOWLEDGED')
+  other=dict(cfg,helper='other',folder=str(folder),wow_path=str(wow))
+  unrelated={r['stage']:r for r in helper.sync_progress(folder,wow,local,now,context=other)}
+  check('changing connection cannot reuse old staging or upload receipts',unrelated['Local inbox staging']['status']=='WAIT' and unrelated['Bot receipt']['status']=='WAIT')
+  current=dict(cfg,folder=str(folder),wow_path=str(wow))
+  bound={r['stage']:r for r in helper.sync_progress(folder,wow,local,now,context=current)}
+  check('matching connection context retains verified receipts',bound['Bot receipt']['status']=='ACKNOWLEDGED')
   gd.db['syncHelperCharacter']='Unapproved Player'
   check('unapproved saved export cannot establish import',rows(local)['Saved game export']['status']=='WAIT')
  payload['enabled']=False;feed()
