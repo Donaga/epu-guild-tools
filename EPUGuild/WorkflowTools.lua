@@ -184,27 +184,72 @@ end
 
 function ns.SignupReconciliation(id)
   local g=ns.G() or {}; local by={}; local snap=ns.CalendarSignupSnapshot(id)
-  for _,r in pairs(g.eventResponses or {}) do
-    if r.event==id then by[r.who]={who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game",t=r.t} end
+  local evidence=ns.CalendarSignupEvidence and ns.CalendarSignupEvidence(id) or {state=snap and "fresh" or "missing"}
+  for _,r in ipairs(ns.AddonEventResponses(id)) do
+    by[r.who]={who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game",t=r.t}
   end
   -- Older records identify their event in the map key.
   for key,r in pairs(g.eventResponses or {}) do
-    if key:sub(1,#id+1)==id.."\030" then by[r.who]=by[r.who] or {who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game"} end
+    if type(key)=="string" and key:sub(1,#id+1)==id.."\030" and ns.Member(r.who) then
+      by[r.who]=by[r.who] or {who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game"}
+    end
   end
   if snap then for who,r in pairs(snap.rows) do
     by[who]=by[who] or {who=who}; by[who].calendar=r.state; by[who].conflict=by[who].epu and by[who].epu~=r.state or false
   end end
+  if evidence.state=="expired" then
+    for who,r in pairs(evidence.rows or {}) do
+      by[who]=by[who] or {who=who}; by[who].lastCalendar=r.state
+    end
+  end
   if ns.IsTrusted(ns.me) or ns.IsSyncHelper(ns.me) then
     for _,e in ipairs(ns.InboxEntries() or {}) do
       local guild=ns.GuildKey(); local validGuild=type(e.guild)=="string" and (e.guild==guild or guild:sub(1,#e.guild+3)==e.guild.." - ")
       if e.kind=="event_response" and e.event==id and Safe(e.who) and ns.Member(e.who) and not ((ns.db.inboxDone or {})[e.id])
         and ({going=true,tentative=true,declined=true})[e.state] and validGuild and type(e.t)=="number" and e.t<=ns.Now()+300 and ns.Now()-e.t<7*86400 then
-        by[e.who]=by[e.who] or {who=e.who}; by[e.who].pending=e.state
+        local row=by[e.who] or {who=e.who};by[e.who]=row
+        local revision=type(e.revision)=="number" and e.revision or 0
+        local pendingKey=type(e.id)=="string" and e.id or ""
+        -- Deterministic newest staged entry. Inbox order is not a timestamp.
+        if not row.pendingAt or e.t>row.pendingAt or (e.t==row.pendingAt and (revision>(row.pendingRevision or 0)
+          or (revision==(row.pendingRevision or 0) and pendingKey>(row.pendingKey or "")))) then
+          row.pending=e.state;row.pendingAt=e.t;row.pendingRevision=revision;row.pendingKey=pendingKey
+        end
       end
     end
   end
-  local rows={} for _,r in pairs(by) do rows[#rows+1]=r end; table.sort(rows,function(a,b) return a.who<b.who end)
-  return rows,snap
+  local rows={}
+  for _,r in pairs(by) do
+    r.effectiveState=r.calendar or r.epu
+    r.effectiveSource=r.calendar and "WoW calendar" or r.source
+    r.nativeStatus=evidence.state;r.nativeAgeSeconds=evidence.ageSeconds;r.nativeExpiresInSeconds=evidence.expiresInSeconds
+    r.observedConflict=r.lastCalendar and r.epu and r.lastCalendar~=r.epu or false
+    r.roleSource=r.role and r.source or nil
+    rows[#rows+1]=r
+  end
+  table.sort(rows,function(a,b) return a.who<b.who end)
+  return rows,snap,evidence
+end
+function ns.SignupEvidenceText(row)
+  local labels={going="Going",tentative="Tentative",declined="Can't make it"}
+  local text
+  if row.effectiveState then
+    text=(row.effectiveSource or "EPU").." wins: "..(labels[row.effectiveState] or row.effectiveState).."."
+  else text="No current response counted." end
+  if row.conflict then
+    text=text.." Disagrees with "..(row.source or "EPU").." "..(labels[row.epu] or row.epu).."."
+  end
+  if row.nativeStatus=="fresh" then
+    text=text.." WoW snapshot "..(row.nativeAgeSeconds or 0).."s old; expires in "..(row.nativeExpiresInSeconds or 0).."s."
+    if row.roleSource then text=text.." Role/note from "..row.roleSource.."." end
+  elseif row.nativeStatus=="expired" then
+    text=text.." WoW snapshot expired ("..(row.nativeAgeSeconds or 0).."s old); refresh attendees."
+    if row.lastCalendar then text=text.." Last observed WoW: "..(labels[row.lastCalendar] or row.lastCalendar).."; not counted." end
+  elseif row.nativeStatus=="mismatch" then
+    text=text.." WoW snapshot belongs to an earlier title/start; refresh the matching event."
+  else text=text.." No WoW attendee snapshot read here this session." end
+  if row.pending then text=text.." Discord "..(labels[row.pending] or row.pending).." awaiting import; not counted." end
+  return text
 end
 function ns.RunPreparation(id)
   local g=ns.G() or {}; local event=(g.guildEvents or {})[id]; local dungeon
@@ -316,6 +361,30 @@ function ns.FillWorkflowDetails(kind,key,det)
     return true
   elseif kind=="runprep" then
     det:Reset(nil,nil,"Dungeon preparation",key)
+    local preparation=ns.EventPreparation(key)
+    det:Section("Your preparation")
+    for _,step in ipairs(preparation.steps) do
+      det:Section(step.title.." · "..step.state)
+      det:Text(step.text)
+      det:Text("Source: "..tostring(step.source).." · observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
+      if step.bank then
+        det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.")
+        if not step.bank.reconciled then det:Text("Bank accounting needs review before acting.") end
+        for _,text in ipairs(step.bank.evidence or {}) do det:Text(text) end
+      end
+      for _,expires in ipairs(step.expires or {}) do
+        det:Text("Recorded lockout reset: "..date("%Y-%m-%d %H:%M",expires).." local; event: "..date("%Y-%m-%d %H:%M",step.eventStarts).." local.")
+      end
+      local actions={}
+      for _,action in ipairs(step.actions) do
+        local stepID,actionID=step.id,action.id
+        actions[#actions+1]={action.label,function()
+          if not ns.OpenEventPreparationAction(key,stepID,actionID) then ns.Print("That preparation action changed. Refresh the activity.") end
+        end}
+      end
+      if #actions>0 then det:Buttons(actions) end
+    end
+    det:Section("Group overview")
     for _,r in ipairs(ns.RunPreparation(key)) do det:Section(r.title); det:Text(r.text) end
     det:Buttons({{"Readiness",function() SlashCmdList.EPUGUILD("dungeons") end},{"Personal trackers",function() SlashCmdList.EPUGUILD("trackers") end}})
     return true

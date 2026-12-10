@@ -11,6 +11,7 @@
 Libs/Libraries.xml
 
 Core.lua
+FilterPreferences.lua
 WidgetPool.lua
 Comm.lua
 Data.lua
@@ -72,3 +73,5 @@ EventBubble.lua
 GuildMap.lua
 LFGList.lua
 WorkflowTools.lua
+BankLedger.lua
+EventPreparation.lua

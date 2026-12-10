@@ -1211,6 +1211,7 @@ function det:Buttons(specs)
   for _, s in ipairs(specs) do
     local b = self:Take("btn", function() return Btn(self.body, "", 80, 22) end)
     b.style = s.accent and "accent" or nil
+    b:SetEnabled(true) -- pooled buttons may have been disabled in the previous panel
     b:SetOn(s.on == true)
     b:SetLabel(s[1])
     local w = math.max(56, (b.text:GetStringWidth() or 40) + 18)
@@ -2394,6 +2395,7 @@ Views.recipes = {
     local st=UI.state.recipes
     st.prof,st.category,st.crafter,st.online,st.designated,st.skillup=nil,nil,nil,false,false,false
     st.level,st.usable,st.showExcluded=nil,false,false
+    if ns.ClearPageFilters then ns.ClearPageFilters("recipes",st) end
   end,
   tools = function(bar)
     UI.profChip = DropChip(bar, 116, "Pick a profession", function()
@@ -4462,6 +4464,28 @@ function UI:FillDetails()
     if r.surplus and r.surplus < r.count then det:Text((r.count - r.surplus) .. " kept for needs and open requests.", C.muted) end
     det:Gap()
     if #specs > 0 then det:Buttons(specs) end
+  elseif kind=="itemledger" then
+    local rows,ledger=ns.BankItemLedgerRows(tonumber(key))
+    if not ledger then UI:CloseDetails();return end
+    det:Reset(ns.ItemIcon(ledger.item),Quality(ledger.item),ns.ItemName(ledger.item,true),"Bank availability ledger")
+    local shown,total=0,0
+    for _,row in ipairs(rows) do
+      local detail=row.detailKind~=nil
+      if detail then total=total+1 end
+      if not detail or shown<40 or row.kind=="warning" then
+        det:Text(row.text,(row.kind=="warning" or row.kind=="shortage") and C.gold or C.muted)
+        if detail and shown<40 then
+          shown=shown+1
+          local targetKind,targetKey=row.detailKind,row.detailKey
+          det:Buttons({{"Review "..targetKind,function()
+            local store=(ns.G() or {})[targetKind=="request" and "requests" or "donations"]
+            if store and store[targetKey] then UI:OpenDetails(targetKind,targetKey)
+            else ns.Print("That recorded entry is no longer available. Refresh the ledger.") end
+          end}})
+        end
+      end
+    end
+    if total>shown then det:Text("Showing "..shown.." of "..total.." record links. Totals include all records; history may be capped.",C.muted) end
   elseif kind == "item" then
     local holders = {}
     local places = UI.BankPlaces(g)
@@ -4475,6 +4499,7 @@ function UI:FillDetails()
     det:ShowItemSummary(icon, free, held, reserved)
     if asked>reserved then det:Text((asked-reserved).." requested beyond current stock", C.muted) end
     det:StockEvidence(key)
+    det:Buttons({{"Availability details",function() UI:OpenDetails("itemledger",key) end}})
     if #holders>0 then det:Section("Where it is") end
     for _, h in ipairs(holders) do det:Text(h) end
     if #holders == 0 then det:Text("None in the bank right now.", C.muted) end
@@ -4693,9 +4718,6 @@ do
     end)
     b:SetScript("OnClick", function(self)
       if self.key=="bank" and UI.state.bank.mode then UI.state.bank.mode=nil; UI:CloseDetails() end
-      -- the sidebar always opens Groups on Everything, so a board picked earlier
-      -- (Events from the calendar, say) doesn't hide run requests and groups
-      if self.key=="activities" and UI.view~="activities" then UI.state.activities.kind="all" end
       if v.onSelect then v.onSelect() else UI:SetView(self.key) end
     end)
     b.key = key
@@ -4897,7 +4919,25 @@ local TAB_ALIASES = { Needs = "needs", Shopping = "shopping", Bank = "bank", Req
   Donations = "donations", Crafters = "crafters", Officer = "officer" }
 function UI:SetTab(name) self:SetView(TAB_ALIASES[name] or name) end
 
+local filterPreferencesReady=false
+local function SaveVisibleFilters()
+  if filterPreferencesReady and ns.SavePageFilters then
+    for _,page in ipairs({"recipes","activities"}) do
+      if UI.state[page] then ns.SavePageFilters(page,UI.state[page]) end
+    end
+  end
+end
+ns.On("PLAYER_LOGIN",function()
+  if ns.LoadPageFilters then
+    for _,page in ipairs({"recipes","activities"}) do
+      if UI.state[page] then ns.LoadPageFilters(page,UI.state[page]) end
+    end
+    filterPreferencesReady=true
+  end
+end)
+ns.On("PLAYER_LOGOUT",SaveVisibleFilters)
 function UI:Refresh()
+  SaveVisibleFilters()
   if not self:IsShown() or not self.view then return end
   self.emptyAction:Hide()
   self:SetFilterSummary()

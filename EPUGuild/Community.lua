@@ -160,6 +160,55 @@ function ns.EventPlaceStatus(event,reply)
   end
 end
 
+-- EPU-only queue evidence. Native attendee snapshots remain a separate,
+-- expiring authority and are never silently converted to confirmed places.
+function ns.EventWaitlistEvidence(id)
+  local event=(ns.CasualStore() or {}).guildEvents
+  event=event and event[id]
+  if not event or not event.places then return {} end
+  local replies=ns.AddonEventResponses(id)
+  table.sort(replies,function(a,b)
+    local at=type(a.t)=="number" and a.t or math.huge
+    local bt=type(b.t)=="number" and b.t or math.huge
+    if at~=bt then return at<bt end
+    return a.who<b.who
+  end)
+  local used={t=0,h=0,d=0};local positions={t=0,h=0,d=0};local queue=0;local out={}
+  for _,reply in ipairs(replies) do
+    if ns.EventPlaceStatus(event,reply)=="Confirmed" and used[reply.role] then used[reply.role]=used[reply.role]+1 end
+  end
+  for _,reply in ipairs(replies) do
+    local place=event.confirmed and event.confirmed[reply.who]
+    local status=ns.EventPlaceStatus(event,reply)
+    local row={who=reply.who,role=reply.role,state=reply.state,status=status or reply.state,
+      source=reply.via=="discord" and "Discord imported" or "In game",responseAt=reply.t,
+      queueBasis="Current EPU response time, then character name; updates may move the queue.",
+      roleCapacity=event.places[reply.role],roleConfirmed=used[reply.role],
+      openRoleSlots=event.places[reply.role] and math.max(0,event.places[reply.role]-(used[reply.role] or 0)),
+      nativeBasis="EPU places only; fresh WoW responses are shown separately."}
+    if status=="Confirmed" then row.reason="Organiser confirmed this exact response and role."
+    elseif reply.state~="going" then row.reason="Not Going; no active confirmed place."
+    elseif event.places[reply.role]==nil or event.places[reply.role]==0 then
+      row.reason="No "..(ns.EVENT_ROLES[reply.role] or reply.role).." slots are configured; choose another role or ask the organiser to adjust the group."
+    elseif place and place.role~=reply.role then
+      row.reason="Role changed from "..(ns.EVENT_ROLES[place.role] or place.role).."; previous confirmation released. Organiser must confirm the new role."
+    elseif place and place.at~=reply.t then
+      row.reason="Response changed since confirmation; organiser must reconfirm."
+    else row.reason="Awaiting organiser confirmation; an open slot does not automatically confirm you." end
+    if status=="Waitlist" then
+      queue=queue+1;positions[reply.role]=(positions[reply.role] or 0)+1
+      row.position=queue;row.rolePosition=positions[reply.role]
+    end
+    out[#out+1]=row
+  end
+  return out
+end
+function ns.EventWaitlistText(row)
+  local label=row.status
+  if row.position then label="Waitlist #"..row.position.." ("..(ns.EVENT_ROLES[row.role] or row.role).." #"..row.rolePosition..")." end
+  return label.." "..row.reason
+end
+
 function ns.ConfirmEventPlace(id,who,confirm)
   local g=ns.CasualStore(); local event=g and g.guildEvents[id]
   if not event or event.who~=ns.me or event.status~="scheduled" or event.ends<=ns.Now() or not event.places then return end
@@ -265,15 +314,6 @@ function ns.MergeCommunity(sender,b,trusted)
   return changed
 end
 
--- Local wall-clock input is round-tripped to reject invalid dates and DST gaps.
-function ns.ParseEventLocal(value)
-  local y,m,d,h,min=tostring(value or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$")
-  if not y then return end
-  y,m,d,h,min=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(min)
-  if not Int(y,2000,2100) or not Int(m,1,12) or not Int(d,1,31) or not Int(h,0,23) or not Int(min,0,59) then return end
-  local ok,epoch=pcall(time,{year=y,month=m,day=d,hour=h,min=min,sec=0})
-  if ok and epoch and date("%Y-%m-%d %H:%M",epoch)==value then return epoch end
-end
 -- Convert calendar wall fields to an epoch-like number without the PC timezone.
 local function Civil(c)
   local y,m,d=c.year,c.month,c.monthDay
@@ -283,6 +323,56 @@ local function Civil(c)
   local doy=math.floor((153*(m+(m>2 and -3 or 9))+2)/5)+d-1
   local days=era*146097+yo*365+math.floor(yo/4)-math.floor(yo/100)+doy-719468
   return days*DAY+c.hour*3600+c.minute*60
+end
+-- Resolve local wall clocks against the computer timezone without silently
+-- choosing one occurrence of a repeated autumn clock time. Nearby offsets are
+-- observed from the host; no realm or named-zone/DST rule is invented here.
+function ns.EventLocalChoices(value)
+  local y,m,d,h,min=tostring(value or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$")
+  if not y then return "invalid",{} end
+  y,m,d,h,min=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(min)
+  local wall=Civil({year=y,month=m,monthDay=d,hour=h,minute=min})
+  if not wall then return "invalid",{} end
+  local ok,base=pcall(time,{year=y,month=m,day=d,hour=h,min=min,sec=0})
+  if not ok or type(base)~="number" then return "invalid",{} end
+  local offsets,seen,candidates={},{},{}
+  -- Two days cover transitions near this wall time; six-month probes also
+  -- discover the other seasonal offset when the host normalises a gap.
+  for _,delta in ipairs({0,-2*DAY,2*DAY,-180*DAY,180*DAY}) do
+    local good,fields=pcall(date,"*t",base+delta)
+    if good and type(fields)=="table" then
+      local localWall=Civil({year=fields.year,month=fields.month,monthDay=fields.day,hour=fields.hour,minute=fields.min})
+      if localWall then
+        local offset=localWall-(base+delta-(fields.sec or 0))
+        if math.abs(offset)<=14*3600 then offsets[offset]=true end
+      end
+    end
+  end
+  for offset in pairs(offsets) do
+    local candidate=wall-offset
+    local good,text=pcall(date,"%Y-%m-%d %H:%M",candidate)
+    if good and text==value and not seen[candidate] then
+      seen[candidate]=true; candidates[#candidates+1]=candidate
+    end
+  end
+  table.sort(candidates)
+  if #candidates==0 then
+    -- Impossible calendar dates also fail this round trip. A matching wall
+    -- date with a normalised different clock is a local DST gap.
+    local good,day=pcall(date,"%Y-%m-%d",base)
+    local requested=string.format("%04d-%02d-%02d",y,m,d)
+    return good and day==requested and "gap" or "invalid",candidates
+  end
+  return #candidates>1 and "ambiguous" or "unique",candidates
+end
+function ns.ParseEventLocal(value,occurrence)
+  local status,choices=ns.EventLocalChoices(value)
+  if status=="unique" then return choices[1] end
+  if status=="ambiguous" then
+    if occurrence=="earlier" then return choices[1] end
+    if occurrence=="later" then return choices[#choices] end
+  end
+  return nil
 end
 function ns.ServerClockOffset()
   if not C_DateAndTime or not C_DateAndTime.GetCurrentCalendarTime then return end
@@ -297,6 +387,19 @@ function ns.EventTimes(epoch)
   local localTime=date("%Y-%m-%d %H:%M",epoch)
   local offset=ns.ServerClockOffset()
   return localTime,offset and date("!%Y-%m-%d %H:%M",epoch+offset) or "Unavailable"
+end
+
+-- Preview is derived from the stored instant for this viewer. The realm offset
+-- is explicitly an observation from now, not a claim about future realm DST.
+function ns.EventTimePreview(epoch)
+  if type(epoch)~="number" or epoch~=epoch or epoch==math.huge or epoch==-math.huge then return end
+  local good,localTime=pcall(date,"%Y-%m-%d %H:%M",epoch)
+  local utcOK,utc=pcall(date,"!%Y-%m-%d %H:%M",epoch)
+  if not good or not utcOK then return end
+  local offset=ns.ServerClockOffset()
+  local server=offset and date("!%Y-%m-%d %H:%M",epoch+offset) or "Unavailable"
+  return {instant=epoch,viewerLocal=localTime,utc=utc.." UTC",server=server,
+    serverBasis="Current realm offset; future DST may differ",serverOffset=offset}
 end
 
 function ns.CatchupEntries()
