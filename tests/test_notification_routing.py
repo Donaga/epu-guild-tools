@@ -111,5 +111,12 @@ A.ex("__ns.db.settings.notices=false;__ns.UI:OpenDetails('noticerouting','all')"
 check('visible explanation distinguishes disabled popup switch',A.ev('__detailText():find("popup switch is Off",1,true)~=nil'))
 B.ex("__ns.UI:Show();__ns.UI:OpenDetails('noticerouting','all')")
 check('unauthorized routing UI renders without exposing invite content','SECRET' not in B.ev('(function() local out={} for _,t in ipairs(__ns.UI.details.pools.text) do if t:IsShown() then out[#out+1]=t:GetText() or "" end end return table.concat(out,"|") end)()'))
+A.ex("""
+__ns.db.settings.notices=true;local s=__ns.CommunityState();s.mode='instant';s.categories={};s.muted={};s.seen={}
+__ns.Notify('handled event','one',nil,{category='events',kind='event',key='off42',revision=1})
+__ns.MuteUpdates('event','off42',true)
+__ns.Notify('handled event','must stay silent',nil,{category='events',kind='event',key='off42',revision=1})
+""")
+check('post mute reason stays primary for an already handled revision',A.ev('__ns.NotificationRoutingHistory()[1].reason')=='post-muted')
 check('new routing produces no runtime errors',(A.ev('__errors') or 0)==0 and (B.ev('__errors') or 0)==0)
 sys.exit(bool(check.failed))

@@ -78,7 +78,7 @@ as a new revision. The ordinary event opener already handles an event context.
 
 ## Validation and limits
 
-28 new Lua simulation checks cover actual Notify delivery, cross-source and late
+29 new Lua simulation checks cover actual Notify delivery, cross-source and late
 revision suppression, distinct reminders, digest behavior, category/post/global
 precedence, quiet hours, catch-up, malformed preferences, explicit preset versus
 login behavior, actual UI navigation, legacy dedup, forced overflow deferral,

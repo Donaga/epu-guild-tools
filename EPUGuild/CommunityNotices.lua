@@ -93,6 +93,11 @@ function ns.RoutePersonalNotice(title,text,icon,context,replay)
   -- followed-events, general activities or another feature-specific producer.
   -- Existing digest keys stay unchanged; old category-prefixed seen records are
   -- recognized without rewriting private preferences or shared data.
+  local decision=ns.NotificationPolicyDetails(category,context.key,context.kind)
+  local policy,reason=decision.policy,decision.reason
+  -- Permission and explicit mute/off reasons remain primary after a role or
+  -- preference change, even if this revision was handled earlier.
+  if policy=='off' then RecordRoute(category,policy,reason);return false end
   local identity="\029"..token.."\030"..revision
   local duplicate=type(s.seen[identity])=='table' and s.seen[identity].revision==revision
   if not duplicate then
@@ -102,8 +107,6 @@ function ns.RoutePersonalNotice(title,text,icon,context,replay)
     end
   end
   if not replay and duplicate then RecordRoute(category,'off','duplicate');return false end
-  local decision=ns.NotificationPolicyDetails(category,context.key,context.kind)
-  local policy,reason=decision.policy,decision.reason
   if context.digest and policy=="instant" then policy,reason="digest",context.overflow and 'overflow' or 'explicit-digest' end
   -- Off notices cannot reserve another category's actionable revision.
   if policy~='off' then
