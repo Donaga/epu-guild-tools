@@ -25,3 +25,6 @@ Partial attachment audit/recovery is documented in `docs/pilot-release-workflow.
 E09 remains separate: PR134 remote head `9571e2fd093c051be3d1dff1a1fb2a20eb10e047` and exact-head CI run48572595315 were reverified successful. Its CLI implementation is `e830fd9e8e0797707dc1d05055b1a06649169678`; the existing 50 signed-fixture checks pass. No duplicate CLI or real private-config read.
 
 **All E06/live, actual pilot, provider/Discord, packaged execution, workflow dispatch, stable promotion, publication and deployment gates remain NOT RUN.** No genuine live evidence file is supplied. A fixture record exercises rejection/success paths but is not live acceptance.
+
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/189. Initial publication head: ef828c132d24e6dc2b473e20cb555fa853e34c95. Follow-up commits recording publication do not change tested source.
+
