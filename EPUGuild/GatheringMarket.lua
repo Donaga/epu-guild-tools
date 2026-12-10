@@ -757,6 +757,11 @@ local function Tooltip(button)
   GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
   GameTooltip:SetText(row.name)
   GameTooltip:AddLine("Price per item: " .. Gold(row.price), 1, 1, 1)
+  if ns.MarketConfidence then
+    local confidence,why=ns.MarketConfidence(row)
+    GameTooltip:AddLine("Evidence: "..confidence.." - "..why,1,.8,.3,true)
+    GameTooltip:AddLine("Sales/day and sell-through are source estimates, not your own confirmed sales.",.7,.7,.7,true)
+  end
   if row.basis then
     local now = row.basis == "low"
     GameTooltip:AddLine("Price used: " .. basisText[row.basis], now and .6 or 1, now and .9 or .6, now and .6 or .3)
@@ -1134,6 +1139,7 @@ local function Refresh()
       summary = Gold(row.price) .. " · " .. Sales(row.volume) .. "/day"
         .. (routeOrder and row.gph and (" · " .. Gold(row.gph) .. "/hr") or "")
     end
+    if ns.MarketConfidence then summary=summary.." · Evidence: "..(ns.MarketConfidence(row)) end
     button.summary:SetText(summary)
     button:Show()
   end

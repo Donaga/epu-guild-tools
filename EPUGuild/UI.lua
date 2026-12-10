@@ -3488,7 +3488,9 @@ function UI:FillDetails()
   local bankOfficer = ns.IsBankTrusted(ns.me)
 
 
-  if ns.FillCasualDetails and ns.FillCasualDetails(kind,key,det) then
+  if ns.FillWorkflowDetails and ns.FillWorkflowDetails(kind,key,det) then
+    -- Connected workflow tools.
+  elseif ns.FillCasualDetails and ns.FillCasualDetails(kind,key,det) then
     -- Activity forms and details are supplied by CasualUI.
   elseif kind=="syncmember" then
     local report

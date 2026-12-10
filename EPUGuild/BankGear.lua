@@ -188,17 +188,21 @@ function ns.BankGearForMe()
     elseif classID == 2 or classID == 4 then
       local info = { classID = classID, subclassID = subclassID, equipLoc = equipLoc, reqLevel = reqLevel }
       local fit = ns.BankGearFits(info, class, level)
+      if fit and ns.BankGearRestrictions and not ns.BankGearRestrictions(id,class) then fit=false end
       if fit then
         ilvl = tonumber(ilvl) or 0
         local yours, yoursName = ns.BankGearEquipped(equipLoc, class)
+        local score,baseline
+        if ns.BankGearRoleComparison then score,baseline=ns.BankGearRoleComparison(id,equipLoc,class) end
         local upgrade = yours ~= nil and ilvl > yours
+        if score and baseline then upgrade=score>baseline end
         local tooLow = (tonumber(reqLevel) or 0) < level - ns.BANK_GEAR_BEHIND
         if (upgrade or not (tooLow or upgradesOnly)) then
           local where, held = ns.BankHoldings(id)
           if held > 0 then
             local e = { id = id, name = name, quality = quality, ilvl = ilvl, reqLevel = tonumber(reqLevel) or 0,
               equipLoc = equipLoc, slot = SLOTS[equipLoc][2], fit = fit, yours = yours, yoursName = yoursName,
-              upgrade = upgrade, held = held, where = where }
+              upgrade = upgrade, held = held, where = where, score=score, baseline=baseline }
             local rid, r
             if ns.OpenBankRequest then rid, r = ns.OpenBankRequest(ns.me, id) end
             e.request, e.requestStatus = rid, r and r.status
@@ -220,11 +224,12 @@ end
 
 -- "Upgrade over your Ring of Foo (item level 18)"
 function ns.BankGearCompareText(e)
+  if e.score and e.baseline then return string.format("Role stat estimate: %.1f vs %.1f equipped (not a simulation)",e.score,e.baseline) end
   if not e.yours then return nil end
   if e.yours == 0 then return "Upgrade: your " .. e.slot:lower() .. " slot is empty" end
   local yours = (e.yoursName and ("your " .. e.yoursName) or "yours") .. " (item level " .. e.yours .. ")"
-  if e.upgrade then return "Upgrade over " .. yours end
-  return "Not an upgrade over " .. yours
+  if e.upgrade then return "Upgrade over " .. yours .. " (item-level comparison)" end
+  return "Not an upgrade over " .. yours .. " (item-level comparison)"
 end
 
 local function Find(id)
@@ -279,7 +284,14 @@ local function Build_Window()
   win.toggle = toggle
 
   local scroll = CreateFrame("ScrollFrame", nil, win)
-  scroll:SetPoint("TOPLEFT", 14, -84)
+  local role=K.Btn(win,"Compare: item level",190,22)
+  role:SetPoint("TOPLEFT",14,-72)
+  role:SetScript("OnClick",function(self)
+    local choices={{label="Item level",value="ilvl"},{label="Tank",value="tank"},{label="Healer",value="healer"},{label="Physical DPS",value="physical"},{label="Spell DPS",value="caster"}}
+    ns.OpenMenu(self,choices,Opt().profile or "ilvl",function(v) Opt().profile=v; self:SetLabel("Compare: "..v); win:Refresh() end)
+  end)
+  win.role=role
+  scroll:SetPoint("TOPLEFT", 14, -104)
   scroll:SetPoint("BOTTOMRIGHT", -14, 12)
   scroll:EnableMouseWheel(true)
   local child = CreateFrame("Frame", nil, scroll)
@@ -298,6 +310,7 @@ local function Build_Window()
     self.texts, self.buttons = {}, {}
     local upgradesOnly = ns.BankGearUpgradesOnly()
     self.toggle.text:SetText(upgradesOnly and "Show all" or "Upgrades only")
+    self.role:SetLabel("Compare: "..(Opt().profile or "ilvl"))
     local level = tonumber(UnitLevel and UnitLevel("player")) or 1
     local open = ns.GuildBankIsOpen and ns.GuildBankIsOpen()
     self.hint:SetText("Weapons and armor in the bank you can use at level " .. level .. " or within "
@@ -343,6 +356,7 @@ local function Build_Window()
         local b = pool:Button(LABEL[e.action], 84, 20)
         b:SetPoint("TOPRIGHT", 0, y - 6)
         b:SetScript("OnClick", function() ns.TakeBankGear(e.id) end)
+        if ns.BankStockEvidence then b.tip=table.concat(ns.BankStockEvidence(e.id),"\n") end
         b.action, b.item = e.action, e.id
         self.buttons[#self.buttons + 1] = b
       end

@@ -119,7 +119,7 @@ check("an item still loading is counted", B.ev('select(2, __ns.BankGearForMe())'
 chest = entry(B, 30010)
 check("the chest is an upgrade over what Tyler wears", chest.upgrade and chest.yours == 18 and chest.fit == "now")
 check("and says so (got %s)" % B.ev('__ns.BankGearCompareText(%s)' % 'select(1, __ns.BankGearForMe())[1]'),
-      "Upgrade over your Test Item 30020 (item level 18)" == B.ev('''(function()
+      "Upgrade over your Test Item 30020 (item level 18) (item-level comparison)" == B.ev('''(function()
         for _, e in ipairs((__ns.BankGearForMe())) do if e.id == 30010 then return __ns.BankGearCompareText(e) end end end)()'''))
 cloak = entry(B, 30013)
 check("the cloak is for level 22, against an empty back slot", cloak.fit == "soon" and cloak.yours == 0 and cloak.upgrade)

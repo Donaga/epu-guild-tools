@@ -374,3 +374,17 @@ on another layer or phase, so a marker does not guarantee that you can see them.
 
 Map placement uses bundled HereBeDragons 2.18, which supports Forever and handles
 parent maps, minimap zoom, rotation and clipping. Live Forever verification is pending.
+
+## Connected workflows (0.42)
+
+Fully quit and restart WoW after installing 0.42, which adds WorkflowTools.lua.
+
+- **Member tools > Find a tool**, or `/epu tools`: search by what you want to do (mail, talents, fishing, bank, groups). Enter opens a sole match; Previous/Next browse all tools.
+- **Group Finder > Needed roles**, or `/epu missingroles`: filter your last search for the current party's missing roles. Assign group roles first. Right-click opens the normal EPU player menu; invitations are manual. Search age is shown separately from listing age. Search again in WoW for newer results.
+- **Event details > Find missing players / Preparation / Signup sources**: carry the dungeon into the player list, check signed-up members' keys and levels, review your consumables/recorded lockouts, or compare signup sources. Native calendar snapshots expire after three minutes. Pending internet responses are unknown until imported; locally staged, unprocessed Discord responses are visible to approved importers. Conflicts are displayed without silently rewriting either source.
+- **Failed conversation > Retry / copy failed**: copy the latest failed message or prepare it in WoW chat and press Enter. There is no automatic retry queue.
+- **Gear for you > Compare**: select a role for a simple stat estimate, or retain item-level comparison. Weapons, trinkets, paired slots and unavailable stats retain the item-level fallback. Proc, set and weapon DPS effects are not simulated. Structured class/unique restrictions are checked when the client supplies them; always read the item tooltip before requesting.
+- **Item/request details > Stock confidence**, gear action tooltips and **fulfilment > Explain blockers**: distinguish recorded bank/alt stock from an open-bank check and see approval, recipient, withdrawal and restock issues. `/epu fulfilhelp` opens the explanations directly for bank managers.
+- **Category vault**: pick up an item and hover a slot to preview the destination tab/slot. The status line also updates on cursor changes. The live plan is checked again when you drop; nothing is moved by a preview.
+- **Market > Evidence**: compare price freshness and available sales evidence. Source demand/sell-through values are estimates, not a history of your own completed sales; even stronger evidence does not guarantee profit.
+- **Notification settings > Use a preset**, or `/epu noticepresets`: Quiet uses digest, Social uses instant alerts, Organiser uses digest with instant event alerts/reminders. Existing quiet hours, mutes and sharing options remain in effect.
