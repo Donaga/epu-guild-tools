@@ -82,3 +82,21 @@ The bundled spots come from what players have reported so far, so coverage is un
 ## Data credit
 
 Bundled gathering spots and vendor prices are from Efficient Games (https://efficient.games), licensed under CC BY 4.0. EPU took herb and ore observations and vendor listings from the live WoW: Forever builds in the dataset, grouped the observations by map and item, merged nearby ones, and kept the undiscounted per-unit price of goods at least two vendors sell in unlimited stock. Regenerate `EPUGuild/GatheringSpots.lua` with `tools/build_gathering_data.py`. [Source dataset](https://github.com/JIVESCORP/eg-link-output-wowf) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+
+## Market demand is not your personal sales forecast
+
+Market units/day describes the selected source's whole market or region, shared by every seller. The Profit + demand ranking combines profit per output item, reported market volume and listed supply; it is a comparison score, not the player's expected gold/day. Regional estimates retain their source scope. Sell-through remains unavailable when the source does not provide it.
+
+Craft tooltips compare the selected batch output against reported market units/day. A deliberately small trial ceiling uses **1% of positive reported demand, capped at three crafts**, rounded down to whole crafts. It is an explicit risk policy, not measured personal capacity or a promise that any item will sell. If even one craft exceeds that threshold, the ceiling is zero. Missing/zero/invalid market volume leaves the ceiling unavailable. No batch input, shopping list, purchase, craft action or rank calculation is changed automatically.
+
+A batch above that ceiling gets an advisory tooltip warning. Check current competing listings, recent evidence and the existing material/deposit budget before buying. This does not infer sales from disappearing auctions or turn a market-wide volume into guaranteed personal profit.
+
+
+## Separate evidence for price, demand and ingredients
+
+Market tooltips label the source and scope separately for the output price, estimated units/day, sell-through and each selected recipe's ingredient quotes. A recent price timestamp is not evidence that sales estimates are recent. AHledger's existing price `updated` field remains price-only; no per-demand timestamp is invented. Numeric source times show their age and the existing six-hour stale warning; date-only values do not imply precise age. Bundled snapshots remain labelled. API query time is recorded separately in memory and is never displayed as source freshness. Unknown data stays unavailable.
+
+TSM's `dbminbuyout` is a realm listing, while its fallback sale-price average, sold-per-day and sale rate are regional. The adapter does not expose their individual source update times, so those ages stay unknown. See TSM's [price-source definitions](https://support.tradeskillmaster.com/en_US/custom-strings/which-price-sources-can-i-use-and-what-do-they-mean) and [value-source definitions](https://support.tradeskillmaster.com/en_US/custom-strings/which-value-sources-can-i-use-and-what-do-they-mean). These source meanings do not establish TSM support or data availability on a particular Forever client. AHledger realm/region scope remains unconfirmed rather than guessed from its market label. Auctionator scan age applies to its price only; it supplies neither sales volume nor sell-through through the existing adapter.
+
+Ingredient quotes preserve their own source metadata, including older snapshots. A cheaper vendor reference is labelled as the EPU vendor table, with current vendor availability unconfirmed. This adds explanations only: recipe choice, cached numeric costs, profit calculations, ranking, batch sizes and purchases are unchanged. This is the per-row D02 evidence slice; it does not create missing timestamps, a cross-source history service or live auction observations.
