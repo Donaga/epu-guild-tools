@@ -1,3 +1,13 @@
+## 0.46.0
+
+Unreleased candidate — quest progress evidence.
+
+- Add Quest progress to Member tools, tool search, dungeon readiness and event preparation (`/epu questprogress`, `/epu readiness`).
+- Show game completion flags and turn-ins observed this login; optionally listen to Questie's supported callbacks without claiming historical coverage.
+- Explicitly read current-character Attune 16001-51 progress, labeled as provider-reported and potentially inferred. Unknown versions or unavailable data stay unknown.
+- Preserve manual readiness and signups. No provider writes, guild survey, Discord export or automatic attunement mapping.
+- New Lua files require a full WoW restart after installation. This source candidate is not a guild release; C09 live validation is pending.
+
 # Changelog
 
 ## 0.45.1

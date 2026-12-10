@@ -2,7 +2,7 @@
 
 Prepared 2026-12-10. **Every result below is NOT RUN.** This is a manual acceptance plan, not execution evidence or a release approval. Keep the [foundation safety steps and environment record](live-client-smoke-tests.md), [source status ledger](roadmap-status-2026-12.md), and each feature contract. Record exact source SHA, artifact hashes, client/helper/bot/optional-addon versions, roles, locale/time zones, actual observations and paired rollback. Use only disposable/consenting fixtures for actions; reading a row or passing CI cannot mark it PASS.
 
-A source/documentary-only item may need human review rather than a game action; record that evidence explicitly. Unsupported C09/Routes contracts stay blocked. Missing permissions, hardware, locale, provider or live peer stay NOT RUN, never guessed PASS. Never use real history, send mail, publish an event or contact a player merely to satisfy a test plan.
+A source/documentary-only item may need human review rather than a game action; record that evidence explicitly. Automatic C09 readiness mapping and the third-party Routes contract stay excluded. The 0.46.0 read-only C09 evidence scope needs its own live result. Missing permissions, hardware, locale, provider or live peer stay NOT RUN, never guessed PASS. Never use real history, send mail, publish an event or contact a player merely to satisfy a test plan.
 
 | ID | Acceptance area | Initial result | Required observation / boundary |
 |---|---|---|---|
@@ -38,7 +38,7 @@ A source/documentary-only item may need human review rather than a game action; 
 | C06 | Actionable personal event preparation | NOT RUN | Open preparation from actual event; missing/unknown/carried and recorded-bank evidence open the right existing tools. |
 | C07 | Relevant reminders with event snooze | NOT RUN | Inspect one relevant upcoming event, snooze/pause and change character; verify quiet-hour routing and no repeated revision alert. |
 | C08 | Guide coverage and uncertainty labels | NOT RUN | Open class/spec/level/profession-relevant guides and private bookmarks; coverage and source uncertainty stay visible. |
-| C09 | Optional Questie/Attune readiness adapters | NOT RUN | Runtime adapter blocked: first obtain verified supported completion API plus exact Forever ID mappings; absent evidence is NOT RUN. |
+| C09 | Optional Questie/Attune readiness adapters | NOT RUN | 0.46.0: execute docs/quest-evidence-live-checks.md for native/Questie evidence and pinned Attune read-only current-character reports; no automatic readiness or inferred chain mapping. |
 | C10 | Mentor/learner matching | NOT RUN | Use two consenting test profiles; explicit mentor/learner opt-in, withdrawal, expiry and language/topic matching; no automatic contact. |
 | C11 | Event-time availability polls | NOT RUN | Use upgraded consenting peers; availability stays separate from signup, explicit finalization one canonical event; test mixed versions as unsupported. |
 | C12 | Casual-session planner | NOT RUN | Choose each time budget and actual card destination; private relevance must match toon state, with no claimed guaranteed XP/gold/timing. |

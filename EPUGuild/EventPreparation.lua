@@ -39,7 +39,8 @@ function ns.EventPreparation(id)
     (known and ('Your level '..lv..'; ') or 'Your level is unknown; ')..'catalog suggests '..dungeon.levelRange[1]..'-'..dungeon.levelRange[2]..'. This is not an entry guarantee.','current character',known and now)
   local progress=(g.levelingProgress or {})[ns.me]
   local recorded=progress and progress.done and progress.done[dungeon.id]==true
-  local keyActions={{id='readiness',label='Review keys and attunement',kind='readiness'}}
+  local keyActions={{id='readiness',label='Review keys and attunement',kind='readiness'},
+    {id='questprogress',label='Review quest evidence',kind='questprogress'}}
   local key=Add('key','Key / attunement','unknown',dungeon.key or 'Requirement not specified','readiness record',progress and progress.t,keyActions)
   key.recordedReady=recorded or false; key.recordedAt=progress and progress.t or nil
   if dungeon.key=='None' then key.state='not_required'; key.text='No key listed in the dungeon catalog.'; key.source='dungeon catalog'; key.observedAt=nil
@@ -115,6 +116,7 @@ function ns.OpenEventPreparationAction(eventID,stepID,actionID)
       if a.kind=='detail' and ns.UI then ns.UI:Show(); ns.UI:OpenDetails(a.detailKind,a.key); return true
       elseif a.kind=='trackers' and ns.OpenPersonalTrackers then ns.OpenPersonalTrackers(a.tab); return true
       elseif a.kind=='readiness' and ns.OpenLevelingTools then ns.OpenLevelingTools('dungeons'); return true
+      elseif a.kind=='questprogress' and ns.OpenQuestProgress then ns.OpenQuestProgress(); return true
       elseif a.kind=='waypoint' and ns.SetZoneWaypoint then ns.SetZoneWaypoint(a.map,a.x,a.y,a.name); return true end
     end end
   end end

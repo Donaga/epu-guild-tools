@@ -211,6 +211,11 @@ local function Render()
     end
 
   elseif state.tab == "dungeons" then
+    if ns.OpenQuestProgress then
+      flow:Card({title="Quest completion evidence", sub="Review game flags, Questie turn-ins and optional Attune progress for this character.",
+        note="Read-only evidence; manual readiness stays yours to confirm.",actionText="Quest progress",actionWidth=112,
+        onAction=function() ns.OpenQuestProgress() end})
+    end
     local selected
     for _, d in ipairs(ns.DUNGEON_READINESS or {}) do
       if d.id == state.dungeonId then selected = d; break end

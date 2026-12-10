@@ -30,7 +30,7 @@ def rejects(fn):
     return False
 
 
-TAG, SHA = 'v0.45.1', 'a'*40
+TAG, SHA = 'v0.46.0', 'a'*40
 class FakeGitHub:
     def __init__(self):
         self.source = SHA
@@ -47,7 +47,7 @@ class FakeGitHub:
         return copy.deepcopy(self.meta if self.meta['prerelease'] is False else self.stable)
     def changelog(self, source):
         assert source == self.source
-        return b'## 0.45.1\nExact pilot source notes\n'
+        return b'## 0.46.0\nExact pilot source notes\n'
     def upload(self, tag, paths):
         self.uploads.append([p.name for p in paths])
         for path in paths:
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
     root=Path(temporary)
     assets=root/'dist'
     assets.mkdir()
-    for name in release.expected_names('0.45.1'):
+    for name in release.expected_names('0.46.0'):
         (assets/name).write_bytes(('inert fixture '+name).encode())
     api=FakeGitHub()
     manifest=release.attach(api,TAG,SHA,assets)
@@ -78,27 +78,27 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
         other=FakeGitHub();other.meta.update(flags)
         check('nonpilot publication blocked '+str(flags),rejects(lambda:release.attach(other,TAG,SHA,assets)) and not other.uploads)
     check('source version mismatch is rejected', rejects(lambda:release.source_version('## Version: 0.43.0\n',TAG,SHA)))
-    check('suffix pilot tags are not silently relabeled', rejects(lambda:release.source_version('## Version: 0.45.1\n','v0.45.1-rc.1',SHA)))
-    check('matching numeric tag and source version accepted', release.source_version('## Version: 0.45.1\n',TAG,SHA) is None)
+    check('suffix pilot tags are not silently relabeled', rejects(lambda:release.source_version('## Version: 0.46.0\n','v0.46.0-rc.1',SHA)))
+    check('matching numeric tag and source version accepted', release.source_version('## Version: 0.46.0\n',TAG,SHA) is None)
     manifest_record=next(r for r in release.records(api.meta,TAG,True) if r['name']==release.MANIFEST)
     evidence=dict(schema=1,simulation=False,tag=TAG,source_commit=SHA,release_id=77,
         assets=manifest['assets'],gate_profile=manifest['gate_profile'],
         review_checks={key:'REVIEWED' for key in manifest['gate_profile']['required_reviews']},excluded_scopes=manifest['gate_profile']['excluded_scopes'],manifest_sha256=manifest_record['sha256'],reviewed_by='fixture only',
         evidence_reference='synthetic fixture, not actual live evidence',recorded_at='2026-01-01T00:00:00+00:00',
-        live_checks={key:'PASS' for key in release.LIVE_CHECKS})
+        live_checks={key:'PASS' for key in manifest['gate_profile']['required_checks']})
     for index, change in enumerate([{'simulation':True},{'live_checks':{}},{'source_commit':'b'*40},
                                     {'manifest_sha256':'0'*64},{'reviewed_by':''},{'recorded_at':'2999-01-01T00:00:00+00:00'}]):
         altered=dict(evidence,**change)
         check('invalid or missing E06 evidence blocks mutation '+str(index), rejects(lambda:release.promote(api,TAG,altered,root/f'bad-{index}')) and not api.promotions)
     foundation_only = dict(evidence, live_checks={key:'PASS' for key in ('A01','A02','A03','B01','B03','C01','E01','rollback')})
     check('foundation-only live evidence cannot promote full roadmap candidate', rejects(lambda:release.promote(api,TAG,foundation_only,root/'foundation-only')) and not api.promotions)
-    for key in ('B10', 'E02', 'adapters.exact-versions', 'protocol.mixed-clients', 'ui.large-font', 'calendar.native', 'mail.unsent-drafts', 'helper.provider-roundtrip', 'helper.packaged-startup'):
+    for key in ('C09', 'B10', 'E02', 'adapters.exact-versions', 'protocol.mixed-clients', 'ui.large-font', 'calendar.native', 'mail.unsent-drafts', 'helper.provider-roundtrip', 'helper.packaged-startup'):
         incomplete=copy.deepcopy(evidence);incomplete['live_checks'][key]='NOT RUN'
         check('required final candidate gate blocks promotion '+key, rejects(lambda:release.promote(api,TAG,incomplete,root/('missing-'+key))) and not api.promotions)
     for label, change in [('missing-review', {'review_checks':{}}), ('review-as-live', {'review_checks':{'E12':'PASS'}}), ('hidden-exclusion', {'excluded_scopes':{}})]:
         incomplete=dict(evidence,**change)
         check('review and blocked scope cannot be guessed '+label, rejects(lambda:release.promote(api,TAG,incomplete,root/label)) and not api.promotions)
-    claimed_live=copy.deepcopy(evidence);claimed_live['live_checks']['C09']='PASS'
+    claimed_live=copy.deepcopy(evidence);claimed_live['live_checks']['C09.automatic-readiness']='PASS'
     check('unsupported adapter cannot be presented as a live pass', rejects(lambda:release.promote(api,TAG,claimed_live,root/'unsupported-pass')) and not api.promotions)
     no_binding=copy.deepcopy(evidence);no_binding.pop('gate_profile')
     check('legacy evidence without profile binding fails closed', rejects(lambda:release.promote(api,TAG,no_binding,root/'no-binding')) and not api.promotions)
@@ -125,18 +125,18 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
     check('moved source tag blocks promotion',rejects(lambda:release.promote(moved,TAG,evidence,root/'moved')) and not moved.promotions)
     replaced=copy.deepcopy(api);replaced.meta['assets'][0]['id']=999
     check('replacement asset ID blocks promotion even with identical bytes',rejects(lambda:release.promote(replaced,TAG,evidence,root/'replaced')) and not replaced.promotions)
-    old=copy.deepcopy(api);old.stable['tag_name']='v0.45.1'
+    old=copy.deepcopy(api);old.stable['tag_name']='v0.46.0'
     check('promotion cannot move latest backward',rejects(lambda:release.promote(old,TAG,evidence,root/'older')) and not old.promotions)
     before=copy.deepcopy(api.meta['assets']);blob_before=copy.deepcopy(api.blobs)
     receipt=release.promote(api,TAG,evidence,root/'verified')
     check('promotion only flips same release metadata after exact evidence',api.promotions==[77] and api.meta['prerelease'] is False and receipt['prerelease'] is False)
     check('promotion retains IDs and bytes and never uploads or builds',api.meta['assets']==before and api.blobs==blob_before and len(api.uploads)==2)
     check('CurseForge notes are retained from exact pilot source', (root/'verified'/'CHANGELOG.md').read_bytes()==api.changelog(SHA))
-    addon=root/'verified'/'payload'/'EPUGuild-0.45.1.zip'
-    check('CurseForge accepts only retained stable addon bytes',cf.require_promotion(str(addon),'0.45.1',receipt) is None)
-    check('CurseForge refuses pilot receipt',rejects(lambda:cf.require_promotion(str(addon),'0.45.1',dict(receipt,prerelease=True))))
+    addon=root/'verified'/'payload'/'EPUGuild-0.46.0.zip'
+    check('CurseForge accepts only retained stable addon bytes',cf.require_promotion(str(addon),'0.46.0',receipt) is None)
+    check('CurseForge refuses pilot receipt',rejects(lambda:cf.require_promotion(str(addon),'0.46.0',dict(receipt,prerelease=True))))
     addon.write_bytes(b'rebuilt')
-    check('CurseForge refuses a rebuilt addon under the same version',rejects(lambda:cf.require_promotion(str(addon),'0.45.1',receipt)))
+    check('CurseForge refuses a rebuilt addon under the same version',rejects(lambda:cf.require_promotion(str(addon),'0.46.0',receipt)))
     # API adapter commands are inspected with an inert subprocess double.
     calls=[]
     with patch.object(release.subprocess,'run',side_effect=lambda args,**kw:(calls.append(args) or SimpleNamespace(returncode=0,stdout=b'{}'))):
