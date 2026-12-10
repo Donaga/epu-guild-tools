@@ -2,7 +2,7 @@
 
 ## 0.44.0
 
-Unreleased expanded roadmap candidate; live validation and remaining source integration are pending. See [candidate notes](release-notes-0.44.0.md), [source status](docs/roadmap-status-2026-12.md), and [combined evidence](docs/build-lane-integration.md). **A full WoW restart is required after eventual installation.**
+Unreleased expanded roadmap candidate; feasible source integration and automated checks are complete, with live validation and documented external adapter contracts pending. See [candidate notes](release-notes-0.44.0.md), [source status](docs/roadmap-status-2026-12.md), and [combined evidence](docs/build-lane-integration.md). **A full WoW restart is required after eventual installation.**
 
 - Discoverable real tool destinations, favorites, Today tasks, character filters/profiles and contextual walkthroughs.
 - Scoped readable fonts/contrast, textual recipe statuses and labeled gold graph history.

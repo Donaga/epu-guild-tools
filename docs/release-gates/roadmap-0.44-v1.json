@@ -4,7 +4,7 @@
     "D10.Routes": "Third-party Routes adapter excluded pending verified contract; the implemented EPU route review/import scope still requires D10 live evidence."
   },
   "id": "roadmap-0.44-v1",
-  "ledger_sha256": "da4e8f15e8469a92fb16ec5a369548993bf33b80d0268029d3791fbc56b502f5",
+  "ledger_sha256": "9bab90c0c29cca06622f2d3bcfc0f4cc64b7f46448d7f1e23df6fcc673dede50",
   "ledger_source": "docs/roadmap-status-2026-12.md",
   "matrix_sha256": "4eb4f15573b82e87723054d288cc4f38589cf32f22e4c6fbbf8fc6ee8c3ca15f",
   "matrix_source": "docs/live-client-roadmap-matrix.md",

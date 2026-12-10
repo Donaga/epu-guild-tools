@@ -1,6 +1,6 @@
 # Roadmap candidate composition and verification
 
-Current verified composition: `507a82dfda720180a52fb1ce0fe1600fadc2c732`, **5,837 checks passed in 109 seconds**; six exact-head GitHub checks SUCCESS. Final material/consumer/queue corrections are still separate work. The sections below retain chronological evidence, including earlier failures; older counts are not final-source claims. Live acceptance remains NOT RUN.
+Current verified composition: `04a0fc2a3b656d6cfbed15b5dee5f90a9fd88b4f`, **6,187 checks passed in 111 seconds**; six exact-head GitHub checks SUCCESS. All feasible scoped source candidates are integrated. Source-audit packages pass; actual live acceptance remains NOT RUN. The chronological sections retain earlier counts/failures, not final-source claims. See [final report](roadmap-build-report-2026-12-10.md).
 
 This branch composes the separately reviewable draft candidates for automated integration testing. It is **not** stable promotion. Main remains `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64`, published stable remains 0.43.3, and no installed addon/bot/helper, volunteer folder or private configuration was changed.
 
@@ -45,3 +45,9 @@ Integrated green192 branch through7ef4922c. Twenty-four composed actual navigati
 ## Passing whole candidate before final boundary follow-ups
 
 Exact source `bf27d4e48644313e18de5d8f8ec9e4d6c5ca97e1`: **5,558 checks passed in 100 seconds**, all suites. Root independently verified PR155 at that exact head had six SUCCESS conclusions. Final kit-cycle/identity, context-isolated draft, D12 and optional-health changes are not included in this count. Native client and actual packaged/provider gates remain NOT RUN.
+
+## Final combined source and packaging
+
+Source `04a0fc2a3b656d6cfbed15b5dee5f90a9fd88b4f` passes all 6,187 checks in 111 seconds. Parent PR155 has all six SUCCESS conclusions at that exact source. Final composition includes verified same-crafter output/material evidence and signed source-client context; missing/variable/optional/ambiguous proof remains unknown. Independent B12/D12 consumers preserve typed values and provide reason-specific guidance. Bounded small request batches, supply queries and advisory claims use the existing priority lane without changing pacing/retries/guards.
+
+Four checked source-audit ZIPs were generated from this clean source. Addon has 131 files, only EPUGuild and an empty Inbox stub; bot/updater/helper-source have exact public allowlists and import closure. The archive-only CurseForge version metadata transform matches release staging. Helper-source is not a frozen Windows executable. Nothing was installed, executed as a helper, uploaded as a release or sent to Discord. Exact identities are in the final report; these are not pilot-manifest assets.

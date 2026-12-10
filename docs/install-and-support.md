@@ -1,6 +1,6 @@
 # Current installation, support and release guide
 
-Reviewed **2026-12-10** against integration source `542d652` (6,130 automated checks passed), with subsequent bounded material guards and role-guide clarifications, the published **[v0.43.3 release](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** and the source/workflows linked below. The **0.44.0 roadmap build is an unreleased candidate**. Final source and package identities are recorded separately in the integration evidence; this guide is not proof that a clean volunteer install or live WoW check passed.
+Reviewed **2026-12-10** against integration source `04a0fc2` (6,187 automated checks and all six exact-head CI checks passed), including bounded material guards and role-guide clarifications, the published **[v0.43.3 release](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** and the source/workflows linked below. The **0.44.0 roadmap build is an unreleased candidate**. Final source and package identities are recorded separately in the integration evidence; this guide is not proof that a clean volunteer install or live WoW check passed.
 
 | Your role | Start here | What you need |
 |---|---|---|

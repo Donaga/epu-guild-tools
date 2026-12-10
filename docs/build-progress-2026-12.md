@@ -1,6 +1,6 @@
 # Roadmap build progress - December 2026
 
-Current integration: `feat/roadmap-integration`, checkout `C:/Users/Owner/.codex/worktrees/roadmap-integration/epu-guild-tools`, draft PR155. Latest verified source `507a82dfda720180a52fb1ce0fe1600fadc2c732`: **5,837 checks pass in 109 seconds**, all six exact-head GitHub checks SUCCESS. The five user-authorized chats continue final material-output, consumer, queue and documentation checks. The historical sections below retain earlier states; current scope is in roadmap-status-2026-12.md. All actual live-client/provider/package gates remain NOT RUN.
+Current integration: `feat/roadmap-integration`, draft PR155. Final verified code/source snapshot `04a0fc2a3b656d6cfbed15b5dee5f90a9fd88b4f`: **6,187 checks pass in 111 seconds**, all six exact-head GitHub checks SUCCESS, guide catalog/diff/package checks pass. Five user-authorized app chats supplied implementation and independent reviews. All feasible scoped source is composed; external contract blockers and actual live gates remain. See [final report](roadmap-build-report-2026-12-10.md) and the 60-item status ledger. Historical sections below are retained as earlier snapshots. No stable rollout occurred.
 
 Updated 2026-12-10. Baseline: main `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64` (addon 0.43.3 plus roadmap).
 
