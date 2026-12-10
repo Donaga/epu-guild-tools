@@ -68,7 +68,18 @@ function ns.EventReminderEvidence(id,now)
   if snooze then out.snoozedUntil=snooze.untilAt;out.snoozed=snooze.untilAt>now end
   return out
 end
-function ns.SnoozeEventReminder(id,minutes)
+function ns.EventReminderContext(id)
+  local _,_,event=Data(id)
+  return {owner=ns.me,character=ns.cdb,guild=ns.GuildKey(),id=id,starts=event and event.starts}
+end
+local function CurrentContext(id,context)
+  if not context then return true end
+  local current=ns.EventReminderContext(id)
+  for _,key in ipairs({'owner','character','guild','id','starts'}) do if context[key]~=current[key] then return false end end
+  return true
+end
+function ns.SnoozeEventReminder(id,minutes,context)
+  if not CurrentContext(id,context) then return false end
   local g,s,event=Data(id)
   if not g or not s or not Future(event,ns.Now()) or type(minutes)~='number' or minutes%1~=0 or minutes<1 or minutes>120 then return false end
   s.eventReminderSnoozes=type(s.eventReminderSnoozes)=='table' and s.eventReminderSnoozes or {}
@@ -79,7 +90,8 @@ function ns.SnoozeEventReminder(id,minutes)
     repeatAfter=type(s.remindersSent)=='table' and s.remindersSent[id]==event.starts or false}
   ns.Changed();return true
 end
-function ns.CancelEventReminderSnooze(id)
+function ns.CancelEventReminderSnooze(id,context)
+  if not CurrentContext(id,context) then return false end
   local _,s=Data(id)
   if not s or type(s.eventReminderSnoozes)~='table' or not s.eventReminderSnoozes[id] then return false end
   s.eventReminderSnoozes[id]=nil;ns.Changed();return true

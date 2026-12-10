@@ -110,3 +110,4 @@ TrainingPlannerUI.lua
 RecipeWishlist.lua
 RecipeWishlistUI.lua
 PersonalSaleEvidence.lua
+ActivityReviewUI.lua
