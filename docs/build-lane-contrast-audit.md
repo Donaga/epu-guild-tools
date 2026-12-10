@@ -47,3 +47,5 @@ UI.lua `SkillMark` returns the same '+' for orange, yellow and green; recipes li
 Completed #164 graphs already have numbered pie leaders and positional income/expense linkage. This audit does not broaden that completion claim to other graphs.
 
 All live contrast, grayscale, glyph, combat and layout gates: **NOT RUN**. A07 high-contrast control remains an explicit root-factory integration dependency; audit completion does not mean feature completion. No live config/addon data, release or deployment was touched.
+
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/177. Initial publication head: `8de8952d6313790ef16e40b338ce6377dc987a7d`. Later publication bookkeeping is documentation-only.
