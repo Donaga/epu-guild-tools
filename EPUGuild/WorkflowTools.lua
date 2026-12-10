@@ -234,6 +234,20 @@ function ns.RunPreparation(id)
 end
 
 local commands={
+ {"Home","Guild overview and shortcuts","open:home"}, {"Guildmates","Online roster and profiles","open:roster"},
+ {"Chat","Guild party raid and whispers","chat"}, {"News","Guild announcements and milestones","open:news"},
+ {"Bank needs","Restock targets and donations needed","open:needs"}, {"Shopping","Approved requests shopping list","open:shopping"},
+ {"Donations","Guild donation history","open:donations"}, {"Crafters","Guild profession directory","open:crafters"},
+ {"Recipes","Guild crafting recipes and materials","open:recipes"}, {"Projects","Guild material projects","open:projects"},
+ {"Settings","Addon preferences and options","open:settings"}, {"Getting started","Member onboarding checklist","open:onboarding"},
+ {"Gold and budget","Spending income and weekly budget","gold"}, {"Rate bar","XP gold and profession session rates","bar settings"},
+ {"Flight timer","Travel timer preview position and settings","flight"}, {"Chat and log windows","Pop-out chat XP loot and server logs","logs"},
+ {"Zone guide","Dungeon entrances trainers and vendors","zone"}, {"Leveling advisor","Suggested zones dungeons and milestones","leveling"},
+ {"Readiness","Dungeon keys and attunements","dungeons"}, {"Raid preparation","Raid status and squads","raidprep"},
+ {"Dungeon runs","Guild attendance and run history","runs"}, {"Leveling board","Weekly guild leveling progress","levelboard"},
+ {"Rested XP","Rested experience across alts","rested"}, {"Camping","Camping stations and blueprints","camping"},
+ {"Writs and crates","Waylaid supplies profession turn-ins","writs"}, {"Groups","Guild quick groups and help","groups"},
+
  {"Bank","Browse recorded bank stock and request items","bank"}, {"Guild bank view","Vault categories, tabs and placement","vault"},
  {"Gear for you","Weapons, armor and role comparisons","bankgear"}, {"Requests","Bank deliveries and approval","requests"},
  {"Fulfillment","Why a delivery is blocked","fulfilhelp"}, {"Group Finder players","Roles, classes and zones","lfglist"},
@@ -339,7 +353,10 @@ local slash=SlashCmdList.EPUGUILD
 SlashCmdList.EPUGUILD=function(text)
   local cmd,rest=(text or ""):match("^(%S+)%s*(.-)$")
   if cmd then cmd=cmd:lower() end
-  if cmd=="bank" or cmd=="requests" then return View(cmd)
+  local view=cmd and cmd:match("^open:(%w+)$")
+  local allowed={home=true,roster=true,news=true,needs=true,shopping=true,donations=true,crafters=true,recipes=true,projects=true,settings=true,onboarding=true}
+  if view and allowed[view] then return View(view)
+  elseif cmd=="bank" or cmd=="requests" then return View(cmd)
   elseif cmd=="syncoverview" then return View("sync")
   elseif cmd=="tools" or cmd=="findtool" then return ns.ShowToolLauncher()
   elseif cmd=="missingroles" then return ns.FindMissingPlayers()

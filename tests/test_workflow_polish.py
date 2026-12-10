@@ -1,6 +1,7 @@
 """Connected workflow behaviour: relevance, provenance, no implicit actions and recovery."""
 from simcore import *
 A=Client('Chris Baker');clients[A.name]=A;tick(30)
+check('launcher covers budget and travel tasks',A.ev('#__ns.WorkflowCommands("budget")')>0 and A.ev('#__ns.WorkflowCommands("flight")')>0)
 check('launcher finds mail tools by task',A.ev('#__ns.WorkflowCommands("mail")')>=1)
 A.ex("SlashCmdList.EPUGUILD('tools')")
 check('launcher opens a searchable window',A.ev('EPUGuildToolLauncher:IsShown()'))
