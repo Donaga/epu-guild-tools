@@ -20,10 +20,26 @@ function ns.SetReadabilitySize(size)
   if not Choice(size) or type(ns.cdb)~='table' then return false end
   local previous=ns.cdb.readability
   if type(previous)=='table' and previous.version~=1 then return false end
-  ns.cdb.readability={version=1,textSize=size}
+  local next={};for k,v in pairs(type(previous)=='table' and previous or {}) do next[k]=v end
+  next.version,next.textSize=1,size;ns.cdb.readability=next
   if window and window:IsShown() then window:Refresh() end
   -- Root may install one explicit refresh hook for participating EPU panels.
   if type(ns.ReadabilityChanged)=='function' then ns.ReadabilityChanged() end
+  return true
+end
+
+function ns.ReadabilityContrast()
+  local saved=Saved()
+  return saved and Public(saved.contrast) and saved.contrast=='high' and 'high' or 'standard'
+end
+function ns.SetReadabilityContrast(value)
+  if not Public(value) or (value~='high' and value~='standard') or type(ns.cdb)~='table' then return false end
+  local previous=ns.cdb.readability
+  if type(previous)=='table' and previous.version~=1 then return false end
+  local next={};for k,v in pairs(type(previous)=='table' and previous or {}) do next[k]=v end
+  next.version,next.contrast=1,value;ns.cdb.readability=next
+  if ns.MainContrastChanged then ns.MainContrastChanged() end
+  if window and window:IsShown() then window:Refresh() end
   return true
 end
 
@@ -79,7 +95,7 @@ end
 
 function ns.OpenReadabilitySettings()
   if not window then
-    local w=ns.InterfaceWindow('EPUGuildReadability',UIParent,'Reading text size',560,540); window=w
+    local w=ns.InterfaceWindow('EPUGuildReadability',UIParent,'Reading text size',560,610); window=w
     w.fontRows={}; w.buttons={}
     local function Track(font,base) w.fontRows[#w.fontRows+1]={font=font,base=base}; return font end
     Track(w.TitleText,16)
@@ -88,7 +104,7 @@ function ns.OpenReadabilitySettings()
       f:SetPoint('TOPLEFT',18,-y); f:SetWidth(524); f:SetHeight(height)
       f:SetWordWrap(true); f:SetNonSpaceWrap(true); f:SetJustifyV('TOP'); f:SetText(text or ''); w[key]=f
     end
-    Text('scope',12,48,64,'Choose a text size for this character. Applies to the main EPU window and Gold Tracker. Other independent panels keep their own text settings.')
+    Text('scope',12,48,64,'Text size applies to the main EPU window and Gold Tracker. Contrast applies only to participating main controls. Independent panels keep their settings.')
     for i,choice in ipairs(choices) do
       local id=choice.id
       local b=ns.ReadabilityButton(w,choice.label,164,32)
@@ -106,7 +122,13 @@ function ns.OpenReadabilitySettings()
     local legend=ns.ReadabilityLegendRows({{label='Recorded',valueText='Observed in a saved snapshot'},{label='Unknown',valueText='No supporting observation'}})
     Text('legend',12,390,68,legend[1].text..'\n'..legend[2].text)
     Text('note',11,474,58,'Window scale, chat/log text and rate-bar text keep their separate settings. Color is not needed to read these example states and numbered labels.')
+    w.contrast=ns.InterfaceButton(w,'',524,28)
+    w.contrast:SetPoint('TOPLEFT',18,-552)
+    w.contrast:SetScript('OnClick',function()
+      ns.SetReadabilityContrast(ns.ReadabilityContrast()=='high' and 'standard' or 'high')
+    end)
     function w:Refresh()
+      self.contrast:SetText('Main controls contrast: '..(ns.ReadabilityContrast()=='high' and 'High [change]' or 'Standard [change]'))
       self.lastFontVisits=0
       for _,row in ipairs(self.fontRows) do ns.ApplyReadabilityFont(row.font,row.base); self.lastFontVisits=self.lastFontVisits+1 end
       local selected=ns.ReadabilitySize()
