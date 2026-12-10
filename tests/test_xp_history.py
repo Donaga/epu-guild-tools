@@ -152,5 +152,8 @@ check('crash/reload clears persisted pending attribution without new XP',N.ev('n
 W=fresh();W.ex('COMBATLOG_XPGAIN_FIRSTPERSON="%1$s + %2$d";ERR_QUEST_REWARD_EXP_I="%1$d + %2$d";__fire("CHAT_MSG_COMBAT_XP_GAIN","50 + 100")');xp(W,200);settle(W)
 check('colliding native message formats cannot pick the first source category',summary(W).total==100 and summary(W).bySource.other==100)
 
+P=fresh();xp(P,150);P.ex('__ns.db.xpHistory.schema=99;__futureBefore=__ns.Canonical(__ns.db.xpHistory);__advance(4);__fire("PLAYER_LOGOUT");__fire("PLAYER_LOGIN");__ns.GetXPTrend("day",10000,true)')
+check('in-place future schema remains byte-for-byte read-only with pending timers',P.ev('__ns.Canonical(__ns.db.xpHistory)==__futureBefore'))
+
 print(f"\n{check.failed} failed")
 sys.exit(1 if check.failed else 0)

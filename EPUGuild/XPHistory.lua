@@ -56,7 +56,7 @@ local baseline,session,gains,evidence,questSeen,lineSeen=nil,nil,{},{},{},{}
 local active=false
 local overflowUntil=-1
 local function Notify() if type(ns.RefreshXPHistory)=="function" then pcall(ns.RefreshXPHistory) end end
-local function ResetRuntime() for _,g in ipairs(gains) do g.row.pending=nil end;baseline=nil;gains={};evidence={};questSeen={};lineSeen={};overflowUntil=-1 end
+local function ResetRuntime() if DB() then for _,g in ipairs(gains) do g.row.pending=nil end end;baseline=nil;gains={};evidence={};questSeen={};lineSeen={};overflowUntil=-1 end
 local function Gap(reason)
  if not session then return end
  session.gaps=session.gaps+1;session.warning=reason
@@ -213,7 +213,7 @@ ns.On("QUEST_TURNED_IN",function(id,xp) local q=Integer(id);if q and q>0 then Ob
 ns.On("CHAT_MSG_COMBAT_XP_GAIN",function(msg,...) local args={...};Chat(msg,"combat",args[10]) end)
 ns.On("CHAT_MSG_SYSTEM",function(msg,...) local args={...};Chat(msg,"system",args[10]) end)
 ns.On("UI_INFO_MESSAGE",function(_,msg) Chat(msg,"system") end)
-ns.On("PLAYER_LOGOUT",function() Capture("player");for _,g in ipairs(gains) do g.row.pending=nil end;if session then session.ended=Mono() end;active=false;timerGeneration=timerGeneration+1;queued=false;ResetRuntime() end)
+ns.On("PLAYER_LOGOUT",function() Capture("player");if DB() then for _,g in ipairs(gains) do g.row.pending=nil end end;if session then session.ended=Mono() end;active=false;timerGeneration=timerGeneration+1;queued=false;ResetRuntime() end)
 local function Empty()
  local out={};for _,c in ipairs(categories) do out[c.id]=0 end;return out
 end
