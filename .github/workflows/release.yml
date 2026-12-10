@@ -72,8 +72,10 @@ jobs:
           mkdir -p dist
           zip -r "dist/EPUGuild-${VERSION}.zip" EPUGuild
           python tools/check_addon_zip.py "dist/EPUGuild-${VERSION}.zip" "${VERSION}"
-          zip -r "dist/epu-discord-${VERSION}.zip" epu-discord -x "epu-discord/config.json" "epu-discord/state.json" "epu-discord/items.*" "*/__pycache__/*" "*.pyc"
-          (cd updater && zip -r "../dist/EPU-Updater-${VERSION}.zip" .)
+          python tools/source_package.py build --component bot --archive "dist/epu-discord-${VERSION}.zip" --version "$VERSION"
+          python tools/source_package.py check --component bot --archive "dist/epu-discord-${VERSION}.zip" --version "$VERSION"
+          python tools/source_package.py build --component updater --archive "dist/EPU-Updater-${VERSION}.zip" --version "$VERSION"
+          python tools/source_package.py check --component updater --archive "dist/EPU-Updater-${VERSION}.zip" --version "$VERSION"
           cat > dist/release.json <<JSON
           {"releases":[{"name":"EPU Guild Tools","version":"${VERSION}","filename":"EPUGuild-${VERSION}.zip","nolib":false,
             "metadata":[{"flavor":"forever","interface":16001}]}]}

@@ -271,7 +271,8 @@ def helper_cycle(config,local):
     other=[e for e in existing if isinstance(e,dict) and e.get('id') not in owned]
     stage=[dict(e,bridge=True,bridgeIssued=feed['issued']) for e in entries
            if (e['kind'] not in EVENT_MODULES or e['kind'] in capabilities) and (officer or e['kind'] not in OFFICER_KINDS)] if payload.get('enabled') else []
-    core.write_inbox_files(config['wow_path'],other+stage,seen_at=local.get('drop_seen',0))
+    metadata=import_evidence.timeline_metadata(payload,local,config,time.time())
+    core.write_inbox_files(config['wow_path'],other+stage,seen_at=local.get('drop_seen',0),import_evidence=metadata)
     local['owned_ids']=[e['id'] for e in stage];local['feed_sequence']=feed['sequence']
     if not payload.get('enabled'):return 'Helper access disabled by the organiser.'
     paths=core.find_saved_variables(config['wow_path'])

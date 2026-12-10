@@ -4,7 +4,7 @@ A guild helper for **E Pluribus Unum** on WoW: Forever. It covers the time befor
 
 ## Install
 
-For the current stable download, exact folder layout and helper setup, use the [install/support guide](../docs/install-and-support.md). Stable is **0.43.3** as checked 2026-12-10; this checkout's **0.44.0** is an unreleased candidate with live checks pending.
+For the current stable download, exact folder layout and helper setup, use the [install/support guide](https://github.com/Donaga/epu-guild-tools/blob/main/docs/install-and-support.md). Stable is **0.43.3** as checked 2026-12-10; this checkout's **0.44.0** is an unreleased candidate with live checks pending.
 
 **Recommended:** install it with the CurseForge app from https://www.curseforge.com/wow/addons/epu-guild-tools (click **Install**, pick your Forever install). The app keeps it updated. WowUp (Install from URL with the GitHub link) and the EPU updater work too; use just one.
 
@@ -17,7 +17,7 @@ Everyone in the guild should install it. The more members who have it, the more 
 
 ## Historical migration note: 0.10
 
-This is retained for old installations. Current Discord linking/setup is described in the [companion guide](../epu-discord/README.md#linking-and-classrank-roles-023) and the [current support guide](../docs/install-and-support.md).
+This is retained for old installations. Current Discord linking/setup is described in the [companion guide](https://github.com/Donaga/epu-guild-tools/blob/main/epu-discord/README.md#linking-and-classrank-roles-023) and the [current support guide](https://github.com/Donaga/epu-guild-tools/blob/main/docs/install-and-support.md).
 
 Update the addon for everyone and update the Discord companion on the officer PC together, then `/reload` and `/epu sync`. Log onto each alt once to confirm its main/alt relationship. Unverified claims from older clients are no longer used as proof of ownership. Existing Discord links need `/link` followed by officer approval using `/approve_link user: character:`; each character is verified separately.
 
@@ -32,7 +32,7 @@ Participating guildmates need the updated addon; no companion migration is requi
 ### Casual event calendar
 
 Any member can create an event up to 28 days ahead, with a meeting place, note,
-planned group size and duration of 15–480 minutes. Enter **Local start** as
+planned group size and duration of 15â€“480 minutes. Enter **Local start** as
 `YYYY-MM-DD HH:MM` in your computer's local timezone. The preview and event
 show local and server times for the same stored instant. Server display uses
 the realm's **current** timezone offset; check it again across daylight saving
@@ -54,7 +54,7 @@ automatic group invites or public guild-chat messages are sent.
 
 When a guildmate in your zone (and not on another layer) has a quest you have, you both get one **Same quest nearby** notification, once per guildmate and quest, after combat if you're fighting. It follows your notification settings.
 
-Sharing is **on by default**: EPU sends which quests are in your log (up to 25, not ones ready to turn in) and your zone to online guildmates. It is kept only in memory, expires after five minutes, and is never saved in guild data or sent to Discord. Turn it off under **Quests → Sharing**. Showing your objective progress (for example 3/8) is optional, per quest, up to eight quests. Exact quest IDs are matched; phases and quest-chain steps can still differ.
+Sharing is **on by default**: EPU sends which quests are in your log (up to 25, not ones ready to turn in) and your zone to online guildmates. It is kept only in memory, expires after five minutes, and is never saved in guild data or sent to Discord. Turn it off under **Quests â†’ Sharing**. Showing your objective progress (for example 3/8) is optional, per quest, up to eight quests. Exact quest IDs are matched; phases and quest-chain steps can still differ.
 
 ### Returning-player catch-up
 
@@ -73,7 +73,7 @@ crafting, news, milestones, followed projects/activities/events, event reminders
 and the returning-player hint. Global Off/Digest takes precedence over category
 settings. Quiet hours use local `HH:MM`, support midnight crossings, and send
 notices to the digest without pop-ups or sound. Both fields blank disables quiet
-hours. Sound can be muted separately; reminder lead time is 5–120 minutes.
+hours. Sound can be muted separately; reminder lead time is 5â€“120 minutes.
 
 Use **Follow updates** and **Mute post** in request, project, activity and event
 details; news supports per-post muting. Followed/muted items can be managed from
@@ -95,7 +95,7 @@ uses an activity's suggested level range, or helpers within five levels.
 These filters do not apply to starter-kit templates.
 
 - **Quest / elite help:** post what you need, the zone, a suggested level range,
-  planned group size and a lifetime of 15–240 minutes. Edit your open post or
+  planned group size and a lifetime of 15â€“240 minutes. Edit your open post or
   close it when finished. Officers can also close a post.
 - **Dungeon groups:** post a dungeon and any preferences. Choose your role and
   respond **I'm ready** or **Tentative**, add a note, or **Withdraw**. Ready and
@@ -143,11 +143,11 @@ The sidebar has three blocks: **Home, Groups, Guildmates** (playing together), *
 - **Guildmates** is a table: name, level (green within 5 of yours), zone, layer, group status, EPU and role. **Show** picks Online, Everyone, Near my level, Looking for a partner or On my layer. **I want a partner** flags you as looking for a leveling partner in everyone's list and on your tooltip until you turn it off or log out. **Right-click** a guildmate (here, on a name in chat, on a conversation or on a map pin) for a menu like WoW's own chat menu: whether they're online, whisper, invite, add friend, ignore, who, copy name, set a waypoint to them (when they share their location), ask to join their layer, and **More WoW options** for the game's own menu.
 - The floating **Events bubble** has a small **Groups** button: click to find a group, right-click to start one.
 
-Shortcuts: `/epu groups`, `/epu lfg` to start a group, and `/epu who` for guildmates online. Key bindings for opening the addon, Groups, Create a group and Guildmates are under **Options → Keybindings → AddOns** (restart WoW once after updating to 0.27 so they appear).
+Shortcuts: `/epu groups`, `/epu lfg` to start a group, and `/epu who` for guildmates online. Key bindings for opening the addon, Groups, Create a group and Guildmates are under **Options â†’ Keybindings â†’ AddOns** (restart WoW once after updating to 0.27 so they appear).
 
 ## Bank managers (0.27.2+)
 
-Officers are ranks 0–1 (change under Officer → Officer ranks) plus any rank with "Bank" in its name, and have every tool. **Bank managers** are a second, bank-only level that officers choose once for the whole guild under **Officer → Bank managers**, by rank or by character (linked alts are added too). Bank managers can publish bank contents, edit needs, approve and mail requests, record donations, and other members sync from them as verified. They can't post announcements, write member notes, manage other people's events, use the Officer tab or add other bank managers.
+Officers are ranks 0â€“1 (change under Officer â†’ Officer ranks) plus any rank with "Bank" in its name, and have every tool. **Bank managers** are a second, bank-only level that officers choose once for the whole guild under **Officer â†’ Bank managers**, by rank or by character (linked alts are added too). Bank managers can publish bank contents, edit needs, approve and mail requests, record donations, and other members sync from them as verified. They can't post announcements, write member notes, manage other people's events, use the Officer tab or add other bank managers.
 
 ## Chat (0.27.1+, a messenger page since 0.27.3)
 
@@ -155,7 +155,7 @@ WoW clears chat on every /reload. EPU saves your **whispers** (in and out) on yo
 
 ## STV pages (0.25+)
 
-Questing in Stranglethorn? On the **Bank** page, open the **STV pages** tab. It lists the 15 Green Hills of Stranglethorn pages by chapter (I: 1, 4, 6, 8 · II: 10, 11, 14, 16 · III: 18, 20, 21, 24 · IV: 25, 26, 27). For each page you see:
+Questing in Stranglethorn? On the **Bank** page, open the **STV pages** tab. It lists the 15 Green Hills of Stranglethorn pages by chapter (I: 1, 4, 6, 8 Â· II: 10, 11, 14, 16 Â· III: 18, 20, 21, 24 Â· IV: 25, 26, 27). For each page you see:
 - how many the bank has, and which bank character holds them
 - whether you already carry it
 - how many are already requested
@@ -217,7 +217,7 @@ A guild-bank snapshot is published only after every tab is accessible and has re
 
 ## One-time setup (officers)
 - **Bank alt:** log onto the bank character and type `/epu bankalt on`, then open its bank once. Give the bank alt a guild rank with "Bank" in its name (e.g. *Bank*), or an officer rank. Otherwise other members' addons ignore its updates.
-- **Trust:** by default ranks 0–1 (GM + officers) are trusted. If officers sit at rank 2, type `/epu officerrank 2`. Each player sets this locally, so it's easiest to keep officers at rank 0–1.
+- **Trust:** by default ranks 0â€“1 (GM + officers) are trusted. If officers sit at rank 2, type `/epu officerrank 2`. Each player sets this locally, so it's easiest to keep officers at rank 0â€“1.
 
 ## The window
 Open it with `/epu` or the minimap bag. It has a sidebar on the left with counts on each section: red for low-stock needs, gold for requests waiting on an officer. The search box at the top filters whatever section you're in. Drag the bottom-right corner to resize; `/epu scale 0.9` makes everything smaller and `/epu resetwindow` puts it back.

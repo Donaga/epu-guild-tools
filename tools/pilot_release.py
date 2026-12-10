@@ -14,10 +14,11 @@ import subprocess
 import sys
 
 from check_pilot_promotion import expected_names, inventory
+from pilot_gate_profiles import REQUIRED_CHECKS, profile_binding, validate_binding
 
 REPO = 'Donaga/epu-guild-tools'
 MANIFEST = 'pilot-manifest.json'
-LIVE_CHECKS = ('A01', 'A02', 'A03', 'B01', 'B03', 'C01', 'E01', 'rollback')
+LIVE_CHECKS = REQUIRED_CHECKS  # Compatibility for fixture authors; enforcement uses the bound profile.
 
 
 def require(ok, message):
@@ -69,6 +70,8 @@ def without_ids(rows):
 
 def validate_evidence(evidence, manifest, manifest_record):
     require(isinstance(evidence, dict), 'Invalid E06 evidence')
+    required_checks = validate_binding(manifest['tag'], manifest.get('gate_profile'))
+    require(evidence.get('gate_profile') == manifest['gate_profile'], 'Evidence gate profile differs')
     # This is a reviewed human record, never an inferred/simulated live pass.
     require(evidence.get('schema') == 1 and evidence.get('simulation') is False
             and evidence.get('tag') == manifest['tag']
@@ -81,11 +84,18 @@ def validate_evidence(evidence, manifest, manifest_record):
     recorded = dt.datetime.fromisoformat(evidence.get('recorded_at', ''))
     require(recorded.tzinfo is not None and recorded <= dt.datetime.now(dt.timezone.utc), 'Invalid evidence time')
     checks = evidence.get('live_checks')
-    require(isinstance(checks, dict) and all(checks.get(k) == 'PASS' for k in LIVE_CHECKS), 'E06 live checks must all PASS')
+    require(isinstance(checks, dict) and set(checks) == set(required_checks)
+            and all(checks.get(k) == 'PASS' for k in required_checks), 'Required scoped live checks must all PASS')
+    reviews = evidence.get('review_checks')
+    required_reviews = manifest['gate_profile']['required_reviews']
+    require(isinstance(reviews, dict) and set(reviews) == set(required_reviews)
+            and all(reviews.get(k) == 'REVIEWED' for k in required_reviews), 'Documentary reviews must be recorded separately')
+    require(evidence.get('excluded_scopes') == manifest['gate_profile']['excluded_scopes'], 'Excluded or blocked scope must remain explicit')
 
 
 def attach(api, tag, source, directory):
     version(tag)
+    gate_profile = profile_binding(tag, verify_inventory=True)
     require(re.fullmatch(r'[0-9a-f]{40}', source), 'Invalid source commit')
     require(api.commit(tag) == source, 'Tag source moved')
     before = api.release(tag)
@@ -98,7 +108,7 @@ def attach(api, tag, source, directory):
     require(release['id'] == before['id'] and api.commit(tag) == source, 'Release identity changed')
     remote = records(release, tag)
     require(without_ids(remote) == local, 'Uploaded bytes differ from built bytes')
-    manifest = dict(schema=1, tag=tag, source_commit=source, release_id=release['id'], assets=remote)
+    manifest = dict(schema=1, tag=tag, source_commit=source, release_id=release['id'], assets=remote, gate_profile=gate_profile)
     path = Path(directory).parent / MANIFEST
     with path.open('xb') as stream:
         stream.write((json.dumps(manifest, sort_keys=True, indent=2)+'\n').encode())
@@ -206,6 +216,7 @@ def main():
         if args.operation == 'preflight':
             event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
             published_pilot(event['release'], args.tag)
+            profile_binding(args.tag, verify_inventory=True)
             source_version(Path('EPUGuild/EPUGuild.toc').read_text(), args.tag, args.source)
             require(subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip() == args.source, 'Checkout source differs')
         else:

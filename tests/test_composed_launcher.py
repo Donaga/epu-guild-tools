@@ -18,7 +18,7 @@ A.ex("__ns.SetToolFavorite('profiles',true);__ns.SetToolFavorite('today',true)")
 check('new explicit tool IDs participate in bounded favorites',A.ev('__ns.IsToolFavorite("profiles") and __ns.IsToolFavorite("today")'))
 
 # Click real launcher controls; opening a review must not query optional APIs or send.
-A.ex("__beforeSends=#__out; __ns.RegisterOptionalAddonCapability=__ns.RegisterOptionalAddonCapability")
+A.ex("__beforeSends=#__out")
 for query, tool, window in [
     ('Walkthroughs','walkthrough','EPUGuildWalkthrough'),
     ('Plan a session','sessionplan','EPUGuildSessionPlan'),
@@ -28,6 +28,11 @@ for query, tool, window in [
     ('Training plan','training','EPUGuildTrainingPlanner'),
     ('My other inventory','inventory','EPUGuildPersonalInventory'),
     ('Personal sales','sales','EPUGuildPersonalSaleEvidence'),
+    ('Private sync timeline','timeline','EPUGuildSyncTimeline'),
+    ('Reusable kits','kits','EPUGuildKitBuilder'),
+    ('My kit progress','kitprogress','EPUGuildKitTracking'),
+    ('Restock targets','restock','EPUGuildRestockTargets'),
+    ('Route exchange','routexchange','EPUGuildRouteExchange'),
 ]:
     check(tool+' is discoverable through actual launcher',A.ev("__openTool("+repr(query)+","+repr(tool)+")"))
     check(tool+' opens its real review window',A.ev(window+' and '+window+':IsShown()'))

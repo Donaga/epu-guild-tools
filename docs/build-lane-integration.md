@@ -21,3 +21,21 @@ Expanded source `1684147aa5422d10bbb43e4106a49dfbf8db5895` includes C10/C12, imp
 Expanded combined run: **5,044 checks passed in 86 seconds, with test_readability.py failing one bounded font-update-count assertion**. Other actual readability control/graph checks passed. This is not a clean full-suite result; the readability owner is investigating the composed behavior. All native/live/provider/package gates remain NOT RUN.
 
 Root subsequently added actual launcher destinations for walkthroughs, session plans, polls, mentors, delivery queues, recipe wishes, training plans, other inventory, personal sales and sync save advice. **31 actual callback checks passed**; opening the tools sent no guild messages in the fixture. Remaining batches continue; see the refreshed full-roadmap ledger.
+
+## Corrected expanded composition
+
+Source `000d9079c92479e8bcc859ed8a3b8d7f8fbc755c` passed **all 5,283 checks in 91 seconds**. The initial readability failure was an invalid total-count assertion over a weak-key registry: garbage collection can shrink the registry between clicks. The corrected test verifies exact per-click writes, no duplicate writes, a warmed bound and forbidden recursive traversal; no runtime font behavior was changed by that correction. The later queue fixture failure supplied an old unbound competing-claim envelope; updating the fixture to the mandatory guild field restored all 44 real queue checks. Cross-guild malformed claims remain rejected.
+
+This source also includes exact protocol replay/consent fixes, private signed importer observation receipts, actual organizer fleet CLI, activity character/context protections, and B10 reviewed pending-kit batches. No physical completion or live acceptance is inferred. B10 partial-mail/in-transit interaction remains under a separately reproduced fix, so a green test run at this source is not a claim that all boundary cases or all roadmap work are complete.
+
+Subsequently integrated green B12 restock proposals and explicit D10 private route-save confirmation. Their actual consumers are checked separately and will be included in the next whole-composition run. Restock delivery history is a retained proxy, not measured consumption. Third-party Routes support remains blocked; EPU-owned private route import does not establish that external contract.
+
+## Private timeline and publication-source review
+
+Integrated exact green timeline source47e6c32: current-character loaded importer outcomes, helper-reported submission and bot observation remain separate; loaded Lua metadata is not independently signature-verified and never claims physical completion. Future observation schema is preserved without blocking original imports. Twenty-seven actual timeline/scope controls pass in composition. The unpublished draft profile explicitly adds only `EPUGuild/SyncTimeline.lua` and `EPUGuild/SyncTimelineUI.lua`, matching this reviewed E02 scope. No existing published profile/manifest is changed.
+
+Integrated green source packaging fixes37372a4/c7755cd/40594c7 and allowlist workflow consumer9aa5eb4. Bot/updater source ZIPs now use explicit build+check calls; helper-source audit is not an executable release asset. Candidate source has exact-artifact versioned live requirements; no workflow was dispatched or release evidence fabricated. Native-client/provider/packaged acceptance remains NOT RUN.
+
+## Explicit imported-route navigation
+
+Integrated green192 branch through7ef4922c. Twenty-four composed actual navigation checks pass; a player explicitly starts a saved reviewed private route after fresh map/client/skill/requirement checks. Existing route/session stop, skip/rejoin and same-map avoids remain in use; points are not published or copied into provider/guild catalogues. The draft profile explicitly includes `GatheringRouteEligibility.lua` and expands D10 manual acceptance to the new start/stop/avoid scope. This is EPU-owned transfer, not the unsupported third-party Routes adapter or live terrain/node safety proof.

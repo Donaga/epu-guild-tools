@@ -1,6 +1,7 @@
 local ADDON,ns=...
 local page=1
 local function Open() ns.UI:Show();ns.UI:OpenDetails('mentors','all') end
+ns.OpenMentorMatching=Open
 local function Form() ns.UI:OpenDetails('mentorprofile','own') end
 local function LabelClass(value) return value and ((LOCALIZED_CLASS_NAMES_MALE or {})[value] or value) or 'Unspecified' end
 local fill=ns.FillCommunityDetails
@@ -76,7 +77,7 @@ ns.FillCommunityDetails=function(kind,key,det)
     det:Section('Your private hidden suggestions')
     for i=1,math.min(20,#muted) do local row=muted[i];local who,untilAt=row.who,row.untilAt
       det:Text(who..' hidden until '..date('%m-%d %H:%M',untilAt)..' local.')
-      det:Buttons({{'Unhide '..who,function() if ns.UnmuteMentor(who,untilAt) then Open() end end}})
+      det:Buttons({{'Unhide '..who,function() if ns.UnmuteMentor(who,untilAt,context) then Open() end end}})
     end
   end
   return true

@@ -85,6 +85,8 @@ GuildMap.lua
 LFGList.lua
 WorkflowTools.lua
 BankLedger.lua
+RestockTargets.lua
+RestockTargetsUI.lua
 EventPreparation.lua
 ProfileSettings.lua
 NoticeRoutingUI.lua
@@ -110,10 +112,14 @@ TrainingPlannerUI.lua
 RecipeWishlist.lua
 RecipeWishlistUI.lua
 PersonalSaleEvidence.lua
+ActivityReviewUI.lua
+GatheringRouteEligibility.lua
+RouteExchange.lua
+RouteExchangeUI.lua
 ReviewedRequests.lua
 KitBuilder.lua
 KitBuilderUI.lua
-RestockTargets.lua
-RestockTargetsUI.lua
+SyncTimeline.lua
+SyncTimelineUI.lua
 SupplyContracts.lua
 SupplyContractsUI.lua

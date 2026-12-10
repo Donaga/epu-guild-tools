@@ -35,7 +35,7 @@ One explicitly selected kit/recipient is included. Already-created active kit re
 - New standalone fixtures: 42 checks, including actual slash/window handlers, edits, Apply/Reject, stale/conflict/replay, malformed/duplicate/reopened/future history, expiry, trust/character changes, unavailable kit hook and bounded controls.
 - Actual B10 consumer fixture: 12 checks against the current `roadmap-kit-builder` module files using `EPU_KIT_SOURCE`. It exercises real preview, disposable pending-batch creation, launched-kit deduplication, unknown remote inventory, changed bags/template and actual B12 UI. The final consumer check passed against clean B10 commit `59efbc9c36c8ed117108fd3ce3da18a4b2642459`; no success is claimed for live or unmerged production integration.
 - `tests/test_restock_kits.py` runs automatically once B10 is integrated. On this base it explicitly skips without `EPU_KIT_SOURCE`; absence is not counted as a pass.
-- Full standalone suite: **4,505 checks passed in 126 seconds**. Guide catalog `--check` passed. `git diff --check` passed. Actual B10 integration: **12 checks passed** separately (not counted in 4,505).
+- Full standalone suite: **4,505 checks passed in 91 seconds**. Guide catalog `--check` passed. `git diff --check` passed. Actual B10 integration: **12 checks passed** separately (not counted in 4,505).
 - Live UI/layout, real officer policy sync, actual bank/inventory, multi-client and live kit flows: **NOT RUN**. No release/deployment approval implied. A future authenticated consumption-history contract is required before claiming actual-consumption-based recommendations.
 
 Root launcher hook: {"Restock targets","Review private stock proposals from retained history and one upcoming kit","restock"}. No shared navigation source was edited.
@@ -43,8 +43,9 @@ Root launcher hook: {"Restock targets","Review private stock proposals from reta
 
 ## Published handoff
 
-Draft PR: https://github.com/Donaga/epu-guild-tools/pull/185 (base `feat/roadmap-integration`). Exact tested source commit: `8bc48936773fd01538d4a02fb12172949130ad73`. The following documentation-only commit records this handoff; no source/test changes after validation. B10 source dependency used for actual consumer tests: `59efbc9c36c8ed117108fd3ce3da18a4b2642459`, clean checkout.
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/185 (base `feat/roadmap-integration`). Exact final tested source/load-order commit: `b8450e9471c3f7aa4ffdcb54f008c3a250e9cae1`. The following documentation-only commit records this handoff; no source/test changes after validation. B10 source dependency used for actual consumer tests: `59efbc9c36c8ed117108fd3ce3da18a4b2642459`, clean checkout.
 
-Commands: `python tests/run_all.py`; `python tools/build_guide_catalog.py --check`; and `EPU_KIT_SOURCE=<B10 checkout>/EPUGuild python tests/run_all.py restock_kits`. The environment override only loads the public addon source into disposable Lua fixtures. Root integration should retain both TOC entries and run the actual B10 fixture without that override. Shared TOC append conflicts, if present as integration moves, require retaining each lane's new module entries; no shared UI patch is required.
+Commands: `python tests/run_all.py`; `python tools/build_guide_catalog.py --check`; and `EPU_KIT_SOURCE=<B10 checkout>/EPUGuild python tests/run_all.py restock_kits`. The environment override only loads the public addon source into disposable Lua fixtures. Root integration should retain both TOC entries and run the actual B10 fixture without that override. The two B12 TOC entries load immediately after BankLedger.lua, avoiding the moving shared append point. A read-only merge-tree check against current integration shows no conflict markers; no shared UI patch is required.
 
-CI is pending at publication. No merge/release/deployment performed. Live gates remain **NOT RUN**.
+Initial published documentation head `352bdc3434408bda2d123e8e9ed8e7c2250ddf3d` passed push CI (run 48586689111). Final load-order head passed the full local suite; final push/PR CI is pending publication. No merge/release/deployment performed. Live gates remain **NOT RUN**.
+

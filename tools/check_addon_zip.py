@@ -14,6 +14,7 @@ import collections
 import posixpath
 import re
 import sys
+import stat
 import zipfile
 
 ADDON = "EPUGuild"
@@ -29,7 +30,23 @@ def inbox_is_stub(text: str) -> bool:
 def problems(zip_path: str, version: str) -> tuple[list[str], list[str]]:
     errors = []
     with zipfile.ZipFile(zip_path) as z:
-        names = [n for n in z.namelist() if not n.endswith("/")]
+        entries=z.infolist()
+        all_names=[entry.filename for entry in entries]
+        if len(all_names)!=len(set(name.casefold() for name in all_names)):
+            errors.append('duplicate/case-colliding ZIP members are not allowed')
+        reserved=re.compile(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',re.I)
+        for entry in entries:
+            name=entry.filename
+            raw=entry.orig_filename
+            parts=(raw[:-1] if raw.endswith('/') else raw).split('/')
+            if not parts or any(not part or part in ('.','..') or part.endswith((' ','.'))
+                or reserved.fullmatch(part.split('.',1)[0]) or re.search(r'[<>:"\\|?*\x00-\x1f]',part) for part in parts):
+                errors.append(f'{name}: unsafe Windows ZIP path')
+            mode=(entry.external_attr>>16)&0xffff
+            allowed=(0,stat.S_IFDIR) if entry.is_dir() else (0,stat.S_IFREG)
+            if stat.S_IFMT(mode) not in allowed:
+                errors.append(f'{name}: linked/special ZIP member')
+        names = [n for n in all_names if not n.endswith("/")]
         files = set(names)
         for n in names:
             top = n.split("/", 1)[0]

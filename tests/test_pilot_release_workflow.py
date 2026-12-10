@@ -82,13 +82,41 @@ with tempfile.TemporaryDirectory(prefix='epu-promotion-') as temporary:
     check('matching numeric tag and source version accepted', release.source_version('## Version: 0.44.0\n',TAG,SHA) is None)
     manifest_record=next(r for r in release.records(api.meta,TAG,True) if r['name']==release.MANIFEST)
     evidence=dict(schema=1,simulation=False,tag=TAG,source_commit=SHA,release_id=77,
-        assets=manifest['assets'],manifest_sha256=manifest_record['sha256'],reviewed_by='fixture only',
+        assets=manifest['assets'],gate_profile=manifest['gate_profile'],
+        review_checks={key:'REVIEWED' for key in manifest['gate_profile']['required_reviews']},excluded_scopes=manifest['gate_profile']['excluded_scopes'],manifest_sha256=manifest_record['sha256'],reviewed_by='fixture only',
         evidence_reference='synthetic fixture, not actual live evidence',recorded_at='2026-01-01T00:00:00+00:00',
         live_checks={key:'PASS' for key in release.LIVE_CHECKS})
     for index, change in enumerate([{'simulation':True},{'live_checks':{}},{'source_commit':'b'*40},
                                     {'manifest_sha256':'0'*64},{'reviewed_by':''},{'recorded_at':'2999-01-01T00:00:00+00:00'}]):
         altered=dict(evidence,**change)
         check('invalid or missing E06 evidence blocks mutation '+str(index), rejects(lambda:release.promote(api,TAG,altered,root/f'bad-{index}')) and not api.promotions)
+    foundation_only = dict(evidence, live_checks={key:'PASS' for key in ('A01','A02','A03','B01','B03','C01','E01','rollback')})
+    check('foundation-only live evidence cannot promote full roadmap candidate', rejects(lambda:release.promote(api,TAG,foundation_only,root/'foundation-only')) and not api.promotions)
+    for key in ('B10', 'E02', 'adapters.exact-versions', 'protocol.mixed-clients', 'ui.large-font', 'calendar.native', 'mail.unsent-drafts', 'helper.provider-roundtrip', 'helper.packaged-startup'):
+        incomplete=copy.deepcopy(evidence);incomplete['live_checks'][key]='NOT RUN'
+        check('required final candidate gate blocks promotion '+key, rejects(lambda:release.promote(api,TAG,incomplete,root/('missing-'+key))) and not api.promotions)
+    for label, change in [('missing-review', {'review_checks':{}}), ('review-as-live', {'review_checks':{'E12':'PASS'}}), ('hidden-exclusion', {'excluded_scopes':{}})]:
+        incomplete=dict(evidence,**change)
+        check('review and blocked scope cannot be guessed '+label, rejects(lambda:release.promote(api,TAG,incomplete,root/label)) and not api.promotions)
+    claimed_live=copy.deepcopy(evidence);claimed_live['live_checks']['C09']='PASS'
+    check('unsupported adapter cannot be presented as a live pass', rejects(lambda:release.promote(api,TAG,claimed_live,root/'unsupported-pass')) and not api.promotions)
+    no_binding=copy.deepcopy(evidence);no_binding.pop('gate_profile')
+    check('legacy evidence without profile binding fails closed', rejects(lambda:release.promote(api,TAG,no_binding,root/'no-binding')) and not api.promotions)
+    for label, altered in [('unknown',dict(manifest['gate_profile'],id='unknown-v9')), ('reduced',dict(manifest['gate_profile'],required_checks=['A01'])), ('changed-hash',dict(manifest['gate_profile'],sha256='0'*64))]:
+        changed=copy.deepcopy(api);packet=copy.deepcopy(manifest);packet['gate_profile']=altered
+        raw=json.dumps(packet).encode();changed.blobs[release.MANIFEST]=raw
+        for asset in changed.meta['assets']:
+            if asset['name']==release.MANIFEST:asset.update(size=len(raw),digest='sha256:'+hashlib.sha256(raw).hexdigest())
+        claimed=copy.deepcopy(evidence);claimed['gate_profile']=altered;claimed['manifest_sha256']=hashlib.sha256(raw).hexdigest()
+        check('matching forged manifest/evidence cannot downgrade profile '+label, rejects(lambda:release.promote(changed,TAG,claimed,root/label)) and not changed.promotions)
+    partial=FakeGitHub();original_upload=partial.upload
+    def interrupted_upload(tag, paths):
+        original_upload(tag,paths[:1])
+        raise OSError('synthetic interrupted attachment')
+    partial.upload=interrupted_upload
+    check('interrupted attachment leaves no installable manifest', rejects(lambda:release.attach(partial,TAG,SHA,assets)) and release.MANIFEST not in partial.blobs)
+    partial.upload=original_upload;before_partial=copy.deepcopy(partial.meta)
+    check('retry cannot overwrite or rebuild partially attached assets', rejects(lambda:release.attach(partial,TAG,SHA,assets)) and partial.meta==before_partial and len(partial.uploads)==1)
     tampered=copy.deepcopy(api)
     name=manifest['assets'][0]['name']
     tampered.blobs[name]=b'changed bytes'
