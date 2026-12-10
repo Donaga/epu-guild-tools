@@ -1,38 +1,40 @@
-# Independent verified craft-material consumer tests
+# Verified craft-material consumer tests and narrow B12 clarification
 
-Lane: `test/craft-material-consumers`, isolated `roadmap-restock-craft-contract/epu-guild-tools`. Initial base: root integration `efa9a09690870972c7e2116c7cf7c74e247c6ff6`. Initial scope: one new regression file and this lane document. Root subsequently authorized the narrow RestockTargets.lua / RestockTargetsUI.lua correction described below; all other runtime and existing test files remain untouched.
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/205, stacked on producer PR #203 (`fix/verified-craft-materials`). Branch: `test/craft-material-consumers`; isolated worktree: `roadmap-restock-craft-contract/epu-guild-tools`.
 
-## Producer contract to verify at its clean final commit
+## Exact committed evidence
 
-The draft producer in `fix/verified-craft-materials` exposes `ObserveCraftOutput`, `RecipeOutputEvidence(key,crafter)` and `CraftMaterialPlan(request)`. Evidence is paired within a character/profession/guild scan with matching timestamp, fixed output and reagent map. `BankRequestStock` returns an uncertainty list, `BankItemLedger` exposes unknown material demand and reconciliation, and existing B10/B12 consumers must not allocate/apply against unresolved demand. These names describe inspected work in progress; they are not evidence that the final producer has been committed or validated.
+- Final producer: `dbb8cd2963eca0af6ca7d94e4e703f6fdd70f45b`, observed clean in the producer checkout. This includes the material implementation, root integration and final malformed-source guards.
+- Exact tested candidate: `f99d8bb8832d5e4256f7b75dd1814ddb9c5dd202`, based directly on that committed producer. The following documentation-only commit changes no runtime/test source.
+- Focused two-file B12 commit: `7a240793401aa5094e0ff4dc723fa50a6098e9ed`. This is the same patch as the earlier local handoff `be938faf60ea298c1ee3efff5fa981b2fe84e558`, rebased onto the final producer. Do not apply both.
+- `python tests/run_all.py craft_material`: **254 checks passed** (148 independent consumer, 29 context, 5 performance, 72 producer material checks).
+- `python tests/run_all.py restock`: **64 checks passed** (20 kit consumer, 44 restock checks).
+- `python tools/build_guide_catalog.py --check`: passed. `git diff --check`: passed.
 
-## Independent cases
+These are the bounded checks actually run by this lane on the exact final producer, not an attribution of the producer's previous full-suite count. Earlier exploratory copies/results are superseded by this committed-source rerun. CI is pending publication of the final documentation head.
 
-- Five requested output items, observed fixed yield four, paired reagents three cloth and two thread: two fresh crafts, six cloth and four thread. Conflicting global mats/market quantities must not substitute for the paired scan.
-- One/two/four output units already delivered: recalculate ceiling from remaining output, never subtract historical supplied materials or infer actual consumption. Check both ledger deductions and kit free stock; stale restock previews cannot apply.
-- Include a real pending bank request and upcoming material kit: outstanding demand is subtracted once, and B12 uses ledger plus additional kit missing quantity without counting craft output as delivery-history consumption.
-- Same output in another profession with conflicting reagents or yield: unknown, even when global mats/market data offers a convenient value. Matching paired evidence may agree without being market proof.
-- Legacy/no proof, omitted recipe proof, variable yield, malformed/incomplete scan, wrong character/profession/guild binding and stale scan timestamp: no exact material plan. Free-stock uncertainty is explicit; B10 allocates zero; B12 cannot apply an apparently exact policy.
-- Actual UI presentation keeps unknown material demand visible. Read-only planning and refused actions do not alter guild data, private plans, inventory or outbound messages. No successful policy Apply, request Commit, inventory move or Send is exercised.
+## Independent consumer contract
 
-## Execution gate
+The new `tests/test_craft_material_consumers.py` loads the real addon modules and uses synthetic public data only. Known fixtures call `ObserveCraftOutput` and `AddPublishedOutputEvidence`; the client context comes through a controlled GetBuildInfo API installed before addon initialization. The exported source context, proof context and current API observation must agree.
 
-Root subsequently authorized exploratory assertions against an isolated copy of the public working sources. Final validation still requires the producer's clean committed API and exact hash. Rebase this unpublished test-only branch onto that hash, rerun the fixture there and record the final producer/test heads before opening the focused draft PR. Live client and private-data checks remain **NOT RUN**.
+Five requested output items with observed fixed yield four require two fresh crafts, six units of the paired three-unit reagent and four units of the paired two-unit reagent. Global mats and market mq are deliberately contradictory and do not influence this calculation. Partial output delivery changes the ceiling from the remaining output quantity. Existing output, supplied materials and actual consumption are not inferred.
 
-## Exploratory evidence — not final producer validation
+Real B06 ledgers combine craft-material and direct-request deductions once. Real B10 material kits subtract recipient carried/outstanding quantities once. B12 adds only the selected kit's additional missing demand to its existing ledger/history formula. Craft output never becomes material-consumption history, and changed partial output invalidates a captured proposal.
 
-Added `tests/test_craft_material_consumers.py`: **121 checks passed** against a frozen temporary copy of the producer's public EPUGuild directory and its simcore/stubs fixture helpers. No producer checkout files were changed. No private configuration was read/copied. Snapshot was taken while producer HEAD was `6c977c2d4b8a5cd8faff461324713104d0c92438` with uncommitted changes; this HEAD does **not** describe the tested runtime bytes.
+Legacy/omitted/variable/incomplete proof, wrong guild/character/profession binding, stale scan timestamp, unconfirmed source, absent/failing GetBuildInfo, mismatched build/interface/project and conflicting same-output profession evidence remain unknown through every consumer. Bank stock exposes uncertainty, kits allocate zero and restock Apply refuses. Agreeing paired evidence across professions can remain exact without treating market aggregates as proof.
 
-Snapshot SHA256 manifest: `E10EBF96E3FF292F881AE37F3A053466A2A356355D6DB3B8E3F0C1E6BCD54AD5`. Snapshot CraftMaterials.lua SHA256: `08622F21A2EEF1926E17661AF8F483A25C97FCD55071FCE9ED650AC1AB11F26D`. The new fixture was copied into that isolated test directory and run using the existing Lua 5.1/lupa test interpreter. Final source-commit evidence remains pending.
-
-Known-path fixtures call the actual observation and publication-evidence builders, with client context obtained through a synthetic `GetBuildInfo` API before addon initialization. They verify the exported source context matches the proof and live API context. Unknown-path fixtures also cover missing/failing GetBuildInfo, context omission and live build changes after export. Neither market `mq` nor global mats are accepted as proof. Refused actions and previews are checked against canonical guild/private/outbound/inventory snapshots; all remain unchanged.
-
-Concrete presentation concern for runtime owner: when approved craft demand is unknown, B12's summary still offers numeric minimum/target values from **known demand only** (in this fixture: 2 and 2), while a separate coverage line warns of one unknown craft-material list. Apply correctly refuses and the ledger is unreconciled. The test verifies both the warning and refusal; it does not claim that the numeric summary is a complete demand forecast. Consider explicitly labelling the numeric proposal as incomplete/unknown in the summary. This concern was subsequently corrected under explicit root authorization below.
+Canonical guild/private/outbound/inventory snapshots verify read-only previews and refused actions. The new fixture performs no successful policy Apply, request Commit, inventory move or Send. Actual UI handlers verify uncertainty warnings, labels and refusal behavior; these are simulated UI tests, not live-client validation.
 
 ## Authorized narrow B12 correction
 
-Focused runtime commit: `be938faf60ea298c1ee3efff5fa981b2fe84e558` (only RestockTargets.lua and RestockTargetsUI.lua). A report is partial when availabilityKnown is false or unknownMaterials is nonempty. Numeric baseline/formula and policy semantics remain; the summary labels a partial known-demand baseline and full target UNKNOWN. Confidence prioritizes the unresolved craft reason over retained-history confidence. Apply refuses with the reason and concrete rescan/refresh guidance. It neither clears nor overwrites user-entered values on refusal. Known-case presentation and behavior remain unchanged. No Data/BankLedger/bridge modifications or new approval flow.
+Root separately authorized changes only in RestockTargets.lua and RestockTargetsUI.lua after the independent fixture exposed a presentation issue. Numeric suggestions previously reflected known demand even when unresolved craft demand made the full target unknown.
 
-Validation: **148 exploratory consumer checks passed** using the same isolated producer snapshot overlaid only with these two B12 files. **64 existing integrated restock checks passed** on this lane's root-integration base. New checks verify the exact source reason, retained-history priority, unchanged numeric baseline, visible unknown-target labels, both edited values surviving refusal and unchanged known-case wording. No successful policy action or gameplay action was invoked.
+A report now marks the baseline partial when ledger.availabilityKnown is false or unknownMaterials is nonempty. Its numeric baseline and formula remain unchanged. The summary explicitly says **Partial known-demand baseline** and **Full target UNKNOWN**. Confidence gives the unresolved craft reason priority over retained delivery history. Apply returns that reason with concrete request-review/rescan/refresh guidance. Both edited quantity fields remain intact after refused actions. Known-case wording, formulas and existing policy behavior are preserved. There is no new approval flow or speculative material quantity.
 
-The producer remains uncommitted at this handoff. These passes are not final producer-commit evidence. Exact clean-producer rerun and a focused draft PR remain pending that external dependency.
+Only four files differ from the producer: these two authorized B12 runtime files, the new independent test file and this lane document. No Data, Bank, BankLedger, bridge, bot, shared UI/navigation or producer-owned files were edited.
+
+## Root composition and remaining gates
+
+Compose on the committed producer above and retain the new consumer fixture in normal discovery (`tests/run_all.py` already discovers it). No new TOC, schema, protocol or launcher hook is required. This PR remains draft. No merge/release/deployment was performed.
+
+Live-client layout, real source scans, remote policy sync, live inventory/mail and private data checks remain **NOT RUN**. The fixtures demonstrate offline contract behavior; they do not complete a live workflow.
