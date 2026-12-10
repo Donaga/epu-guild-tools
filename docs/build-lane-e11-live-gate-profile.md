@@ -28,3 +28,7 @@ E09 remains separate: PR134 remote head `9571e2fd093c051be3d1dff1a1fb2a20eb10e04
 
 Draft PR: https://github.com/Donaga/epu-guild-tools/pull/189. Initial publication head: ef828c132d24e6dc2b473e20cb555fa853e34c95. Follow-up commits recording publication do not change tested source.
 
+
+## Explicit draft scope refresh
+
+PR CI run48588447719 correctly rejected new source modules in its merge candidate. Reviewed root integration3a97830 adds KitBuilder/KitBuilderUI, RestockTargets/RestockTargetsUI and ReviewedRequests; their B10/B12 live requirements already exist in the bound profile. This commit explicitly includes those five module paths without waiving any gate. The v1 profile is still an unpublished draft; no existing pilot manifest is relabeled. No automatic inventory refresh is installed in CI.
