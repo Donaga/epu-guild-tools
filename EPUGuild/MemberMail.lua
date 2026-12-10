@@ -141,7 +141,7 @@ ns.On("MAIL_CLOSED",function() prepared=nil end)
 ns.On("MAIL_SEND_SUCCESS",function() prepared=nil end)
 
 function ns.BankFulfillmentQueue()
-  local queue = {ready={}, pull={}, restock={}, review={}}
+  local queue = {ready={}, pull={}, restock={}, review={}, unknown={}}
   local recipients = {}
   for id, request in pairs((ns.G() or {}).requests or {}) do
     if request.item and not request.crafter and ns.IsActiveRequest(request) then
@@ -160,14 +160,13 @@ function ns.BankFulfillmentQueue()
     for _, entry in ipairs(group.preview) do if entry.ready > 0 then ready = true; break end end
     local bankAvailable = false
     for _, row in ipairs(rows) do
-      local short = ns.RequestRestock(row.id)
-      group.short = group.short + short
-      if short < ns.Remaining(row.r) then bankAvailable = true end
+      local short,reason = ns.RequestRestock(row.id)
+      if short==nil then group.stockUnknown=reason;group.shortKnown=false else group.short=group.short+short;if short<ns.Remaining(row.r) then bankAvailable=true end end
     end
-    local category = ready and queue.ready or bankAvailable and queue.pull or queue.restock
+    local category = ready and queue.ready or group.stockUnknown and queue.unknown or bankAvailable and queue.pull or queue.restock
     category[#category+1] = group
   end
-  for _, groups in ipairs({queue.ready, queue.pull, queue.restock}) do
+  for _, groups in ipairs({queue.ready, queue.pull, queue.restock, queue.unknown}) do
     table.sort(groups, function(a,b) return a.who < b.who end)
   end
   table.sort(queue.review)

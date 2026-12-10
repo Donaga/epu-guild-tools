@@ -560,8 +560,8 @@ end
 function ns.ShoppingList()
   local g = ns.G()
   local rows = {}
-  if not g then return rows end
-  local demand = {}
+  if not g then return rows,{} end
+  local demand,unknown = {},{}
   local function slot(id)
     demand[id] = demand[id] or { need = 0, req = 0 }
     return demand[id]
@@ -570,10 +570,9 @@ function ns.ShoppingList()
   for _, r in pairs(g.requests) do
     if r.status == "approved" and ns.IsCraftRequest(r) then
       if r.mats == "bank" then      -- the bank supplies the materials
-        for _, m in ipairs(ns.MatsFor(r.key)) do
-          local d = slot(m.id)
-          d.req = d.req + m.n * ns.Remaining(r)
-        end
+        local plan=ns.CraftMaterialPlan(r)
+        if not plan.known and ns.Remaining(r)>0 then unknown[#unknown+1]={key=r.key,reason=plan.reason}
+        else for _,m in ipairs(plan.materials) do local d=slot(m.id);d.req=d.req+m.n end end
       end
     elseif r.status == "approved" and r.item then
       local d = slot(r.item)
@@ -583,13 +582,13 @@ function ns.ShoppingList()
   for id, d in pairs(demand) do
     local have = ns.BankCount(id)
     local buy = math.max(0, d.need + d.req - have)
-    if buy > 0 then rows[#rows + 1] = { id = id, need = d.need, req = d.req, have = have, buy = buy } end
+    if buy > 0 then rows[#rows + 1] = { id = id, need = d.need, req = d.req, have = have, buy = buy, uncertain = #unknown>0 } end
   end
   table.sort(rows, function(a, b)
     if a.buy ~= b.buy then return a.buy > b.buy end
     return a.id < b.id
   end)
-  return rows
+  return rows,unknown
 end
 
 ns.SHOPPING_LIST_NAME = "EPU Guild Bank"
@@ -605,7 +604,9 @@ function ns.ExportAuctionator()
       or "Auctionator's shopping-list API is unavailable or disabled for this session.")
   end
   local terms, missing = {}, 0
-  for _, r in ipairs(ns.ShoppingList()) do
+  local shopping,unknown=ns.ShoppingList()
+  if #(unknown or {})>0 then return ns.Print("Complete shopping export is blocked: approved craft ingredient quantities are unknown. Review requirements with the crafters; rescan missing/outdated sources, otherwise arrange inputs manually.") end
+  for _, r in ipairs(shopping) do
     local name = GetItemInfo(r.id)
     if name then
       local ok, term = ns.CallOptionalAddon("auctionator.search", ADDON, { searchString = name, isExact = true, quantity = r.buy })
@@ -941,10 +942,10 @@ end
 --   mats[key] = { itemID, count, itemID, count, ... }
 --   market[itemID] = { quantity, reagents, alts = { other recipes for the same item } },
 --   stats = { total, priced, variable, options, service }: why learned recipes are or are not in Market
-local function SaveRecipes(prof, rank, ids, names, spells, diff, mats, market, professionID, stats)
+local function SaveRecipes(prof, rank, ids, names, spells, diff, mats, market, professionID, stats, outputEvidence)
   if not prof or not ns.cdb then return end
   ns.cdb.recipes[prof] = { rank = rank, ids = ids, names = names, spells = spells, diff = diff, mats = mats,
-    market = market, professionID = professionID, stats = stats, t = ns.Now() }
+    market = market, professionID = professionID, stats = stats, outputEvidence = outputEvidence, outputClient=ns.CraftClientContext(), t = ns.Now() }
   ns.Debounce("publishRecipes", 2, function() ns.PublishRecipes() end)
   if ns.RefreshGatheringMarket then ns.RefreshGatheringMarket() end
 end
@@ -1018,24 +1019,29 @@ function ns.PublishRecipes(force)
       .. ":" .. (msig or "")
   end
   table.sort(sig)
-  local signature = table.concat(sig, "|")
   local cur = g.recipes[ns.me]
-  if not force and cur and ns.cdb.recipeSig == signature and now - (cur.t or 0) < REFRESH_AGE then return end
-  local changedRecipes = ns.cdb.recipeSig ~= signature
-  ns.cdb.recipeSig = signature
-  g.recipes[ns.me] = { t = ns.NextVersion(cur and cur.t), profs = profs }
-  -- Reagents are the same for everyone: only send ones the guild doesn't have yet (or that changed).
+  local record={t=ns.NextVersion(cur and cur.t),profs=profs}
   local newMats
-  for k, list in pairs(mats) do
-    local have = g.mats[k]
-    if not have or table.concat(have.r, ",") ~= table.concat(list, ",") then
-      g.mats[k] = { t = ns.NextVersion(have and have.t), r = list, by = ns.me }
-      newMats = newMats or {}
-      newMats[k] = g.mats[k]
+  for k,list in pairs(mats) do
+    local have=g.mats[k]
+    if not have or table.concat(have.r,",")~=table.concat(list,",") then
+      newMats=newMats or {};newMats[k]={t=ns.NextVersion(have and have.t),r=list,by=ns.me}
     end
   end
-  ns.recipeIndex = nil
-  ns.Send("D", { recipes = { [ns.me] = g.recipes[ns.me] }, mats = newMats })
+  local payload,separate,proofSignature,fits=ns.AddPublishedOutputEvidence(record,newMats)
+  local signature=table.concat(sig,"|").."|outputs:"..proofSignature
+  if not force and cur and ns.cdb.recipeSig==signature and now-(cur.t or 0)<REFRESH_AGE then return end
+  local changedRecipes=ns.cdb.recipeSig~=signature
+  ns.cdb.recipeSig=signature;g.recipes[ns.me]=record
+  for k,r in pairs(newMats or {}) do g.mats[k]=r end
+  ns.recipeIndex=nil
+  if fits then ns.Send("D",payload)
+  else ns.Print("The legacy profession record is too large to share; it remains local. No output proof is assumed delivered.") end
+  if separate then
+    for _,part in ipairs(ns.SplitDelta({mats=newMats})) do
+      if #("D"..ns.Serialize(part))<=262144 then ns.Send("D",part) else ns.Print("A material source record is too large to share; it remains local.") end
+    end
+  end
   if changedRecipes or newMats then ns.Changed() end
 end
 
@@ -1135,7 +1141,7 @@ end
 
 -- How many times the guild bank's stock could make this recipe (nil if reagents unknown)
 function ns.CraftsCovered(key)
-  local mats = ns.MatsFor(key)
+  local evidence=ns.CommonRecipeOutput(key);local mats=evidence and evidence.perCraft or {}
   if #mats == 0 then return nil end
   local best = math.huge
   for _, m in ipairs(mats) do best = math.min(best, math.floor(ns.BankCount(m.id) / m.n)) end
@@ -1146,8 +1152,8 @@ end
 function ns.StockMatsFor(key, crafts)
   local g = ns.G()
   if not g or not ns.IsBankTrusted(ns.me) then return ns.Print("Only officers can change the needs list.") end
-  local mats = ns.MatsFor(key)
-  if #mats == 0 then return ns.Print("The materials for that recipe haven't been shared yet.") end
+  local evidence,reason=ns.CommonRecipeOutput(key);local mats=evidence and evidence.perCraft or {}
+  if #mats == 0 then return ns.Print("Verified ingredients unavailable: "..(reason or "choose a specific crafter")) end
   crafts = math.max(1, tonumber(crafts) or 5)
   local added = {}
   for _, m in ipairs(mats) do
@@ -1204,7 +1210,7 @@ local function ScanTradeSkill()
   if not GetTradeSkillLine or not GetNumTradeSkills then return end
   local prof, rank = GetTradeSkillLine()
   if not prof or prof == "UNKNOWN" then return end
-  local ids, names, spells, diff, mats, market = {}, {}, {}, {}, {}, {}
+  local ids, names, spells, diff, mats, market, outputs = {}, {}, {}, {}, {}, {}, {}
   local stats = {total = 0, priced = 0, coverageVersion = 2}
   for i = 1, GetNumTradeSkills() do
     local name, kind = GetTradeSkillInfo(i)
@@ -1226,8 +1232,9 @@ local function ScanTradeSkill()
         end
         if #r > 0 then mats[key] = r end
         local reason = not id and "service" or not complete and "options" or "unknown"
+        local minimum,maximum
         if id and complete and GetTradeSkillNumMade then
-          local minimum, maximum = GetTradeSkillNumMade(i)
+          minimum, maximum = GetTradeSkillNumMade(i)
           if ns.PositiveInt(minimum, 1000) and minimum == maximum then
             AddMarketRecipe(market, id, minimum, r)
             reason = "priced"
@@ -1235,13 +1242,14 @@ local function ScanTradeSkill()
             reason = "variable"
           end
         end
+        ns.ObserveCraftOutput(outputs,key,minimum,maximum,r,"trade",name,complete,not id)
         Tally(stats, reason)
       else
         Tally(stats, "unknown")
       end
     end
   end
-  SaveRecipes(prof, rank, ids, names, spells, diff, mats, market, nil, stats)
+  SaveRecipes(prof, rank, ids, names, spells, diff, mats, market, nil, stats, outputs)
 end
 
 -- Enchanting (and Beast Training) use the separate Craft window in vanilla.
@@ -1249,7 +1257,7 @@ local function ScanCraft()
   if not GetNumCrafts or not GetCraftDisplaySkillLine then return end
   local prof, rank = GetCraftDisplaySkillLine()
   if not prof then return end
-  local ids, names, spells, diff, mats = {}, {}, {}, {}, {}
+  local ids, names, spells, diff, mats, outputs = {}, {}, {}, {}, {}, {}
   local stats = {total = 0, priced = 0, coverageVersion = 2, craftWindow = true}
   for i = 1, GetNumCrafts() do
     local name, _, kind = GetCraftInfo(i)
@@ -1261,17 +1269,20 @@ local function ScanCraft()
       Tally(stats, id and "unknown" or "service")
       diff[key] = CLASSIC_DIFF[kind]
       if GetCraftNumReagents then
-        local r = {}
-        for j = 1, (GetCraftNumReagents(i) or 0) do
+        local r = {};local reagentCount=GetCraftNumReagents(i) or 0;local complete=reagentCount>0
+        for j = 1, reagentCount do
           local _, _, count = GetCraftReagentInfo(i, j)
           local rid = ns.ItemID(GetCraftReagentItemLink and GetCraftReagentItemLink(i, j))
           if rid and count then r[#r + 1] = rid; r[#r + 1] = count end
+          if not rid or not ns.PositiveInt(count) then complete=false end
         end
         if #r > 0 then mats[key] = r end
+        local minimum,maximum;if id and GetCraftNumMade then minimum,maximum=GetCraftNumMade(i) end
+        ns.ObserveCraftOutput(outputs,key,minimum,maximum,r,"craft",name,complete,not id)
       end
     end
   end
-  SaveRecipes(prof, rank, ids, names, spells, diff, mats, nil, nil, stats)
+  SaveRecipes(prof, rank, ids, names, spells, diff, mats, nil, nil, stats, outputs)
 end
 
 -- Modern clients (C_TradeSkillUI) in case Forever's profession window uses them.
@@ -1287,7 +1298,7 @@ local function ScanModern()
   if T.IsTradeSkillLinked and T.IsTradeSkillLinked() then return end      -- someone else's window
   if T.IsTradeSkillGuild and T.IsTradeSkillGuild() then return end
   if T.IsNPCCrafting and T.IsNPCCrafting() then return end
-  local ids, names, spells, diff, mats, market = {}, {}, {}, {}, {}, {}
+  local ids, names, spells, diff, mats, market, outputs = {}, {}, {}, {}, {}, {}, {}
   local stats = {total = 0, priced = 0, coverageVersion = 2}
   for _, recipeID in ipairs(T.GetAllRecipeIDs() or {}) do
     local r = T.GetRecipeInfo(recipeID)
@@ -1302,16 +1313,17 @@ local function ScanModern()
       local list = {}
       local slots = (sch and sch.reagentSlotSchematics) or {}
       local fixed = id and sch and ns.PositiveInt(sch.quantityMin, 1000) and sch.quantityMin == sch.quantityMax
-      local alternative = false
+      local alternative = false;local ingredientsFixed=true
       for _, slot in ipairs(slots) do
         if type(slot.reagents) == "table" and #slot.reagents > 1 then alternative = true end
         local basic = (slot.reagentType == nil) or (Enum and Enum.CraftingReagentType and slot.reagentType == Enum.CraftingReagentType.Basic)
         local rg = slot.reagents and slot.reagents[1]
         if basic and rg and rg.itemID and slot.quantityRequired then list[#list + 1] = rg.itemID; list[#list + 1] = slot.quantityRequired end
-        if not basic or not rg or #slot.reagents ~= 1 or not rg.itemID or not ns.PositiveInt(slot.quantityRequired) then fixed = false end
+        if not basic or not rg or #slot.reagents ~= 1 or not rg.itemID or not ns.PositiveInt(slot.quantityRequired) then fixed = false;ingredientsFixed=false end
       end
       if #list > 0 then mats[key] = list end
       local simple = #slots > 0 and #list == 2 * #slots
+      ns.ObserveCraftOutput(outputs,key,sch and sch.quantityMin,sch and sch.quantityMax,list,"modern",recipeID,simple and ingredientsFixed,not id)
       if fixed and simple then
         AddMarketRecipe(market, id, sch.quantityMin, list)
         Tally(stats, "priced")
@@ -1330,7 +1342,7 @@ local function ScanModern()
     end
   end
   local professionID = (info and info.professionID) or (child and child.parentProfessionID)
-  if next(names) then SaveRecipes(prof, rank, ids, names, spells, diff, mats, market, professionID, stats) end
+  if next(names) then SaveRecipes(prof, rank, ids, names, spells, diff, mats, market, professionID, stats, outputs) end
 end
 
 local scanFailed

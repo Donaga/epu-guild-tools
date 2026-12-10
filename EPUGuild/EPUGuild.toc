@@ -22,6 +22,7 @@ RecipeCoverage.lua
 Alts.lua
 Guild.lua
 Safety.lua
+CraftMaterials.lua
 Planning.lua
 Casual.lua
 CasualUI.lua
