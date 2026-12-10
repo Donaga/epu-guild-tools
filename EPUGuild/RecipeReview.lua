@@ -80,7 +80,7 @@ function ns.RecipeExclusionReview(state, query)
       category=category, requiredLevel=required, levelKnown=required ~= nil,
       bindingStatus=bound == true and "bound" or bound == false and "tradable" or "unknown",
       visible=visible, primaryReason=primary, flags=flags, matchesSearch=matchesSearch,
-      useStatus=useStatus, useReason=useReason}
+      useStatus=useStatus, useReason=useReason, output=ns.RecipeOutputEvidence(entry, state.crafter)}
   end
   table.sort(report.entries, function(a,b)
     if a.name ~= b.name then return a.name < b.name end

@@ -9,25 +9,28 @@ local function Attachment(slot)
   local link=GetSendMailItemLink and GetSendMailItemLink(slot)
   if not link or not GetSendMailItem then return end
   local _,_,_,count=GetSendMailItem(slot)
-  return ns.ItemID(link),count
+  return ns.ItemID(link),count,link
 end
 
 -- Read-only, safe to call from an explicit draft review. This reports the game's
 -- current draft; it never estimates postage before attachments have been made.
 function ns.ReadBankMailDraft()
   local state={items={},order={},attachmentSlots=0,pending=false,preparing=preparing~=nil,
-    recipient="",money=0,cod=0,postageKnown=false}
+    recipient="",money=0,cod=0,postageKnown=false,identityScope="base_item",exactVariants=false,identityEvidence={}}
   if SendMailNameEditBox then
     local text=SendMailNameEditBox:GetText()
     if type(text)=="string" and not (issecretvalue and issecretvalue(text)) then state.recipient=text else state.pending=true end
   end
   for slot=1,(ATTACHMENTS_MAX_SEND or 12) do
-    local id,count=Attachment(slot)
+    local id,count,link=Attachment(slot)
     local planned=expected[slot]
     if id and CountOK(count) and not (planned and (planned.settling or planned.id~=id or planned.n~=count)) then
       if not state.items[id] then state.items[id]=0; state.order[#state.order+1]=id end
       state.items[id]=state.items[id]+count
       state.attachmentSlots=state.attachmentSlots+1
+      local identity=ns.ItemIdentityEvidence(link)
+      state.identityEvidence[#state.identityEvidence+1]={slot=slot,count=count,identity=identity}
+      if identity.scope=="unsupported_variant" or identity.scope=="unknown" then state.variantWarning=identity.message end
     elseif id or (HasSendMailItem and HasSendMailItem(slot)) then state.pending=true end
   end
   local function amount(fn)
@@ -74,16 +77,20 @@ local function UpdateReview()
   local warning = recipient~=originalRecipient and "Recipient changed. Check before sending."
     or preparing and "Preparing attachments. Wait before sending."
     or pending and "Some attachment quantities are unverified."
+  local identity=ns.ReadBankMailDraft()
+  if identity.variantWarning then
+    warning=warning and (warning.." "..identity.variantWarning) or identity.variantWarning
+  end
   local preflight=ns.MemberMailDraftSnapshot and ns.MemberMailDraftSnapshot()
   review.fullPreflight=nil
   if preflight and ns.ValidateMemberMailDraft then
     local report=ns.ValidateMemberMailDraft(preflight)
     review.fullPreflight=report
-    if #report.blockers>0 then warning=report.blockers[1] end
+    if #report.blockers>0 then warning=report.blockers[1]..(identity.variantWarning and (" "..identity.variantWarning) or "") end
   end
   review.warning:SetText(warning or "")
   review.warning:SetShown(not not warning)
-  local height=45+math.max(14,review.items:GetStringHeight() or 14)+(warning and 17 or 0)
+  local height=45+math.max(14,review.items:GetStringHeight() or 14)+(warning and (math.max(17,review.warning:GetStringHeight() or 0)+4) or 0)
   review:SetHeight(height)
   review:ClearAllPoints()
   local top, screen = MailFrame:GetTop(), UIParent:GetTop()
@@ -121,6 +128,7 @@ function ns.BeginBankMailReview(recipient,keepMemberSnapshot)
     if review.items.SetMaxLines then review.items:SetMaxLines(2) end
     review.warning=ns.InterfaceFont(review,11,colors.gold)
     review.warning:SetPoint("BOTTOMLEFT",10,5); review.warning:SetPoint("BOTTOMRIGHT",-10,5)
+    review.warning:SetWordWrap(true)
     review:SetScript("OnEnter",function(self)
       GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
       GameTooltip:SetText(self.recipient:GetText(),1,1,1,1,true)
