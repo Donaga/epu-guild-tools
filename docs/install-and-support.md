@@ -96,7 +96,7 @@ For Windows updater fixtures: `./tests/test_updater.ps1 -ScratchRoot $env:TEMP`.
 5. Verify the Release workflow, all five asset families, addon manifest/version, helper metadata/checksum/startup and any CurseForge upload result. GitHub release publication is not completion. CurseForge review duration varies; do not promise the file is already offered there.
 6. Keep the prior working installation/private data until the new package is verified. If startup or protection software blocks an asset, stop rollout and review it; preserve the working version and report the actual failure.
 
-The current workflow builds again after release publication; it does **not** implement byte-for-byte staged-binary promotion. Do not claim a CI test binary is identical to the eventual release asset. A promotion/pilot process requiring the same binary remains separate roadmap work; do not publish a stable candidate merely to obtain a test artifact.
+The published stable release predates the new [candidate pilot workflow](pilot-release-workflow.md). The candidate source now builds a numeric-tag prerelease once and binds its assets to a manifest; explicit stable promotion verifies retained bytes and reviewed exact-artifact evidence instead of rebuilding. This tooling has not been dispatched or deployed during the roadmap build. Do not infer a live/package pass or publish stable merely to obtain a test artifact. Required validation scope must match the actual candidate, not only the original foundation checklist.
 
 ## Reproducible fresh-install evidence
 
@@ -110,3 +110,22 @@ This is a checklist, **NOT RUN**, not a recorded success:
 - Capture screenshots **from that actual verified run** after hiding connection files, account/character details and other private data. No verified 0.44.0 in-game/helper screenshots were available at this review; the repository logos are not UI evidence. Do not fabricate screenshots or treat mockups as proof.
 
 E08 documentation is a candidate improvement; its clean-install acceptance remains dependent on the unperformed live E06 checks. No files were installed, shared provider settings changed or messages posted by writing this guide.
+
+## Expanded roadmap candidate navigation
+
+These controls are development candidates, not additions already installed by the stable 0.43.3 package. **Fully quit and restart WoW after an eventual update** because the candidate adds TOC files. Open **Find a tool** (`/epu tools`) and search by the visible tool name; favorite the tools you use most.
+
+| What you want | Search / command | Important boundary |
+|---|---|---|
+| Next personal tasks | Today; `/epu today` | Character-relevant recorded evidence; not a live cross-app dashboard |
+| Larger text / contrast | Reading text; `/epureadability` | Main and Gold Tracker font participation; high contrast only participating main controls |
+| Kit request / progress | Reusable kits; `/epu kits`, `/epu kitprogress` | Review full recipient and Have counts; children are pending requests, not approval/delivery |
+| Officer delivery review | Deliveries; `/epu deliveries` | Fresh combined review, advisory claims, native Send remains manual |
+| Stock arithmetic / proposal | Item ledger; Restock targets; `/epu restock` | Retained delivery history is a proxy, not measured consumption; officer reviews every change |
+| Plan activities | Plan a session, Availability polls, Mentor matching | Availability is not signup; mentor sharing is explicit, expires and can be withdrawn |
+| Personal profession evidence | Recipe wishlist, Training plan, My other inventory, Personal sales | Optional addons remain optional; unknown source/age/window stays unknown |
+| Route transfer | Route exchange; `/epu routexchange` | EPU-owned private data only, explicit review/save; third-party Routes adapter unsupported |
+| Understand pending sync | Sync save advice; helper Sync progress | Login/reload and later saves are separate stages; a receipt is not physical completion |
+| Step-by-step help | Walkthroughs; `/epu walkthrough` | Navigation/instructions only; user performs actions |
+
+For exact active implementations and remaining gates, use [the full status ledger](roadmap-status-2026-12.md), [combined evidence](build-lane-integration.md), and the [expanded manual matrix](live-client-roadmap-matrix.md). New protocol candidates need upgraded peers: legacy clients can discard new poll identity evidence and cannot establish new claims/commitments. Follow each contract's rollout limitations rather than assuming mixed-version parity.
