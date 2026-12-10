@@ -16,6 +16,7 @@ WidgetPool.lua
 Comm.lua
 Data.lua
 RecipeReview.lua
+RecipeCoverage.lua
 Alts.lua
 Guild.lua
 Safety.lua
