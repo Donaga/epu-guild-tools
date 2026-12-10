@@ -74,3 +74,5 @@ LFGList.lua
 WorkflowTools.lua
 DeliveryClaims.lua
 DeliveryClaimsUI.lua
+FulfillmentQueue.lua
+FulfillmentQueueUI.lua
