@@ -84,3 +84,5 @@ EventPreparation.lua
 ProfileSettings.lua
 NoticeRoutingUI.lua
 Readability.lua
+TodayTasks.lua
+TodayTasksUI.lua
