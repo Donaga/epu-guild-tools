@@ -1,6 +1,6 @@
 # Independent verified craft-material consumer tests
 
-Lane: `test/craft-material-consumers`, isolated `roadmap-restock-craft-contract/epu-guild-tools`. Initial base: root integration `efa9a09690870972c7e2116c7cf7c74e247c6ff6`. Scope: one new regression file and this lane document only. No runtime files or existing tests are owned here.
+Lane: `test/craft-material-consumers`, isolated `roadmap-restock-craft-contract/epu-guild-tools`. Initial base: root integration `efa9a09690870972c7e2116c7cf7c74e247c6ff6`. Initial scope: one new regression file and this lane document. Root subsequently authorized the narrow RestockTargets.lua / RestockTargetsUI.lua correction described below; all other runtime and existing test files remain untouched.
 
 ## Producer contract to verify at its clean final commit
 
@@ -27,4 +27,12 @@ Snapshot SHA256 manifest: `E10EBF96E3FF292F881AE37F3A053466A2A356355D6DB3B8E3F0C
 
 Known-path fixtures call the actual observation and publication-evidence builders, with client context obtained through a synthetic `GetBuildInfo` API before addon initialization. They verify the exported source context matches the proof and live API context. Unknown-path fixtures also cover missing/failing GetBuildInfo, context omission and live build changes after export. Neither market `mq` nor global mats are accepted as proof. Refused actions and previews are checked against canonical guild/private/outbound/inventory snapshots; all remain unchanged.
 
-Concrete presentation concern for runtime owner: when approved craft demand is unknown, B12's summary still offers numeric minimum/target values from **known demand only** (in this fixture: 2 and 2), while a separate coverage line warns of one unknown craft-material list. Apply correctly refuses and the ledger is unreconciled. The test verifies both the warning and refusal; it does not claim that the numeric summary is a complete demand forecast. Consider explicitly labelling the numeric proposal as incomplete/unknown in the summary. No runtime fix is made in this test-only lane.
+Concrete presentation concern for runtime owner: when approved craft demand is unknown, B12's summary still offers numeric minimum/target values from **known demand only** (in this fixture: 2 and 2), while a separate coverage line warns of one unknown craft-material list. Apply correctly refuses and the ledger is unreconciled. The test verifies both the warning and refusal; it does not claim that the numeric summary is a complete demand forecast. Consider explicitly labelling the numeric proposal as incomplete/unknown in the summary. This concern was subsequently corrected under explicit root authorization below.
+
+## Authorized narrow B12 correction
+
+Focused runtime commit: `be938faf60ea298c1ee3efff5fa981b2fe84e558` (only RestockTargets.lua and RestockTargetsUI.lua). A report is partial when availabilityKnown is false or unknownMaterials is nonempty. Numeric baseline/formula and policy semantics remain; the summary labels a partial known-demand baseline and full target UNKNOWN. Confidence prioritizes the unresolved craft reason over retained-history confidence. Apply refuses with the reason and concrete rescan/refresh guidance. It neither clears nor overwrites user-entered values on refusal. Known-case presentation and behavior remain unchanged. No Data/BankLedger/bridge modifications or new approval flow.
+
+Validation: **148 exploratory consumer checks passed** using the same isolated producer snapshot overlaid only with these two B12 files. **64 existing integrated restock checks passed** on this lane's root-integration base. New checks verify the exact source reason, retained-history priority, unchanged numeric baseline, visible unknown-target labels, both edited values surviving refusal and unchanged known-case wording. No successful policy action or gameplay action was invoked.
+
+The producer remains uncommitted at this handoff. These passes are not final producer-commit evidence. Exact clean-producer rerun and a focused draft PR remain pending that external dependency.

@@ -64,7 +64,8 @@ def unknown(label,mutation):
     ok(label+' has no exact material plan', 'not plan.known and #plan.materials==0 and type(plan.reason)=="string"')
     ok(label+' exposes unknown availability instead of false free stock', '#uncertainty>0 and free==0 and not ledger.availabilityKnown and not ledger.reconciled and #ledger.unknownMaterials>0')
     ok(label+' blocks real kit allocation and policy apply', 'kit.count==0 and kit.rows[1].request==0 and not applied')
-    ok(label+' retains uncertainty inside the restock report', 'proposal~=nil and #proposal.ledger.unknownMaterials>0 and not proposal.ledger.reconciled')
+    ok(label+' retains uncertainty inside the restock report', 'proposal~=nil and proposal.partial and #proposal.ledger.unknownMaterials>0 and not proposal.ledger.reconciled')
+    ok(label+' prioritizes the explicit craft reason and actionable refusal', 'proposal.confidence:find(plan.reason,1,true)~=nil and applyReason:find(plan.reason,1,true)~=nil and applyReason:find("rescan",1,true)~=nil')
     ok(label+' stays read-only through refused action', '__unchanged()')
 
 unknown('legacy proof absent','__ns.G().recipes[__ns.me].profs.Tailoring.outputEvidence=nil')
@@ -101,5 +102,18 @@ ok('B06 presentation explicitly labels unknown availability', 'rows[1].text:find
 ok('actual B12 review retains visible unknown material warning', 'ui.report~=nil and #ui.report.ledger.unknownMaterials==1 and ui.coverage:GetText():find("Unknown craft-material lists: 1",1,true)~=nil')
 A.ex('ui.minValue:SetText("20");ui.minimum:Click()')
 ok('actual B12 Apply refuses uncertain demand without mutating policy', '__ns.G().needs.list[2589]==nil and __unchanged()')
+ok('unknown numeric summary explicitly labels only a partial baseline', 'ui.summary:GetText():find("Partial known-demand baseline",1,true)~=nil and ui.summary:GetText():find("Full target UNKNOWN",1,true)~=nil')
+A.ex('ui.targetValue:SetText("37");ui.target:Click()')
+ok('both refused Apply controls preserve user-entered quantities', 'ui.minValue:GetText()=="20" and ui.targetValue:GetText()=="37" and __unchanged()')
+ok('UI refusal explains the rescan and refresh next step', 'ui.status:GetText():find("Full target unknown",1,true)~=nil and ui.status:GetText():find("rescan",1,true)~=nil and ui.status:GetText():find("refresh",1,true)~=nil')
+A.ex('''
+__reset();__ns.G().requests.history={who='Tyler Baker',item=2589,qty=28,delivered=28,status='filled',t=__ns.Now()-100,u=__ns.Now(),deliveries={{t=__ns.Now()-50,by=__ns.me,n=28}}}
+__proof().recipes['item:30001']=nil;__capture();__refresh()
+''')
+ok('unresolved craft reason outranks otherwise usable retained history', 'proposal.history.units==28 and proposal.confidence:find("unresolved craft demand",1,true)~=nil and proposal.confidence:find(plan.reason,1,true)~=nil')
+ok('partial baseline retains existing formula without speculative craft units', 'proposal.minimum==7 and proposal.target==19 and proposal.partial and __unchanged()')
+A.ex('__reset();__capture();__refresh();__ns.ShowRestockTargets(2589);ui=EPUGuildRestockTargets;ui.review:Click()')
+ok('known demand keeps existing formula and confidence', 'not proposal.partial and proposal.minimum==8 and proposal.target==11 and proposal.confidence=="Unknown: no usable recent delivery detail"')
+ok('known UI keeps suggested values without unknown-target wording', 'ui.summary:GetText():find("Suggested minimum 8; target 8.",1,true)~=nil and ui.summary:GetText():find("Full target UNKNOWN",1,true)==nil and __unchanged()')
 ok('no runtime errors', '(__errors or 0)==0')
 sys.exit(1 if check.failed else 0)
