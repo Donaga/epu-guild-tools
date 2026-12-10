@@ -83,6 +83,18 @@ Herbalism and Mining have routes. When your current zone has recorded spots, Gat
 
 The bundled spots come from what players have reported so far, so coverage is uneven: Durotar, the Barrens, Tirisfal Glades and Silverpine Forest are well covered, while Elwynn Forest, Westfall, Teldrassil, Dun Morogh and Loch Modan have only a handful each. Points show where players approached a node, so the exact plant or vein may be a short distance away.
 
+## Optional measured route session (candidate)
+
+On a route for **one selected material**, click **Track session**. It starts in the manually selected **travel** phase. The Phase button cycles travel, gathering, bags full (`bags`), contested and other. The timer never subtracts these interruptions. It measures elapsed session time, not movement or a terrain-aware travel path.
+
+Enter only **new units gathered during this session** in the field beside Report and press Enter. Each entry adds units; entering the running total again would double-count them. EPU does not infer loot or actual harvests. **End session** freezes the report; stopping, completing, replacing or leaving the route zone also ends measurement. The latest report is kept only in memory, not after reload, and is replaced when a new session starts. Existing saved Units/hour estimates are not overwritten.
+
+**Report** shows observed units/hour based on your manual unit reports and *all* elapsed time. No units gives zero after time has elapsed; zero elapsed leaves rates unavailable. Samples under ten minutes are labeled short as a display policy, not a statistical confidence interval. Every longer sample is still one session, not a forecast. Phase durations are based on your explicit selections; forgetting to change phase affects their breakdown but not total elapsed time.
+
+For an optional valuation snapshot, explicitly choose `/epu route session price ledger`, `tsm` or `auctionator`. EPU reads that provider's current existing market result once and reports its source, price basis, supplied market/update metadata and snapshot capture age. A provider update does not silently reprice the session. An unavailable source clears the estimate; `price clear` removes it. **Estimated gross gold/hour** multiplies the observed unit rate by that snapshot and assumes every unit sells before fees. **Observed gold/hour stays unavailable** because this tool has no linked sale proceeds. Neither figure guarantees future yield or sales.
+
+Slash equivalents: `/epu route session start`, `stop`, `units N`, `phase travel|gathering|bags|contested|other`, `price ledger|tsm|auctionator|clear`, and `report`. Each action follows `session` (for example `/epu route session units 3`). Overview routes covering multiple materials cannot start a measured session.
+
 ## Data credit
 
 Bundled gathering spots and vendor prices are from Efficient Games (https://efficient.games), licensed under CC BY 4.0. EPU took herb and ore observations and vendor listings from the live WoW: Forever builds in the dataset, grouped the observations by map and item, merged nearby ones, and kept the undiscounted per-unit price of goods at least two vendors sell in unlimited stock. Regenerate `EPUGuild/GatheringSpots.lua` with `tools/build_gathering_data.py`. [Source dataset](https://github.com/JIVESCORP/eg-link-output-wowf) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

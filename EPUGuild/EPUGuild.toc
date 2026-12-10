@@ -49,6 +49,7 @@ PersonalTrackers.lua
 SpellRanks.lua
 GatheringMarket.lua
 GatheringSpots.lua
+GatheringSession.lua
 GatheringRoute.lua
 NeededMats.lua
 QuestMatching.lua
