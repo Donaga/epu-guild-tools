@@ -23,3 +23,15 @@ Independent `/epu polls` window: approve draft, Create activity preview, Confirm
 2. Mixed-version proof stripping: old clients discard pollOrigin, so upgraded clients reject their proofless EP snapshots. Legacy-client event relay/edit and digest agreement are not supported/certified; review rollout before live use. Existing helper scopes unchanged, but ordinary finalized events remain visible to existing event consumers.
 3. Conflicting disconnected organizer approvals can retain different content under the same key on different clients. Merge quarantines conflict without overwriting; no automatic reconciliation or distributed consensus claim. Snapshot identity deduplication is not atomic network confirmation or guaranteed SavedVariables flush.
 4. Live multi-client flow, layout, client compatibility, private helpers, Discord, native calendar and external publication: **NOT RUN**. Nothing installed, merged, released, deployed or sent to live game/Discord. C08 and blocked C09 candidates remain separate.
+
+## Protocol reservation inventory (C10 coordination)
+
+C11 does **not** reserve or use uppercase `M`. No C11 conflict with C10's proposed mentor advertisement kind. This records the published contract without changing it.
+
+- New case-sensitive Comm kind: lowercase `p` only, registered as `ns.comm.p` in ActivityPolls.lua. Envelope fields: `{schema=1,guild,kind,id,record}`, with `kind='poll'|'vote'`; authenticated GUILD sender must own that poll or ballot.
+- Poll record fields: `owner,title,created,changedAt,revision,generation,minutes,capacity,slots,status,selected?`. Poll key: `owner + US + P:created:nonce:serial`.
+- Vote record fields: `who,poll,generation,sequence,changedAt,choices`. Vote key: `pollID + RS + voter`; choices map epoch instants to yes/maybe/no.
+- Persisted poll store: `EPUGuildCharDB.activityPolls[guildKey]` with `polls,votes,conflicts,voteConflicts`. This store is not added to CASUAL_FIELDS or helper snapshots; ballots are guild-shared via p, not private ballots.
+- Finalized activities reuse existing uppercase `D` record synchronization and existing `guildEvents` field. No additional Comm kind or top-level shared field. Reserved event key: `owner + US + EP:created:nonce:serial`.
+- New nested guildEvents field: `pollOrigin={schema=1,poll,created,approvedAt,revision,generation,title,starts,minutes,capacity,proposed}`. Existing event field/trust validation remains in force. Proof-stripping mixed-version limitation remains as documented above.
+- US means byte 31; RS means byte 30. P:/EP: are record-key namespaces, not Comm message kinds. Event finalization adds no new slash command beyond the existing candidate's `/epu polls`.
