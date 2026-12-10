@@ -19,6 +19,39 @@ local byID, states = {}, {}
 for _, contract in ipairs(contracts) do byID[contract.id]=contract end
 local function Public(value) return not (issecretvalue and issecretvalue(value)) end
 local function Pack(...) return {n=select('#',...),...} end
+-- Trusted EPU adapter modules can extend the same guarded registry. This
+-- accepts descriptions only, never executable callbacks or SavedVariables.
+function ns.RegisterOptionalAddonCapability(spec)
+  local ok,contract=pcall(function()
+    if type(spec)~='table' then return end
+    local allowed={id=true,addon=true,path=true,method=true,returns=true,contractVersion=true}
+    for key in pairs(spec) do if not allowed[key] then return end end
+    local function Text(value,limit,pattern)
+      return Public(value) and type(value)=='string' and #value>0 and #value<=limit and value:match(pattern)
+    end
+    if not Text(spec.id,80,'^[a-z][a-z0-9_.-]+$') or not Text(spec.addon,80,'^[^%c|]+$') then return end
+    local version=spec.contractVersion
+    if not Public(version) or (version~=nil and version~=1) then return end
+    local method=spec.method
+    if not Public(method) or (method~=nil and type(method)~='boolean') then return end
+    local result=spec.returns
+    local results={number=true,string=true,table=true,boolean=true,['function']=true,coordinates=true}
+    if not Public(result) or (result~=nil and not results[result]) then return end
+    if type(spec.path)~='table' or #spec.path<2 or #spec.path>8 then return end
+    local path,count={},0
+    for key,value in pairs(spec.path) do
+      if type(key)~='number' or key%1~=0 or key<1 or key>#spec.path
+        or not Text(value,80,'^[A-Za-z_][A-Za-z0-9_]*$') then return end
+      count=count+1;path[key]=value
+    end
+    if count~=#spec.path then return end
+    return {id=spec.id,addon=spec.addon,path=path,method=method==true,returns=result}
+  end)
+  if not ok or not contract then return false,'invalid-contract' end
+  if byID[contract.id] then return false,'duplicate-contract' end
+  contracts[#contracts+1]=contract;byID[contract.id]=contract
+  return true
+end
 local function Resolve(contract)
   local value, owner = _G, nil
   for index, key in ipairs(contract.path) do
