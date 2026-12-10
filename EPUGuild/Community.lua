@@ -160,6 +160,55 @@ function ns.EventPlaceStatus(event,reply)
   end
 end
 
+-- EPU-only queue evidence. Native attendee snapshots remain a separate,
+-- expiring authority and are never silently converted to confirmed places.
+function ns.EventWaitlistEvidence(id)
+  local event=(ns.CasualStore() or {}).guildEvents
+  event=event and event[id]
+  if not event or not event.places then return {} end
+  local replies=ns.AddonEventResponses(id)
+  table.sort(replies,function(a,b)
+    local at=type(a.t)=="number" and a.t or math.huge
+    local bt=type(b.t)=="number" and b.t or math.huge
+    if at~=bt then return at<bt end
+    return a.who<b.who
+  end)
+  local used={t=0,h=0,d=0};local positions={t=0,h=0,d=0};local queue=0;local out={}
+  for _,reply in ipairs(replies) do
+    if ns.EventPlaceStatus(event,reply)=="Confirmed" and used[reply.role] then used[reply.role]=used[reply.role]+1 end
+  end
+  for _,reply in ipairs(replies) do
+    local place=event.confirmed and event.confirmed[reply.who]
+    local status=ns.EventPlaceStatus(event,reply)
+    local row={who=reply.who,role=reply.role,state=reply.state,status=status or reply.state,
+      source=reply.via=="discord" and "Discord imported" or "In game",responseAt=reply.t,
+      queueBasis="Current EPU response time, then character name; updates may move the queue.",
+      roleCapacity=event.places[reply.role],roleConfirmed=used[reply.role],
+      openRoleSlots=event.places[reply.role] and math.max(0,event.places[reply.role]-(used[reply.role] or 0)),
+      nativeBasis="EPU places only; fresh WoW responses are shown separately."}
+    if status=="Confirmed" then row.reason="Organiser confirmed this exact response and role."
+    elseif reply.state~="going" then row.reason="Not Going; no active confirmed place."
+    elseif event.places[reply.role]==nil or event.places[reply.role]==0 then
+      row.reason="No "..(ns.EVENT_ROLES[reply.role] or reply.role).." slots are configured; choose another role or ask the organiser to adjust the group."
+    elseif place and place.role~=reply.role then
+      row.reason="Role changed from "..(ns.EVENT_ROLES[place.role] or place.role).."; previous confirmation released. Organiser must confirm the new role."
+    elseif place and place.at~=reply.t then
+      row.reason="Response changed since confirmation; organiser must reconfirm."
+    else row.reason="Awaiting organiser confirmation; an open slot does not automatically confirm you." end
+    if status=="Waitlist" then
+      queue=queue+1;positions[reply.role]=(positions[reply.role] or 0)+1
+      row.position=queue;row.rolePosition=positions[reply.role]
+    end
+    out[#out+1]=row
+  end
+  return out
+end
+function ns.EventWaitlistText(row)
+  local label=row.status
+  if row.position then label="Waitlist #"..row.position.." ("..(ns.EVENT_ROLES[row.role] or row.role).." #"..row.rolePosition..")." end
+  return label.." "..row.reason
+end
+
 function ns.ConfirmEventPlace(id,who,confirm)
   local g=ns.CasualStore(); local event=g and g.guildEvents[id]
   if not event or event.who~=ns.me or event.status~="scheduled" or event.ends<=ns.Now() or not event.places then return end

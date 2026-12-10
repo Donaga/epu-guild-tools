@@ -11,7 +11,9 @@ check('one event revision produces only one actionable alert across categories',
 check('cross-source suppression records an explanation',A.ev('__ns.NotificationRoutingHistory()[1].reason')=='duplicate')
 A.ex("__ns.Notify('Revised event','second',nil,{category='events',kind='event',key='event42',revision=102}); __ns.Notify('Stale source retry','old',nil,{category='activities',kind='event',key='event42',revision=101})")
 check('older revision retries cannot re-alert after a newer revision',A.ev('#__log')==2)
-A.ex("__ns.Notify('Reminder','soon',nil,{category='reminders',kind='event',key='event42',revision='reminder:9000'})")
+A.ex("""__ns.G().guildEvents.event42={who='Tyler Baker',status='scheduled',starts=__now+600,ends=__now+4200,title='Actual event'}
+__ns.CommunityState().followed[__ns.PersonalToken('event','event42')]=true
+__ns.Notify('Reminder','soon',nil,{category='reminders',kind='event',key='event42',revision='reminder:'..__ns.G().guildEvents.event42.starts})""")
 check('a distinct reminder revision is not lost to update deduplication',A.ev('#__log')==3)
 A.ex('''
 local s=__ns.CommunityState();s.mode='digest';s.inbox={}

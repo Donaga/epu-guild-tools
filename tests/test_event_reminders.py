@@ -1,0 +1,81 @@
+"""C07 reminders use actual EPU evidence, per-event snooze and current eligibility."""
+from simcore import *
+A=Client('Chris Baker');clients[A.name]=A;tick(1)
+A.ex('''
+function __event(id,seconds)
+ local g=__ns.G();g.guildEvents={};g.eventResponses={}
+ local s=__ns.CommunityState();s.mode='digest';s.categories={};s.muted={};s.seen={};s.inbox={};s.remindersSent={};s.eventReminderSnoozes={};s.quietStart=nil;s.quietEnd=nil;s.reminderMinutes=30;s.followed={}
+ local e={who='Tyler Baker',by='Tyler Baker',status='scheduled',starts=__now+(seconds or 1200),ends=__now+(seconds or 1200)+3600,title='Test dungeon',note='',zone='Stormwind',kind='dungeon',slots=3,places={t=1,h=1,d=1},confirmed={},minLevel=1,maxLevel=60,created=__now,t=__now}
+ g.guildEvents[id]=e;s.followed[__ns.PersonalToken('event',id)]=true
+ return e,s
+end
+function __reply(id,state,role,confirmed)
+ local e=__ns.G().guildEvents[id];local r={who=__ns.me,event=id,state=state,role=role or 'h',note='',t=__now}
+ __ns.G().eventResponses[id..'\\030'..__ns.me]=r
+ if confirmed then e.confirmed[__ns.me]={role=r.role,at=r.t} end
+ return r
+end
+function __notice(id) return __ns.CommunityState().inbox['reminders\\030event\\031'..id] end
+__event('interest');__reply('interest','tentative')
+__ns.CheckEventReminders()
+''')
+check('tentative interest is not presented as a confirmed place','interest' in A.ev('__notice("interest").title').lower() and 'no confirmed' in A.ev('__notice("interest").text'))
+A.ex("__event('confirmed');__reply('confirmed','going','h',true);__ns.CheckEventReminders()")
+check('exact current EPU confirmation has explicit EPU-only label','Confirmed EPU place'==A.ev('__notice("confirmed").title') and 'does not confirm a WoW' in A.ev('__notice("confirmed").text'))
+A.ex("__event('waiter');__reply('waiter','going','t');__ns.CheckEventReminders()")
+check('open role capacity does not silently confirm a waitlisted participant','unconfirmed' in A.ev('__notice("waiter").title') and 'remain waitlisted' in A.ev('__notice("waiter").text'))
+A.ex("local e=__event('organiser');e.who=__ns.me;__reply('organiser','going','d');__ns.CheckEventReminders()")
+check('organiser sees actual unconfirmed EPU role counts','roles need review' in A.ev('__notice("organiser").title') and 'Tank 1' in A.ev('__notice("organiser").text'))
+A.ex("__event('declined');__reply('declined','declined');__ns.CheckEventReminders()")
+check('declined response blocks reminders even while event remains followed',A.ev('__notice("declined")==nil and __ns.CommunityState().remindersSent.declined==nil'))
+A.ex("local e=__event('cancelled');e.status='cancelled';__ns.CheckEventReminders()")
+check('cancelled event produces no reminder',A.ev('__notice("cancelled")') is None)
+A.ex("local e=__event('started');e.starts=__now;__ns.CheckEventReminders()")
+check('event at or after start produces no late reminder',A.ev('__notice("started")') is None)
+A.ex("__event('native');__reply('native','going','h',true);__snapshot=__ns.CalendarSignupSnapshot;__ns.CalendarSignupSnapshot=function() return {rows={[__ns.me]={state='declined'}}} end;__ns.CheckEventReminders()")
+check('fresh native calendar decline suppresses EPU reminder',A.ev('__notice("native")==nil and __ns.EventReminderEvidence("native").reason=="native-declined"'))
+A.ex('__ns.CalendarSignupSnapshot=__snapshot')
+A.ex("local e,s=__event('notfollowed');s.followed={};__ns.CheckEventReminders()")
+check('unfollowed event without own response does not remind',A.ev('__notice("notfollowed")') is None)
+A.ex("__event('muted');__ns.MuteUpdates('event','muted',true);__ns.CheckEventReminders()")
+check('post mute does not consume a future eligible reminder marker',A.ev('__notice("muted")==nil and __ns.CommunityState().remindersSent.muted==nil'))
+A.ex("__ns.MuteUpdates('event','muted',false);__ns.CheckEventReminders();__ns.CheckEventReminders()")
+check('explicit unmute can deliver the still-future starting-soon reminder once',A.ev('__notice("muted")~=nil and __ns.CommunityState().remindersSent.muted==__ns.G().guildEvents.muted.starts'))
+A.ex("__event('switch');__ns.db.settings.notices=false;__ns.CheckEventReminders()")
+check('disabled popup switch does not consume reminder',A.ev('__ns.CommunityState().remindersSent.switch') is None)
+A.ex('__ns.db.settings.notices=true')
+A.ex("__event('before');__ns.SnoozeEventReminder('before',1);__ns.CheckEventReminders()")
+check('snooze before first reminder blocks that event only',A.ev('__notice("before")==nil and __ns.CommunityState().remindersSent.before==nil'))
+A.ex("__ns.Notify('Event changed','updates still work',nil,{category='events',kind='event',key='before',revision='changed'})")
+check('event snooze does not mute followed event updates',A.ev('__ns.CommunityState().inbox["events\\030event\\031before"]') is not None)
+A.ex('__advance(61);__ns.CheckEventReminders();__first=__notice("before").revision;__ns.CheckEventReminders()')
+check('expired initial snooze delivers the canonical starting-soon revision once',A.ev('__first=="reminder:"..__ns.G().guildEvents.before.starts and __notice("before").revision==__first'))
+A.ex("__ns.SnoozeEventReminder('before',1);__prior=__notice('before').revision;__advance(61);__ns.CheckEventReminders();__resumed=__notice('before').revision;__ns.CheckEventReminders()")
+check('explicit snooze after handled reminder creates one stable resume phase',A.ev('__resumed~=__prior and __resumed:find(":snooze:",1,true)~=nil and __notice("before").revision==__resumed'))
+A.ex("__event('quiet');__ns.SnoozeEventReminder('quiet',1);__realDate=date;date=function(fmt,t) if fmt=='%H:%M' then return __clock or '23:30' end return __realDate(fmt,t) end;__ns.SetQuietHours('22:00','07:00');__ns.CommunityState().mode='instant';__log={};__advance(61);__ns.CheckEventReminders()")
+check('snooze expiry during quiet hours collects in digest without popup',A.ev('__notice("quiet")~=nil and #__log==0'))
+A.ex("__clock='08:00';__ns.CheckEventReminders();date=__realDate")
+check('ending quiet hours does not replay an already digested reminder',A.ev('#__log')==0)
+A.ex("__event('late',30);__ns.SnoozeEventReminder('late',1);__advance(61);__ns.CheckEventReminders()")
+check('snooze never produces a post-start reminder',A.ev('__notice("late")==nil and __ns.CommunityState().eventReminderSnoozes.late==nil'))
+A.ex("__event('cancelpause');__ns.SnoozeEventReminder('cancelpause',5);__ns.CancelEventReminderSnooze('cancelpause');__ns.CheckEventReminders()")
+check('cancel snooze restores ordinary reminder behavior without changing follow',A.ev('__notice("cancelpause")~=nil and __ns.CommunityState().followed[__ns.PersonalToken("event","cancelpause")]'))
+A.ex("local e=__event('moved');__ns.SnoozeEventReminder('moved',5);e.starts=e.starts+60;e.ends=e.ends+60;__ns.CheckEventReminders()")
+check('old snooze is invalidated after event time changes',A.ev('__notice("moved")~=nil and __ns.CommunityState().eventReminderSnoozes.moved==nil'))
+A.ex("__event('queue');__reply('queue','going','h',true);__queued={title='Confirmed EPU place',text='stale',context={category='reminders',kind='event',key='queue',revision='reminder:'..__ns.G().guildEvents.queue.starts}};__ns.G().eventResponses['queue\\030'..__ns.me].t=__now+1;__ns.CommunityState().mode='instant';__deferred=__ns.DeferQueuedNotice(__queued)")
+check('queued reminder text refreshes after EPU confirmation becomes stale',A.ev('not __deferred and __queued.title~="Confirmed EPU place" and __queued.text:find("waitlisted",1,true)~=nil'))
+A.ex("local e=__ns.G().guildEvents.queue;e.starts=e.starts+60;e.ends=e.ends+60;__stale=__ns.DeferQueuedNotice(__queued)")
+check('queued reminder for an old event time is dropped rather than relabelled',A.ev('__stale'))
+A.ex("__queued.context.revision='reminder:'..__ns.G().guildEvents.queue.starts")
+A.ex("__ns.SnoozeEventReminder('queue',5);__deferred=__ns.DeferQueuedNotice(__queued)")
+check('already queued reminder is suppressed by later snooze with honest reason',A.ev('__deferred and __ns.NotificationRoutingHistory()[1].reason=="event-snoozed"'))
+A.ex("__ns.CancelEventReminderSnooze('queue');__ns.G().eventResponses['queue\\030'..__ns.me].state='declined';__deferred=__ns.DeferQueuedNotice(__queued)")
+check('already queued reminder stops after participant declines',A.ev('__deferred and __ns.NotificationPolicyDetails("reminders","queue","event").reason=="event-reminder-inactive"'))
+A.ex("__event('ui');__reply('ui','going','h');__ns.UI:Show();__ns.UI:OpenDetails('event','ui');__note=__ns.UI.details.pools.box[1];__note:SetText('Unfinished signup note');__clicked=false;for _,b in ipairs(__ns.UI.details.pools.btn) do if b:IsShown() and b.text:GetText()=='Snooze 5m' then b:Click();__clicked=true;break end end")
+check('actual event details expose working snooze controls',A.ev('__clicked and __ns.CommunityState().eventReminderSnoozes.ui~=nil'))
+check('snooze callback preserves the unfinished signup draft',A.ev('__note:GetText()')=='Unfinished signup note')
+A.ex("__sends=0;__ns.Send=function() __sends=__sends+1 end;__ns.CancelEventReminderSnooze('ui');__ns.CheckEventReminders();__ns.SnoozeEventReminder('ui',10)")
+check('reminder checking and snooze never perform guild actions',A.ev('__sends')==0)
+check('snooze settings remain character-private',A.ev('__ns.G().eventReminderSnoozes==nil and __ns.cdb.community[__ns.GuildKey()].eventReminderSnoozes~=nil'))
+check('new reminder flows produce no runtime errors',(A.ev('__errors') or 0)==0)
+sys.exit(bool(check.failed))
