@@ -30,3 +30,15 @@ Update both the helper and the organiser's Discord companion for these controls.
 6. Log into an approved character with EPU enabled, then `/reload` or log out. Start syncing. A later **Bot receipt** confirms that the bot has actually received your game export. The cloud test proves file transport; it does not itself invite anyone, approve bank requests or write event responses.
 
 The helper supports both OneDrive and Google Drive through their locally synced folders. Each volunteer keeps an individual private connection folder. Do not copy someone else's connection file or share it in Discord.
+
+## Automatic updates and one permanent shortcut (0.43+)
+
+This is a one-time upgrade from the old portable helper. Close the old helper and open the 0.43-or-newer **EPU-Sync-Helper.exe** once. It installs under `%LOCALAPPDATA%\EPUGuildSync`, adds **EPU Guild Sync Helper** on your desktop and opens your existing configuration. Use that desktop shortcut thereafter. You do not need Python, Git or administrator rights. Existing private connection files stay in their shared folder; the installed app and configuration stay on your own PC.
+
+**Keep this helper up to date automatically** is on by default. While the helper is running it checks GitHub shortly after startup and every 30 minutes. Keep it minimized as usual: when a newer release is verified and the current sync is finished, the helper restarts itself on that version. If the window is open, it shows **Restart to update** so your current interaction is not interrupted. **Check for updates** runs a check manually; uncheck automatic updates if you prefer to choose when to check/restart.
+
+If you previously chose **Start this helper when I sign into Windows**, starting sync from the installed copy updates that entry to the stable launcher. Leave that checkbox as you prefer. Your folders, approvals, cloud connection, queued receipts and pause/minimized state are retained across an automatic restart. The helper does not restart WoW or change guild permissions.
+
+Updates use the latest non-preview published release in Donaga/epu-guild-tools. A missing asset (while packaging), unavailable network, missing checksum, wrong version or failed health check leaves your current version running. The official GitHub SHA-256 digest must match the complete download; unexpected ZIP entries are rejected. The last working executable is retained outside the incoming version directory. If a new app fails to start or crashes, the stable launcher can fall back, logs the failure and skips that failed release until a newer one is available.
+
+Version, update status and controls are shown in the window. Troubleshooting history is in `%LOCALAPPDATA%\EPUGuildSync\updates.log`. Do not share `config.json` or `connection.json`: they contain private connection information. The versioned app folders do not contain those settings.
