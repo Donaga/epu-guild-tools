@@ -9,6 +9,7 @@ from pathlib import Path
 
 REPO='Donaga/epu-guild-tools'
 API='https://api.github.com/repos/'+REPO+'/releases/latest'
+PILOT_API='https://api.github.com/repos/'+REPO+'/releases?per_page=100'
 EXE='EPU-Sync-Helper.exe'
 INTERVAL=1800
 RESTART=75
@@ -122,7 +123,7 @@ class Redirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 
 def fetch(url,limit):
-    request=urllib.request.Request(safe_url(url),headers={'User-Agent':'EPU-Sync-Helper/'+VERSION,'Accept':'application/vnd.github+json' if url==API else 'application/octet-stream'})
+    request=urllib.request.Request(safe_url(url),headers={'User-Agent':'EPU-Sync-Helper/'+VERSION,'Accept':'application/vnd.github+json' if url in (API,PILOT_API) else 'application/octet-stream'})
     with urllib.request.build_opener(Redirects()).open(request,timeout=30) as response:
         safe_url(response.geturl())
         if int(response.headers.get('Content-Length','0'))>limit:raise ValueError('Update exceeds size limit')
@@ -130,8 +131,8 @@ def fetch(url,limit):
         if len(data)>limit:raise ValueError('Update exceeds size limit')
         return data
 
-def release_asset(release,current):
-    if not isinstance(release,dict) or release.get('draft') or release.get('prerelease'):return None
+def release_asset(release,current,allow_prerelease=False):
+    if not isinstance(release,dict) or release.get('draft') or (release.get('prerelease') and not allow_prerelease):return None
     tag=release.get('tag_name');target=version(tag)
     if target<=version(current):return None
     v=tag.lstrip('v');name='EPU-Sync-Helper-'+v+'.zip'
@@ -141,7 +142,21 @@ def release_asset(release,current):
         digest=asset.get('digest','')
         if asset.get('browser_download_url')!=url or not isinstance(digest,str) or not re.fullmatch(r'sha256:[0-9a-fA-F]{64}',digest):raise ValueError('Helper release has no verified SHA-256 digest')
         if type(asset.get('size')) is not int or not 0<asset['size']<=MAX_DOWNLOAD:raise ValueError('Invalid helper asset size')
-        return {'version':v,'url':url,'digest':digest[7:].lower(),'size':asset['size']}
+        result={'version':v,'url':url,'digest':digest[7:].lower(),'size':asset['size']}
+        if release.get('prerelease'):
+            manifests=[a for a in release.get('assets',[]) if a.get('name')=='pilot-manifest.json']
+            if not manifests:return None  # Pilot publication is not yet complete.
+            if len(manifests)!=1:raise ValueError('Ambiguous pilot manifest')
+            manifest=manifests[0];manifest_url='https://github.com/'+REPO+'/releases/download/'+tag+'/pilot-manifest.json'
+            md=manifest.get('digest','')
+            if (type(release.get('id')) is not int or type(asset.get('id')) is not int
+                or manifest.get('browser_download_url')!=manifest_url
+                or type(manifest.get('size')) is not int or not 0<manifest['size']<=1024*1024
+                or not isinstance(md,str) or not re.fullmatch(r'sha256:[0-9a-fA-F]{64}',md)):
+                raise ValueError('Pilot manifest identity is invalid')
+            result['pilot']={'release_id':release['id'],'tag':tag,'asset_id':asset['id'],
+                             'url':manifest_url,'size':manifest['size'],'digest':md[7:].lower()}
+        return result
     return None  # The release's packaging may still be running.
 
 def contained(home,path):
@@ -200,13 +215,55 @@ def stage(home,asset,data,health=health_check):
     except UpdateFailure:raise
     except Exception as error:raise UpdateFailure(step,error) from error
 
+def update_channel(settings):
+    # Invalid/missing preferences never opt into prereleases.
+    return 'pilot' if settings.get('channel')=='pilot' and settings.get('pilot_opt_in') is True else 'stable'
+
+
+def select_pilot(releases,current):
+    if not isinstance(releases,list) or len(releases)>100:raise ValueError('Invalid pilot release listing')
+    candidates=[]
+    for release in releases:
+        if not isinstance(release,dict) or release.get('draft'):continue
+        try:version(release.get('tag_name'))
+        except ValueError:continue
+        asset=release_asset(release,current,allow_prerelease=True)
+        if asset:candidates.append(asset)
+    return max(candidates,key=lambda a:version(a['version']),default=None)
+
+
+def verify_pilot_manifest(asset,raw):
+    pilot=asset['pilot']
+    if len(raw)!=pilot['size'] or hashlib.sha256(raw).hexdigest()!=pilot['digest']:
+        raise ValueError('Pilot manifest checksum mismatch')
+    manifest=json.loads(raw)
+    if (not isinstance(manifest,dict) or type(manifest.get('schema')) is not int or manifest['schema']!=1
+        or manifest.get('tag')!=pilot['tag'] or manifest.get('release_id')!=pilot['release_id']
+        or not isinstance(manifest.get('source_commit'),str)
+        or not re.fullmatch(r'[0-9a-f]{40}',manifest['source_commit'])):
+        raise ValueError('Pilot manifest release/source mismatch')
+    rows=manifest.get('assets')
+    if not isinstance(rows,list) or len(rows)!=5 or any(not isinstance(r,dict) for r in rows):
+        raise ValueError('Pilot payload inventory is invalid')
+    expected={prefix+'-'+asset['version']+'.zip' for prefix in ('EPUGuild','epu-discord','EPU-Updater','EPU-Sync-Helper')}|{'release.json'}
+    if any(not isinstance(r.get('name'),str) for r in rows) or {r['name'] for r in rows}!=expected:
+        raise ValueError('Pilot payload names are invalid')
+    helper=next(r for r in rows if r['name']=='EPU-Sync-Helper-'+asset['version']+'.zip')
+    if helper.get('id')!=pilot['asset_id'] or helper.get('bytes')!=asset['size'] or helper.get('sha256')!=asset['digest']:
+        raise ValueError('Pilot manifest does not bind this helper asset')
+
+
 def check(home,current,get=fetch,health=health_check):
-    release=checked_step('release-lookup',get,API,1024*1024)
+    channel=update_channel(read(Path(home)/'update-settings.json'))
+    release=checked_step('release-lookup',get,PILOT_API if channel=='pilot' else API,1024*1024)
     release=checked_step('release-verification',json.loads,release)
-    asset=checked_step('release-verification',release_asset,release,current)
+    asset=checked_step('release-verification',select_pilot if channel=='pilot' else release_asset,release,current)
     if not asset:return None
     settings=read(Path(home)/'app.json')
     if settings.get('failed_version')==asset['version']:return None
+    if 'pilot' in asset:
+        manifest=checked_step('release-lookup',get,asset['pilot']['url'],1024*1024)
+        checked_step('release-verification',verify_pilot_manifest,asset,manifest)
     data=checked_step('download',get,asset['url'],MAX_DOWNLOAD)
     candidate=stage(home,asset,data,health)
     checked_step('update-log',log,home,'Verified helper '+candidate['version']+'; ready to restart.')
