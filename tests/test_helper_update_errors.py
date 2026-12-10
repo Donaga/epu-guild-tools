@@ -14,7 +14,7 @@ def package():
     return buf.getvalue()
 
 def release(data):
-    return {'tag_name':'v0.44.0','assets':[{'name':'EPU-Sync-Helper-0.44.0.zip',
+    return {'tag_name':'v0.44.0','draft':False,'prerelease':False,'assets':[{'name':'EPU-Sync-Helper-0.44.0.zip',
       'browser_download_url':'https://github.com/'+u.REPO+'/releases/download/v0.44.0/EPU-Sync-Helper-0.44.0.zip',
       'size':len(data),'digest':'sha256:'+hashlib.sha256(data).hexdigest()}]}
 
