@@ -309,29 +309,104 @@ function ns.WorkflowCommands(query)
   for _,r in ipairs(commands) do if (r[1].." "..r[2].." "..r[3]):lower():find(query,1,true) then out[#out+1]=r end end
   return out
 end
+-- Favorites contain only a bounded allowlist of existing tool IDs. They live
+-- in the current character record, never in shared guild or helper payloads.
+local favoriteCommands={}
+for _,command in ipairs(commands) do favoriteCommands[command[3]]=command end
+local FAVORITE_LIMIT=12
+local function KnownFavorite(id)
+  return ns.IsReadableString(id) and favoriteCommands[id]~=nil
+end
+function ns.ToolFavoriteIds()
+  local saved=ns.cdb and ns.cdb.toolFavorites
+  local result,seen={},{}
+  if type(saved)~="table" or saved.version~=1 or type(saved.ids)~="table" then return result end
+  for index,id in ipairs(saved.ids) do
+    if index>128 then break end
+    if KnownFavorite(id) and not seen[id] then
+      result[#result+1]=id;seen[id]=true
+      if #result>=FAVORITE_LIMIT then break end
+    end
+  end
+  return result
+end
+function ns.IsToolFavorite(id)
+  if not KnownFavorite(id) then return false end
+  for _,value in ipairs(ns.ToolFavoriteIds()) do if value==id then return true end end
+  return false
+end
+function ns.SetToolFavorite(id,on)
+  if type(ns.cdb)~="table" or not KnownFavorite(id) or type(on)~="boolean" then return false,"Choose an existing tool." end
+  local saved=ns.cdb.toolFavorites
+  if type(saved)=="table" and saved.version~=1 then return false,"These favorites were saved by a different format; update the addon first." end
+  local ids,found={},false
+  for _,value in ipairs(ns.ToolFavoriteIds()) do
+    if value==id then found=true;if on then ids[#ids+1]=value end
+    else ids[#ids+1]=value end
+  end
+  if on and not found then
+    if #ids>=FAVORITE_LIMIT then return false,"You can pin up to 12 tools. Unpin one first." end
+    ids[#ids+1]=id
+  end
+  ns.cdb.toolFavorites={version=1,ids=ids}
+  return true
+end
+function ns.ToolLauncherCommands(query,favoritesOnly)
+  local favorites={};for index,id in ipairs(ns.ToolFavoriteIds()) do favorites[id]=index end
+  local indexed={}
+  for index,command in ipairs(ns.WorkflowCommands(query)) do
+    if not favoritesOnly or favorites[command[3]] then indexed[#indexed+1]={command=command,index=index,rank=favorites[command[3]] or math.huge} end
+  end
+  table.sort(indexed,function(a,b) if a.rank~=b.rank then return a.rank<b.rank end return a.index<b.index end)
+  local result={};for _,entry in ipairs(indexed) do result[#result+1]=entry.command end
+  return result
+end
 local launcher
 function ns.ShowToolLauncher()
   if not launcher then
     local w=ns.InterfaceWindow("EPUGuildToolLauncher",UIParent,"Find a tool",540,440); launcher=w
     w.search=ns.InterfaceInput(w,500,"Search tools: mail, talents, fishing..."); w.search:SetPoint("TOPLEFT",20,-42)
-    w.buttons={}; w.page=1
+    w.buttons={};w.pinButtons={};w.page=1;w.favoritesOnly=false
     function w:Refresh()
-      local rows=ns.WorkflowCommands(self.search:GetText()); local count=math.max(1,math.ceil(#rows/9)); self.page=math.min(self.page,count)
+      if self.favoriteCharacter~=ns.cdb then self.favoriteCharacter=ns.cdb;self.favoritesOnly=false;self.page=1 end
+      local rows=ns.ToolLauncherCommands(self.search:GetText(),self.favoritesOnly)
+      local count=math.max(1,math.ceil(#rows/9)); self.page=math.max(1,math.min(self.page,count))
+      self.favorites:SetLabel(self.favoritesOnly and "Favorites: On" or "Favorites: Off")
+      self.favorites:SetOn(self.favoritesOnly)
       for i=1,9 do
-        local b=self.buttons[i]
-        if not b then b=ns.InterfaceButton(self,"",500,30); b:SetPoint("TOPLEFT",20,-76-(i-1)*33); self.buttons[i]=b end
-        local r=rows[(self.page-1)*9+i]; b:SetShown(r~=nil)
-        if r then local cmd=r[3]; b:SetLabel(r[1].." - "..r[2]); b:SetScript("OnClick",function() w:Hide(); SlashCmdList.EPUGUILD(cmd) end) end
+        local b=self.buttons[i];local pin=self.pinButtons[i]
+        if not b then
+          b=ns.InterfaceButton(self,"",440,30);b:SetPoint("TOPLEFT",20,-106-(i-1)*33);self.buttons[i]=b
+          pin=ns.InterfaceButton(self,"Pin",55,30);pin:SetPoint("TOPLEFT",465,-106-(i-1)*33);self.pinButtons[i]=pin
+        end
+        local r=rows[(self.page-1)*9+i];b:SetShown(r~=nil);pin:SetShown(r~=nil)
+        b.toolID=r and r[3];pin.toolID=r and r[3]
+        if r then
+          local cmd=r[3];local favorite=ns.IsToolFavorite(cmd)
+          b:SetLabel(r[1].." - "..r[2]);b:SetScript("OnClick",function() w:Hide();SlashCmdList.EPUGUILD(cmd) end)
+          pin:SetLabel(favorite and "Unpin" or "Pin");pin:SetOn(favorite)
+          pin:SetScript("OnClick",function()
+            local ok,reason=ns.SetToolFavorite(cmd,not ns.IsToolFavorite(cmd))
+            if not ok then ns.Print(reason) end
+            w:Refresh()
+          end)
+        else b:SetScript("OnClick",nil);pin:SetScript("OnClick",nil) end
       end
-      self.counter:SetText(self.page.." / "..count.." pages - "..#rows.." tools")
+      self.counter:SetText(self.page.." / "..count.." pages - "..#rows..(self.favoritesOnly and " favorites" or " tools"))
+      self.empty:SetShown(#rows==0)
+      self.empty:SetText(self.favoritesOnly and "No matching favorites. Turn Favorites off and pin a tool." or "No matching tools. Try another search.")
     end
-    w.counter=ns.InterfaceFont(w,11,ns.InterfaceColors.muted); w.counter:SetPoint("BOTTOM",0,15)
-    local prev=ns.InterfaceButton(w,"Previous",80,22); prev:SetPoint("BOTTOMLEFT",20,12); prev:SetScript("OnClick",function() w.page=math.max(1,w.page-1); w:Refresh() end)
-    local next=ns.InterfaceButton(w,"Next",80,22); next:SetPoint("BOTTOMRIGHT",-20,12); next:SetScript("OnClick",function() if w.page*9<#ns.WorkflowCommands(w.search:GetText()) then w.page=w.page+1 end; w:Refresh() end)
-    w.search.onChange=function() w.page=1; w:Refresh() end
-    w.search.onEnter=function() local rows=ns.WorkflowCommands(w.search:GetText()); if #rows==1 then w:Hide(); SlashCmdList.EPUGUILD(rows[1][3]) end end
+    w.favorites=ns.InterfaceButton(w,"Favorites: Off",130,22);w.favorites:SetPoint("TOPLEFT",20,-76)
+    w.favorites:SetScript("OnClick",function() w.favoritesOnly=not w.favoritesOnly;w.page=1;w:Refresh() end)
+    w.hint=ns.InterfaceFont(w,11,ns.InterfaceColors.muted);w.hint:SetPoint("TOPLEFT",160,-81);w.hint:SetText("Pin up to 12 tools to keep them first.")
+    w.empty=ns.InterfaceFont(w,12,ns.InterfaceColors.muted);w.empty:SetPoint("TOPLEFT",20,-112);w.empty:SetWidth(500)
+    w.counter=ns.InterfaceFont(w,11,ns.InterfaceColors.muted);w.counter:SetPoint("BOTTOM",0,15)
+    w.previous=ns.InterfaceButton(w,"Previous",80,22);w.previous:SetPoint("BOTTOMLEFT",20,12);w.previous:SetScript("OnClick",function() w.page=math.max(1,w.page-1);w:Refresh() end)
+    w.next=ns.InterfaceButton(w,"Next",80,22);w.next:SetPoint("BOTTOMRIGHT",-20,12);w.next:SetScript("OnClick",function() if w.page*9<#ns.ToolLauncherCommands(w.search:GetText(),w.favoritesOnly) then w.page=w.page+1 end;w:Refresh() end)
+    w.search.onChange=function() w.page=1;w:Refresh() end
+    w.search.onEnter=function() local rows=ns.ToolLauncherCommands(w.search:GetText(),w.favoritesOnly);if #rows==1 then w:Hide();SlashCmdList.EPUGUILD(rows[1][3]) end end
   end
-  launcher:Show(); launcher:Refresh(); launcher.search:SetFocus()
+  launcher:Show();launcher:Refresh();launcher.search:SetFocus()
 end
 
 function ns.ApplyNotificationPreset(name)
