@@ -7,6 +7,7 @@ import shared_bridge as bridge
 import app_update
 import recovery
 import sync_walkthrough
+import import_outcomes
 
 HOME=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'EPUGuildSync'
 def read(path):
@@ -101,7 +102,7 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
     except (OSError,ValueError,TypeError,KeyError,AttributeError):
         add('Bot queue','UNKNOWN','No current verified feed. Discord queue state is unknown; check setup and the cloud client.')
         add('Incoming cloud feed','WAIT','No valid signed feed for this connection. Old or modified copies are not treated as progress.')
-        for stage in ('Local inbox staging','Saved game handling','Saved game export','Local upload','Bot receipt'):
+        for stage in ('Local inbox staging','Saved game handling','Saved importer outcomes','Saved game export','Local upload','Bot receipt'):
             add(stage,'UNKNOWN','Cannot correlate this stage without a current verified feed.')
         return rows
     add('Bot queue','OBSERVED',str(len(ids))+' queued ID(s) in this signed feed; Discord messages after it was issued are unknown.',feed['issued'])
@@ -154,6 +155,8 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
     add('Saved game handling','IDLE' if not ids else 'OBSERVED' if handled==len(ids) else 'PARTIAL' if handled else 'WAIT',
         str(handled)+' of '+str(len(ids))+' queue ID(s) have saved handling receipts. This can include rejected/stale actions; it does not confirm every revision or outcome. '
         +'Login or /reload imports; a later /reload or logout saves the result.',export_at)
+    outcome_status,outcome_detail=import_outcomes.summarize(exports,entries,now)
+    add('Saved importer outcomes',outcome_status,outcome_detail,export_at)
     add('Saved game export','OBSERVED' if export_at else 'WAIT',
         'Most recent approved saved export; changes still in WoW memory are not visible here.' if export_at else
         'No timestamped approved export found. Use an approved character, then save with /reload or logout.',export_at)
@@ -180,6 +183,8 @@ def sync_progress_advice(rows):
         return 'Next check: addon compatibility or connection role. Some queued actions cannot be staged. Ask the organiser to review this connection and the installed addon before reloading.'
     if status not in ('STAGED','IDLE'):
         return 'Next check: local inbox staging. Start syncing and let the current check finish, then reopen this report. Saving WoW before staging cannot import these queued updates.'
+    if stages.get('Saved importer outcomes') in ('BLOCKED','PARTIAL'):
+        return 'Next check: importer outcomes. Review the fixed applied, rejected, pending and unknown counts below. An EPU data change is not a completed invite, mail, calendar publication or Discord edit; repeating reloads cannot fix a rejected role or expired action.'
     if stages.get('Saved game handling') not in ('OBSERVED','IDLE'):
         return 'Next check: saved game handling. When convenient, log into an approved character or /reload to import; a later /reload or logout saves the result. Nothing forces a reload, and saved receipts can include rejected actions.'
     if stages.get('Saved game export')!='OBSERVED':

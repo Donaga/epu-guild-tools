@@ -67,6 +67,7 @@ MemberMail.lua
 MailTools.lua
 GuildBank.lua
 BankCatalog.lua
+ImportOutcomes.lua
 Discord.lua
 Inbox.lua
 UI.lua
