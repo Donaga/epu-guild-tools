@@ -3,7 +3,7 @@
 Candidate date: 2026-12-10. Branch: `feat/readability-main-ui`.
 Base: integration `0c4c1ff202de93fe8cbb2742e8eb358f2ad43a1a`.
 Includes the A07 module commits from `feat/readability-controls` and the complete D04 navigation branch through `1b31cc34f78c202dd0f57a3dbddad02c5c415a23` (merge `2f0e0d8`).
-Product/test head: `208d0582e27598ac189aece33f3369ad88f7aa49`. Publication head and draft PR are recorded below after publication.
+Product/test head: `208d0582e27598ac189aece33f3369ad88f7aa49`. Initial publication head: `4114d3a90384ac62b40751948647a76b240ad915`. Draft PR: https://github.com/Donaga/epu-guild-tools/pull/164 (base `feat/roadmap-integration`). Subsequent documentation-only publication bookkeeping does not alter the tested source head.
 
 ## Behavior and integration contract
 
