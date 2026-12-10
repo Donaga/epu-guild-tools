@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.44.0 - unreleased roadmap foundation
+
+- Add explicit, revocable confirmation before clearing permanent gold history.
+- Refine recipe requirement explanations and expose excluded items; keep ambiguous red effects unconfirmed.
+- Generalize toolbar wrapping and show stock freshness beside decisions.
+- Add recipient-specific combined delivery previews, stale-preview checks and explicit actual-draft reviews. Sending remains manual.
+- Show session-local WoW calendar-copy verification separately from attendee freshness.
+- Explain helper update failures with redacted stage/code reports.
+- Live-client validation remains pending; see docs/build-progress-2026-12.md.
+
 ## 0.43.3
 
 - **Interactive gold trends:** hover or click anywhere in a column to see exact gold/silver/copper income, spending, net, local date/time and character scope. Transfers are excluded from profit and shown separately. Zero-activity and current partial periods are labelled.
