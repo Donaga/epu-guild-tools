@@ -2,6 +2,23 @@ local _, ns = ...
 -- Verified Journalator 173 API v1 only. No raw logs, archive loads or CSV guesses.
 local VERIFIED_VERSION = "173"
 local METHODS = {"GetRealmSuccessCountByItemName", "GetRealmFailureCountByItemName", "GetRealmLastSoldByItemName"}
+local CAPABILITIES = {"journalator.sold", "journalator.failed", "journalator.lastsold"}
+local registryReady
+local function SharedRegistry()
+  if type(ns.RegisterOptionalAddonCapability) ~= "function" then return false end
+  if registryReady == nil then
+    registryReady = true
+    for index, name in ipairs(METHODS) do
+      local ok, registered = pcall(ns.RegisterOptionalAddonCapability, {
+        id = CAPABILITIES[index], addon = "Journalator", path = {"Journalator", "API", "v1", name},
+        returns = "number", contractVersion = 1,
+      })
+      if not ok or registered ~= true then registryReady = false end
+    end
+  end
+  if not registryReady or type(ns.CallOptionalAddon) ~= "function" then error("registry-unavailable") end
+  return true
+end
 local window
 local function Public(value) return not (issecretvalue and issecretvalue(value)) end
 local function Number(value, max)
@@ -52,14 +69,34 @@ function ns.ReadPersonalSaleEvidence(itemID)
   local resolved, functions, status = pcall(Resolve)
   if not resolved then result.status = "incompatible"; return result end
   if not functions then result.status = status; return result end
+  local failure
   local ok, sold, failed, lastSold = pcall(function()
-    return functions[1]("EPUGuild", itemName), functions[2]("EPUGuild", itemName), functions[3]("EPUGuild", itemName)
+    local shared = SharedRegistry()
+    local values = {}
+    for index = 1, 3 do
+      local success, value
+      if shared then
+        success, value = ns.CallOptionalAddon(CAPABILITIES[index], "EPUGuild", itemName)
+      else
+        success, value = pcall(functions[index], "EPUGuild", itemName)
+      end
+      if not success then
+        failure = value == "invalid-result" and "invalid-result" or "read-failed"
+        return
+      end
+      local valid = Public(value) and (index == 3 and value == nil or
+        (Number(value, 1e12) and (index == 3 or value == math.floor(value))))
+      if not Public(value) or not valid then
+        if shared and type(ns.OptionalAddonDeferredFailure) == "function" then
+          ns.OptionalAddonDeferredFailure(CAPABILITIES[index])
+        end
+        failure = "invalid-result"; return
+      end
+      values[index] = value
+    end
+    return values[1], values[2], values[3]
   end)
-  if not ok then result.status = "read-failed"; return result end
-  if not Number(sold, 1e12) or sold ~= math.floor(sold) or not Number(failed, 1e12) or failed ~= math.floor(failed)
-    or not Public(lastSold) or (lastSold ~= nil and not Number(lastSold, 1e12)) then
-    result.status = "invalid-result"; return result
-  end
+  if not ok or failure then result.status = failure or "read-failed"; return result end
   result.soldUnits, result.expiredOrCancelledUnits = sold, failed
   result.sampleUnits = sold + failed
   result.lastSoldUnitCopper = lastSold
