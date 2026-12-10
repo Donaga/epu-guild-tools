@@ -176,7 +176,7 @@ function ns.InstallCommunityViews(views,env)
             local n=ns.ChatUnreadFor(ch)
             out[#out+1]={key="chat:"..ch,title=ns.CHAT_CHANNELS[ch].label..(n>0 and (" |cff66a6ff("..n..")|r") or ""),
               icon=ns.CHAT_CHANNELS[ch].icon,
-              sub=e and ((ns.Short and ns.Short(e.who) or e.who)..(e.sys and " " or ": ")..e.msg) or "Nothing yet",
+              sub=e and (e.sys=="fail" and ("Not delivered: "..e.msg) or ((ns.Short and ns.Short(e.who) or e.who)..(e.sys and " " or ": ")..e.msg)) or "Nothing yet",
               right=e and ((n>0 and ("|cff66a6ff"..n.." new|r · ") or "")..ns.ChatAgo(e.t)) or "",
               onClick=function() if ns.ChatFocus then ns.ChatFocus(nil) end; Open("chatwith",ch) end}
           end
@@ -190,10 +190,10 @@ function ns.InstallCommunityViews(views,env)
           if ns.roster[short] then icon,coords=ns.ClassIcon(ns.roster[short].classFile) end
           out[#out+1]={key="chat:w:"..c.who,title=short..(c.unread>0 and (" |cff4ade80("..c.unread..")|r") or ""),
             icon=icon or "Interface\\Icons\\INV_Letter_15", iconCoords=coords,
-            dot=(ns.roster[short] or {}).online,
-            sub=(e.out and "You: " or "")..e.msg,right=(c.unread>0 and ("|cff4ade80"..c.unread.." new|r · ") or "")..ns.ChatAgo(e.t),
+            dot=(ns.PlayerOnline or function() end)(c.who),
+            sub=e.sys=="fail" and ("|cffff6b6bNot delivered:|r "..e.msg) or ((e.out and "You: " or "")..e.msg),right=(c.unread>0 and ("|cff4ade80"..c.unread.." new|r · ") or "")..ns.ChatAgo(e.t),
             onClick=function() if ns.ChatFocus then ns.ChatFocus(nil) end; Open("chatwith","w:"..c.who) end,
-            onRightClick=function(self) if ns.GuildmateMenu and ns.roster[short] then ns.GuildmateMenu(self,short) end end}
+            onRightClick=function(self) if ns.PlayerMenu then ns.PlayerMenu(self,c.who) end end}
         end
       end
       -- search: every saved message that matches, newest first

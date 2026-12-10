@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+A /reload is enough after updating: this version adds no new files.
+
+- **Right-click a player for a menu, like WoW's own chat.** Right-clicking a name in EPU's chat (the Chat page and the pop-out chat window, including Party, Raid, Guild and Tells) no longer jumps to the tell window. It opens a menu instead: the player's name and whether they're online (with their zone when EPU knows it), then **Whisper**, **Invite to group**, **Add friend**, **Ignore** (or **Stop ignoring**), **Who is this?** and **Copy name**. Guildmates also get **Set a waypoint**, **Ask to join their layer** and **Guildmate details**. **More WoW options** opens the game's own player menu for the rest, such as Report. Left-clicking a name still opens your conversation with them.
+  - The same menu opens from a right-click on guildmates in the Guildmates list, on conversations in the Chat list, on guild map pins, from the **More** button in a conversation, and from the name at the top of a one-person chat window. It now works for anyone you whisper, not just guildmates.
+  - **Online status** comes from the guild roster, your friends list, or your party or raid. For anyone else it says so, and **Who is this?** asks the game.
+- **Whispers that didn't arrive are shown as not delivered.** When you whisper someone who isn't online, the game prints "No player named ... is currently playing." and the whisper used to vanish from EPU's conversation. Now it shows in the conversation, marked **Not delivered**, with what you wrote. This works for whispers typed in EPU or in WoW's own chat.
+
 ## 0.40.1
 
 A /reload is enough after updating: this version adds no new files.
