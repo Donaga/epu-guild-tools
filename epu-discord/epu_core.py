@@ -446,7 +446,7 @@ def category_of(class_id: int | None, subclass_id: int | None = 0) -> str:
 def game_client_context(value):
     """Allowlisted observed client/export context, never a server-build assertion."""
     if not isinstance(value,dict) or set(value)-{'api','version','build','interface','project'} or value.get('api')!='GetBuildInfo': return None
-    def whole(v,maximum): return type(v) in (int,float) and math.isfinite(v) and 0<v<=maximum and v==int(v)
+    def whole(v,maximum): return type(v) in (int,float) and 0<v<=maximum and math.isfinite(v) and v==int(v)
     if any(not isinstance(value.get(k),str) or not 0<len(value[k])<=40 or any(ord(c)<32 for c in value[k]) for k in ('version','build')) or not whole(value.get('interface'),10000000): return None
     out=dict(api='GetBuildInfo',version=value['version'],build=value['build'],interface=int(value['interface']))
     if 'project' in value:
@@ -746,7 +746,7 @@ class GuildData:
         """Exact selected-character/profession proof; legacy mats/market are not proof."""
         def unknown(reason): return dict(known=False, reason=reason)
         def whole(value, maximum=1000000):
-            return type(value) in (int,float) and math.isfinite(value) and 0 < value <= maximum and value == int(value)
+            return type(value) in (int,float) and 0 < value <= maximum and math.isfinite(value) and value == int(value)
         if not isinstance(key,str) or not 0 < len(key) <= 180 or not isinstance(crafter,str) or not 0<len(crafter)<=80 or crafter not in self.members:
             return unknown('Choose a current guild crafter and recipe.')
         if (self.g.get('unconf') or {}).get('recipes',{}).get(crafter):
@@ -815,7 +815,7 @@ class GuildData:
         if output and r.get('item')!=int(output[1]) or service and (r.get('item') is not None or r.get('spell')!=service) or not output and not service:
             return dict(known=False,reason='Request output identity does not match its recipe key.',materials=[])
         qty=r.get('qty'); delivered=r.get('delivered') or 0
-        if type(qty) not in (int,float) or not math.isfinite(qty) or not 0<qty<=1000000 or qty!=int(qty) or type(delivered) not in (int,float) or not math.isfinite(delivered) or not 0<=delivered<=qty or delivered!=int(delivered):
+        if type(qty) not in (int,float) or not 0<qty<=1000000 or not math.isfinite(qty) or qty!=int(qty) or type(delivered) not in (int,float) or not 0<=delivered<=qty or not math.isfinite(delivered) or delivered!=int(delivered):
             return dict(known=False,reason='Requested or delivered output quantity is invalid.',materials=[])
         evidence=self.craft_output_evidence(key,r.get('crafter'),now)
         if not evidence['known']: return dict(evidence,materials=[])
