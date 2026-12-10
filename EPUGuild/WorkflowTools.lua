@@ -30,7 +30,7 @@ function ns.BankStockEvidence(item)
     if w.holder==ns.GB_KEY and ns.GuildBankIsOpen() then
       local stacks,tabs=ns.GuildBankLiveStacks(); local n=0
       for _,st in ipairs(stacks) do if st.id==item and (not w.tab or st.tab==w.tab) then n=n+st.n end end
-      live=w.tab and tabs[w.tab] and tabs[w.tab].loaded or (not w.tab and n==w.n)
+      live=n==w.n and ((w.tab and tabs[w.tab] and tabs[w.tab].loaded) or not w.tab)
     end
     local t=w.tab and g.gbTabs and g.gbTabs[w.tab] and g.gbTabs[w.tab].t or s.bankTime or (type(s.v)=="number" and s.v or type(s.v)=="table" and s.v.t)
     out[#out+1]=w.holder..(w.tabName and (" / "..w.tabName) or "")..": "..w.n.." - "..(live and "checked at this open bank" or "recorded stock, "..Ago(t))

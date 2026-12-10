@@ -708,9 +708,11 @@ function ns.FillCommunityDetails(kind,key,det)
       det:Text("Group slots · "..r.places.t.." tank · "..r.places.h.." healer · "..r.places.d.." DPS",C.gold)
     end
     if ns.FindEventPlayers then
-      det:Buttons({{"Find missing players",function() ns.FindEventPlayers(key) end},
-        {"Preparation",function() ns.UI:OpenDetails("runprep",key) end},
-        {"Signup sources",function() ns.UI:OpenDetails("signupreview",key) end}})
+      if r.kind=="dungeon" then
+        det:Buttons({{"Find missing players",function() ns.FindEventPlayers(key) end},
+          {"Preparation",function() ns.UI:OpenDetails("runprep",key) end}})
+      end
+      det:Buttons({{"Signup sources",function() ns.UI:OpenDetails("signupreview",key) end}})
     end
     local replies=ns.EventResponses(key)
     local responseLabels={going="Going",tentative="Tentative",declined="Can't make it"}
