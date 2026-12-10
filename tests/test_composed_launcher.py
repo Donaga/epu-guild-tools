@@ -16,5 +16,24 @@ check('routing explanation is discoverable',A.ev("__openTool('Why alerts','alert
 check('routing explanation opens actual detail',A.ev('__ns.UI.details.kind')=='noticerouting')
 A.ex("__ns.SetToolFavorite('profiles',true);__ns.SetToolFavorite('today',true)")
 check('new explicit tool IDs participate in bounded favorites',A.ev('__ns.IsToolFavorite("profiles") and __ns.IsToolFavorite("today")'))
+
+# Click real launcher controls; opening a review must not query optional APIs or send.
+A.ex("__beforeSends=#__out; __ns.RegisterOptionalAddonCapability=__ns.RegisterOptionalAddonCapability")
+for query, tool, window in [
+    ('Walkthroughs','walkthrough','EPUGuildWalkthrough'),
+    ('Plan a session','sessionplan','EPUGuildSessionPlan'),
+    ('Availability polls','polls','EPUGuildActivityPolls'),
+    ('Deliveries','deliveries','EPUGuildDeliveries'),
+    ('Recipe wishlist','wishlist','EPUGuildRecipeWishlist'),
+    ('Training plan','training','EPUGuildTrainingPlanner'),
+    ('My other inventory','inventory','EPUGuildPersonalInventory'),
+    ('Personal sales','sales','EPUGuildPersonalSaleEvidence'),
+]:
+    check(tool+' is discoverable through actual launcher',A.ev("__openTool("+repr(query)+","+repr(tool)+")"))
+    check(tool+' opens its real review window',A.ev(window+' and '+window+':IsShown()'))
+for query, tool, kind in [('Mentor matching','mentors','mentors'),('Sync save advice','reloadadvice','reloadadvice')]:
+    check(tool+' is discoverable through actual launcher',A.ev("__openTool("+repr(query)+","+repr(tool)+")"))
+    check(tool+' opens actual details',A.ev('__ns.UI.details.kind')==kind)
+check('opening new tools does not send guild messages',A.ev('#__out==__beforeSends'))
 check('launcher integration has no runtime errors',A.ev('(__errors or 0)==0'))
 sys.exit(1 if check.failed else 0)

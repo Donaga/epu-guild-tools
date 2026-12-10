@@ -136,7 +136,7 @@ function ns.MergeNeeds(sender, nd)
   g.needs.v = math.max(g.needs.v, nd.v)
 end
 local send = ns.Send
-ns.Send = function(kind, b, channel, target)
+ns.Send = function(kind, b, channel, target, valid)
   if kind == "D" and b and b.needs and ns.IsBankTrusted(ns.me) then
     local g = ns.G()
     local entries = NeedState(g)
@@ -151,14 +151,14 @@ ns.Send = function(kind, b, channel, target)
     end
     if not b.sync then
       -- Coalesce rapid edits instead of queueing a growing full snapshot for each item.
-      ns.Debounce("publishNeeds", 0.5, function() send("D", {needs=g.needs}, channel, target) end)
+      ns.Debounce("publishNeeds", 0.5, function() send("D", {needs=g.needs}, channel, target, valid) end)
       local other,any={},false
       for k,v in pairs(b) do if k~="needs" then other[k]=v; any=true end end
       if not any then return end
       b=other
     end
   end
-  return send(kind,b,channel,target)
+  return send(kind,b,channel,target,valid)
 end
 
 function ns.VerifyCharacter(id)

@@ -7,6 +7,7 @@ import shared_bridge as bridge
 import app_update
 import recovery
 import sync_walkthrough
+import import_outcomes
 
 HOME=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'EPUGuildSync'
 def read(path):
@@ -101,7 +102,7 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
     except (OSError,ValueError,TypeError,KeyError,AttributeError):
         add('Bot queue','UNKNOWN','No current verified feed. Discord queue state is unknown; check setup and the cloud client.')
         add('Incoming cloud feed','WAIT','No valid signed feed for this connection. Old or modified copies are not treated as progress.')
-        for stage in ('Local inbox staging','Saved game handling','Saved game export','Local upload','Bot receipt'):
+        for stage in ('Local inbox staging','Saved game handling','Saved importer outcomes','Bot importer receipt','Saved game export','Local upload','Bot receipt'):
             add(stage,'UNKNOWN','Cannot correlate this stage without a current verified feed.')
         return rows
     add('Bot queue','OBSERVED',str(len(ids))+' queued ID(s) in this signed feed; Discord messages after it was issued are unknown.',feed['issued'])
@@ -154,6 +155,8 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
     add('Saved game handling','IDLE' if not ids else 'OBSERVED' if handled==len(ids) else 'PARTIAL' if handled else 'WAIT',
         str(handled)+' of '+str(len(ids))+' queue ID(s) have saved handling receipts. This can include rejected/stale actions; it does not confirm every revision or outcome. '
         +'Login or /reload imports; a later /reload or logout saves the result.',export_at)
+    outcome_status,outcome_detail=import_outcomes.summarize(exports,entries,now)
+    add('Saved importer outcomes',outcome_status,outcome_detail,export_at)
     add('Saved game export','OBSERVED' if export_at else 'WAIT',
         'Most recent approved saved export; changes still in WoW memory are not visible here.' if export_at else
         'No timestamped approved export found. Use an approved character, then save with /reload or logout.',export_at)
@@ -161,6 +164,9 @@ def sync_progress(folder,wow,local=None,now=None,context=None):
     add('Local upload','WRITTEN' if sent else 'WAIT',
         'An upload was recorded locally. A local write alone does not prove cloud delivery.' if sent else
         'No upload recorded yet; start syncing after saving approved game data.',local.get('uploaded_at') if sent else None)
+    receipt_status,receipt_detail=import_outcomes.receipt_summary(payload,local,cfg,now)
+    receipt_at=(payload.get('import_receipts_v1') or {}).get('received') if receipt_status in ('ACKNOWLEDGED','PARTIAL','IDLE') else None
+    add('Bot importer receipt',receipt_status,receipt_detail,receipt_at)
     received=payload.get('received_sequence',0)
     ack=sent is not None and type(received) is int and received>=sent
     add('Bot receipt','ACKNOWLEDGED' if ack else 'WAIT',
@@ -180,6 +186,8 @@ def sync_progress_advice(rows):
         return 'Next check: addon compatibility or connection role. Some queued actions cannot be staged. Ask the organiser to review this connection and the installed addon before reloading.'
     if status not in ('STAGED','IDLE'):
         return 'Next check: local inbox staging. Start syncing and let the current check finish, then reopen this report. Saving WoW before staging cannot import these queued updates.'
+    if stages.get('Saved importer outcomes') in ('BLOCKED','PARTIAL'):
+        return 'Next check: importer outcomes. Review the fixed applied, rejected, pending and unknown counts below. An EPU data change is not a completed invite, mail, calendar publication or Discord edit; repeating reloads cannot fix a rejected role or expired action.'
     if stages.get('Saved game handling') not in ('OBSERVED','IDLE'):
         return 'Next check: saved game handling. When convenient, log into an approved character or /reload to import; a later /reload or logout saves the result. Nothing forces a reload, and saved receipts can include rejected actions.'
     if stages.get('Saved game export')!='OBSERVED':
@@ -363,12 +371,36 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     ttk.Button(buttons,text='Minimize',command=root.iconify).pack(side='right')
     preferences=app_update.read(HOME/'update-settings.json')
     automatic=tk.BooleanVar(value=preferences.get('automatic',True))
+    accepted_pilot=app_update.update_channel(preferences)=='pilot'
+    pilot=tk.BooleanVar(value=accepted_pilot)
     update_status=tk.StringVar(value='Version '+app_update.VERSION+' - automatic update checks every 30 minutes.')
     ttk.Label(frame,textvariable=update_status,wraplength=600).pack(anchor='w',pady=(10,0))
     def save_update_preference():
-        try:app_update.atomic(HOME/'update-settings.json',{'automatic':automatic.get()})
-        except OSError:update_status.set('Could not save the update preference; check local disk permissions.')
+        try:
+            app_update.atomic(HOME/'update-settings.json',{'automatic':automatic.get(),
+                'channel':'pilot' if pilot.get() else 'stable','pilot_opt_in':pilot.get() is True})
+            return True
+        except OSError:
+            update_status.set('Could not save the update preference; check local disk permissions.')
+            return False
+    def change_pilot_channel():
+        nonlocal accepted_pilot,pending_update
+        if checking_update:
+            pilot.set(accepted_pilot)
+            messagebox.showinfo('Update channel','Wait for the current update check to finish before changing channels.',parent=root)
+            return
+        if pilot.get() and not messagebox.askyesno('Opt into pilot updates?',
+            'Pilot releases are prereleases for consenting testers. Keep private backups and retain the previous helper. '
+            'Enable pilot updates on this installation? Turning this off stops future pilot selection; it does not downgrade the installed helper.',parent=root):
+            pilot.set(accepted_pilot);return
+        if not save_update_preference():
+            pilot.set(accepted_pilot);return
+        accepted_pilot=pilot.get() is True
+        pending_update=None
+        restart_button.state(['disabled'])
+        update_status.set('Update channel: '+('pilot (explicit opt-in)' if accepted_pilot else 'stable')+'. Check for updates when ready.')
     ttk.Checkbutton(frame,text='Keep this helper up to date automatically',variable=automatic,command=save_update_preference).pack(anchor='w')
+    ttk.Checkbutton(frame,text='Opt into pilot helper updates on this installation',variable=pilot,command=change_pilot_channel).pack(anchor='w')
     update_buttons=ttk.Frame(frame);update_buttons.pack(fill='x',pady=(6,0))
     def restart_for_update():
         nonlocal restart_code,restart_not_before

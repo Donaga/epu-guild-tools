@@ -2,28 +2,7 @@
 from simcore import *
 from pathlib import Path
 
-def client(locale='enUS', reject=False):
-    c=Client.__new__(Client); c.name='Chris Baker'; c.rt=L.LuaRuntime(unpack_returned_tuples=True)
-    c.ex(Path(HERE,'stubs.lua').read_text())
-    c.ex('''__name='Chris Baker'; __rankName='Officer'; __rankIndex=1; __roster={{'Chris Baker','Officer',1}}
-STANDARD_TEXT_FONT='Fonts/Locale.ttf'
-fontSets=0;made=0
-local mt=getmetatable(UIParent)
-mt.SetFont=function(self,path,size,flags)
- fontSets=fontSets+1
- if rejectPrimary and path:find('Inter',1,true) then return false end
- self._font={path,size,flags}; return true
-end
-mt.GetFont=function(self) if self._font then return unpack(self._font) end end
-local fs,tx=mt.CreateFontString,mt.CreateTexture
-mt.CreateFontString=function(...) made=made+1; return fs(...) end
-mt.CreateTexture=function(...) made=made+1; return tx(...) end
-local cf=CreateFrame; CreateFrame=function(...) made=made+1; return cf(...) end
-''')
-    c.rt.globals().testLocale=locale; c.rt.globals().rejectPrimary=reject
-    c.ex("GetLocale=function() return testLocale end")
-    c.ex(f'__load("{ADDON}")')
-    return c
+from readability_fixture import client
 
 A=client()
 def ok(label,expr): check(label,A.ev(expr))
@@ -82,11 +61,36 @@ B=client(); B.ex('''__ns.OpenReadabilitySettings(); w=EPUGuildReadability; w:Ref
 local mt=getmetatable(UIParent)
 mt.GetChildren=function() error('recursive traversal') end
 mt.GetRegions=function() error('recursive traversal') end
+-- The main registry has weak keys. Synthetic parent frames do not retain all
+-- child font objects, so collection may shrink its live set between clicks.
+-- Count each actual application, never multiply the last snapshot by 100.
+__ns.UI:ApplyReadability()
+local maxRegistry=__ns.UI.readabilityFontVisits
+local setFont=mt.SetFont
+local writes={}
+mt.SetFont=function(self,...)
+  writes[self]=(writes[self] or 0)+1
+  return setFont(self,...)
+end
 warm=made; initialTimers=#__timers; startSets=fontSets
-for i=1,100 do w.buttons[i%2==0 and 'larger' or 'standard']:Click() end
+exactPasses=true; boundedPasses=true; singleWrites=true; expectedSets=0
+for i=1,100 do
+  writes={}
+  local before=fontSets
+  w.buttons[i%2==0 and 'larger' or 'standard']:Click()
+  local visits=__ns.UI.readabilityFontVisits or 0
+  expectedSets=expectedSets+#w.fontRows+visits
+  exactPasses=exactPasses and fontSets-before==#w.fontRows+visits
+  boundedPasses=boundedPasses and visits<=maxRegistry
+  for _,count in pairs(writes) do singleWrites=singleWrites and count==1 end
+  -- Deliberately exercise weak-registry collection; keep traversal forbidden.
+  if i%10==0 then writes={};collectgarbage('collect') end
+end
 ''')
 check('100 actual settings clicks allocate no additional widgets',B.ev('made==warm'))
-check('application visits only a fixed explicit widget list',B.ev('w.lastFontVisits==#w.fontRows and #w.fontRows==12 and fontSets-startSets==100*12'))
+check('application visits only a fixed explicit widget list',B.ev('w.lastFontVisits==#w.fontRows and #w.fontRows==12 and exactPasses and fontSets-startSets==expectedSets'))
+check('registry never exceeds warmed bound and each font is written once per click',B.ev('boundedPasses and singleWrites'))
+check('count fixture has no hidden extra gold or main refresh work',B.ev('not __ns.UI:IsShown() and EPUGuildGoldTracker==nil'))
 check('no timer or per-frame traversal added',B.ev('#__timers==initialTimers and w:GetScript("OnUpdate")==nil'))
 check('no runtime errors',not A.ev('__errors') and not B.ev('__errors'))
 sys.exit(bool(check.failed))

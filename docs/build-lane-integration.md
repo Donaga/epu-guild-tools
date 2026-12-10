@@ -11,3 +11,13 @@ Composition resolutions retain both startup modules at additive TOC conflicts an
 Remaining source work continues independently: C07 reminders, D04 graph history, A10 Today, A12 walkthroughs, A07 readability, C11 polls, B02 advisory claims, E04 reload advice and other unbuilt backlog items. See roadmap-status-2026-12.md; it must be refreshed as those candidates arrive. This composition does not claim the 60-item roadmap complete.
 
 Before any stable merge/release: inspect the final exact source/CI head, run combined regressions after new integrations, execute and record the client gates, address actual failures, then verify packaging/assets. New TOC files require a full WoW restart after eventual installation. No automatic reload, native send, calendar publishing, invite, purchase, antivirus bypass or live restore is authorized by this test report.
+
+## Expanded candidate composition, 2026-12-10
+
+Fully passing earlier composition `620dcbc9309dea2b50db1bade5ddf6915f19406e`: **4,463 checks passed in 79 seconds**. This source was pushed only to the integration branch.
+
+Expanded source `1684147aa5422d10bbb43e4106a49dfbf8db5895` includes C10/C12, importer outcomes, actual A07 main/gold controls and D04 graph navigation, B02/B04, D11, B09/B11, D09 personal comparison, E11 pilot opt-in/publication tooling, and E12 hosting evaluation. Exact final heads of PRs 158, 163-176 used here were checked with six SUCCESS checks each (excluding root integration PR155). Additive startup entries were retained; the native training/Syndicator optional dependencies and explicit owned slash aliases were combined. Readability's newer shared fixture and actual main font hooks replace the older preview-only wording/tests.
+
+Expanded combined run: **5,044 checks passed in 86 seconds, with test_readability.py failing one bounded font-update-count assertion**. Other actual readability control/graph checks passed. This is not a clean full-suite result; the readability owner is investigating the composed behavior. All native/live/provider/package gates remain NOT RUN.
+
+Root subsequently added actual launcher destinations for walkthroughs, session plans, polls, mentors, delivery queues, recipe wishes, training plans, other inventory, personal sales and sync save advice. **31 actual callback checks passed**; opening the tools sent no guild messages in the fixture. Remaining batches continue; see the refreshed full-roadmap ledger.
