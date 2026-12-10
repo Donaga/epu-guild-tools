@@ -72,3 +72,29 @@ The committed PR base still lacks the producer API; its native-scan test fails e
   "tests/test_supply_scanned_material_contract.py": "fe3da635a29b7656f236ea1bad55e088a9b95435f5999b9346e62b96706c2eaa"
 }
 ```
+
+## Final delivered committed-source verification
+
+Final producer **`dbb8cd2963eca0af6ca7d94e4e703f6fdd70f45b`**, draft PR203, was delivered by coordinator after implementation eb3093f, root507a composition and final guards. It is composed here at **`c834c21d8583925447dcfb5ceeadab9012f11c9d`**. The focused PR201 base `test/supply-demand-producer-base` is pinned to that exact producer commit. D12 runtime correction remains **`66d2e32b3bf32c0780fc4b10ee0aa5adcf4f6cf3`**.
+
+Actual committed-source results, separate from every exploratory run above:
+
+- `tests/run_all.py supply`: **142 PASS/3s**, all suites passed (39 transport,59 existing model/UI,11 independent receipt boundaries,18 demand disclosure/refusal/manual-choice checks,15 actual scan/context checks).
+- `tests/run_all.py craft_material`: **106 PASS/4s**, all suites passed (29 context,5 bounded performance,72 producer material checks).
+- `git diff --exit-code dbb8cd2 --` for all listed producer source paths: clean. No copied uncommitted files or producer edits are part of this verification. Runtime subprocess imports point to this composed checkout.
+- No broad test expansion was required for this bounded consumer handoff. PR CI is tracked separately; neither the producer's previous full count nor exploratory counts are substituted for these exact runs.
+
+The three concrete consumer regressions are resolved. Typed quantity and the existing Create reconciliation policy are retained; verified donation completion remains unaffected. No new runtime source file, source-inventory path or protocol was introduced. Live gates remain **NOT RUN**. Remaining hook: root integrates the focused PR201 correction with producer PR203 and records combined CI/live status separately.
+
+SHA256 of exact producer **committed Git blobs** (normalized repository bytes, not platform checkout line endings):
+
+```json
+{
+  "EPUGuild/CraftMaterials.lua": "146a5f7a40b1f876bc9ff8e85d8185fd780991c9de8b994c46b91198aee8ccbf",
+  "EPUGuild/BankCatalog.lua": "3fe0ac92488901ecc9f13b5eefc33d0e489170b1b0ae2c27cd638fea4534bf76",
+  "EPUGuild/BankLedger.lua": "b7598da928e9d1d7c5481f08395b66f77f9716edbd9a7468322dc3a39dbb6b61",
+  "EPUGuild/Data.lua": "e0db93f1ca1751ed20aba5da559ca53f136a832fedecb2873b236e1b1c9bdfca",
+  "EPUGuild/Planning.lua": "7c487ff8471db1a96edff8452a9b9354d95afc67005198c446c6d1c92a313e8b",
+  "tests/simcore.py": "17dae30c5ef6f8e79437771a020367137b9bd66c521db82805b0f3630b39d7a4"
+}
+```
