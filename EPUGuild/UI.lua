@@ -465,6 +465,7 @@ UI.clearSearch:Hide()
 UI.clearSearch:SetScript("OnClick", function() UI.search:SetText(""); UI.search:ClearFocus() end)
 UI.search.onChange = function()
   UI.clearSearch:SetShown((UI.search:GetText() or "")~="")
+  if UI.ResetListScroll then UI:ResetListScroll() end
   UI:Refresh()
 end
 UI.search.onEnter = function()
@@ -586,6 +587,7 @@ scroll:SetPoint("BOTTOMRIGHT", -6, 0)
 local child = CreateFrame("Frame", nil, scroll)
 child:SetSize(400, 1)
 scroll:SetScrollChild(child)
+function UI:ResetListScroll() scroll:SetVerticalScroll(0) end
 scroll:EnableMouseWheel(true)
 local thumb = Tex(listArea, "ARTWORK", C.line)
 thumb:SetWidth(3)
@@ -996,6 +998,9 @@ local function ShowRows(data, width, viewIcon)
   for i = #data + 1, #UI.rows do UI.rows[i]:Hide(); UI.rows[i].data = nil end
   if home then y = place.Total() end
   child:SetHeight(math.max(1, y))
+  -- A shorter search/filter result must never remain above the viewport.
+  local maxV = math.max(0, child:GetHeight() - (scroll:GetHeight() or 0))
+  if (scroll:GetVerticalScroll() or 0) > maxV then scroll:SetVerticalScroll(maxV) end
 end
 
 ---------------------------------------------------------------------------
@@ -1282,7 +1287,7 @@ UI.state = {
   needs = { filter = "all" },
   bank = { cat = nil, stock = 'all', quality = nil, mode = nil, sort = 'category', where = nil },
   crafters = { filter = "all", prof = nil },
-  recipes = { prof = nil, online = false, designated = false, crafter = nil, skillup = false },
+  recipes = { category = nil, prof = nil, online = false, designated = false, crafter = nil, skillup = false },
   roster = { filter = "online", role = nil, review = nil },
   sync = { filter = "guild", status = "all", sort = "recent" },
 }
@@ -2229,17 +2234,50 @@ local function RecipeProfs()
   return list
 end
 
+-- Use output-item metadata: works with existing shared recipes, without a rescan.
+local RECIPE_SLOTS = {
+  INVTYPE_HEAD="Head", INVTYPE_NECK="Neck", INVTYPE_SHOULDER="Shoulders",
+  INVTYPE_BODY="Shirts", INVTYPE_CHEST="Chest", INVTYPE_ROBE="Chest",
+  INVTYPE_WAIST="Waist", INVTYPE_LEGS="Legs", INVTYPE_FEET="Feet",
+  INVTYPE_WRIST="Wrists", INVTYPE_HAND="Hands", INVTYPE_FINGER="Rings",
+  INVTYPE_TRINKET="Trinkets", INVTYPE_CLOAK="Cloaks", INVTYPE_SHIELD="Shields",
+  INVTYPE_HOLDABLE="Off-hand", INVTYPE_TABARD="Tabards",
+}
+function ns.RecipeCategory(e)
+  if not e.item then return "Enchantments & services" end
+  local _, _, _, _, _, itemType, subtype, _, slot, _, _, classID = GetItemInfo(e.item)
+  if classID == 1 or classID == 11 then return "Bags" end
+  if classID == 2 then return subtype or "Weapons" end
+  if RECIPE_SLOTS[slot] then return RECIPE_SLOTS[slot] end
+  if classID == 0 then return subtype or "Consumables" end
+  if classID then return subtype or itemType or "Other" end
+  return "Item info pending"
+end
+local function RecipeCategories(prof)
+  local counts, items = {}, {{label="All categories", value=false}}
+  for _, e in ipairs(ns.RecipeIndex()) do
+    if (not prof or e.prof == prof) and ns.IsBoP(e.item or 0) ~= true then
+      local cat = ns.RecipeCategory(e)
+      counts[cat] = (counts[cat] or 0) + 1
+    end
+  end
+  local names = {}; for cat in pairs(counts) do names[#names+1] = cat end
+  table.sort(names)
+  for _, cat in ipairs(names) do items[#items+1] = {label=cat,value=cat,right=tostring(counts[cat])} end
+  return items
+end
+
 local MAX_LIST = 250   -- long lists: show the first 250 and ask people to search
 
 Views.recipes = {
   label = "Recipes", icon = "Interface\\Icons\\INV_Misc_Book_09",
   filtered = function()
     local st=UI.state.recipes
-    return st.prof or st.online or st.designated or st.crafter or st.skillup
+    return st.prof or st.category or st.online or st.designated or st.crafter or st.skillup
   end,
   clearFilters = function()
     local st=UI.state.recipes
-    st.prof,st.crafter,st.online,st.designated,st.skillup=nil,nil,false,false,false
+    st.prof,st.category,st.crafter,st.online,st.designated,st.skillup=nil,nil,nil,false,false,false
   end,
   tools = function(bar)
     UI.profChip = DropChip(bar, 116, "Pick a profession", function()
@@ -2253,7 +2291,14 @@ Views.recipes = {
       local items = { { label = "All professions", value = false } }
       for _, p in ipairs(RecipeProfs()) do items[#items + 1] = { label = p, value = p, right = tostring(counts[p] or 0) } end
       return items
-    end, function() return UI.state.recipes.prof or false end, function(v) UI.state.recipes.prof = v or nil end)
+    end, function() return UI.state.recipes.prof or false end, function(v)
+      UI.state.recipes.prof = v or nil; UI.state.recipes.category = nil; UI:ResetListScroll()
+    end)
+    UI.recipeCategoryChip = DropChip(bar, 132, "Filter recipes by output category", function()
+      return RecipeCategories(UI.state.recipes.prof)
+    end, function() return UI.state.recipes.category or false end, function(v)
+      UI.state.recipes.category = v or nil; UI:ResetListScroll()
+    end)
     UI.onlineChip = bar:Add(Btn(bar, "Online", 56, 22), "left", function()
       UI.state.recipes.online = not UI.state.recipes.online; UI:Refresh()
     end, "Only recipes someone online right now can make")
@@ -2274,7 +2319,8 @@ Views.recipes = {
       local name = e.item and ns.ItemName(e.item, true) or e.name
       local shareable=ns.IsBoP(e.item or 0)~=true
       if shareable then total=total+1 end
-      if shareable and (not st.prof or e.prof == st.prof) then
+      if shareable and (not st.prof or e.prof == st.prof)
+        and (not st.category or ns.RecipeCategory(e) == st.category) then
         local crafters, anyOnline, anyDes, anySkill, hasCrafter = {}, false, false, false, st.crafter == nil
         for _, c in ipairs(e.crafters) do
           local des = ns.IsDesignated(c.who, c.prof)
@@ -4893,6 +4939,8 @@ function UI:Refresh()
     end
     if v == Views.recipes then
       local st = self.state.recipes
+      self.recipeCategoryChip:SetLabel(st.category or "All categories")
+      self.recipeCategoryChip:SetOn(st.category ~= nil)
       self.skillChip:SetOn(st.skillup)
       self.profChip:SetLabel(st.prof or "All professions")
       self.profChip:SetOn(st.prof ~= nil)
