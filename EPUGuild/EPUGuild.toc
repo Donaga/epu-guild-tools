@@ -115,3 +115,5 @@ KitBuilder.lua
 KitBuilderUI.lua
 RestockTargets.lua
 RestockTargetsUI.lua
+SupplyContracts.lua
+SupplyContractsUI.lua
