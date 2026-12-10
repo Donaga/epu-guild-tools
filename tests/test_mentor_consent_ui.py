@@ -86,4 +86,3 @@ P.ex('__before=__ns.MentorProfile(__ns.me).expires;__advance(3601)')
 check('planned availability expires without automatic renewal',P.ev('__ns.MentorProfile(__ns.me).expires==__before and not __ns.MentorProfile(__ns.me).active and #__ns.MentorMatches()==0'))
 check('UI/ownership/reload tests produce no runtime errors',(A.ev('__errors') or 0)==0 and (R.ev('__errors') or 0)==0 and (S.ev('__errors') or 0)==0 and (P.ev('__errors') or 0)==0)
 sys.exit(bool(check.failed))
-

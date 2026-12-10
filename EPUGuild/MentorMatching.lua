@@ -207,5 +207,3 @@ ns.On('PLAYER_LOGIN',function()
   C_Timer.After(30,Tick)
 end)
 ns.On('PLAYER_GUILD_UPDATE',Reset)
-
-
