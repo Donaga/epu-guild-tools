@@ -3,6 +3,8 @@ import sys
 from simcore import *
 A=Client('Chris Baker'); clients[A.name]=A; tick(5)
 A.ex('''
+-- Explicitly exercise the absent optional ledger even on integrated stacks.
+__ns.BankItemLedger=nil
 local g=__ns.G()
 g.guildEvents={event={title='A run',dungeon='gnomeregan',status='scheduled',starts=__ns.Now()+3600,t=123}}
 g.levelingProgress={[__ns.me]={t=99,done={gnomeregan=true}}}

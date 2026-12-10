@@ -361,6 +361,30 @@ function ns.FillWorkflowDetails(kind,key,det)
     return true
   elseif kind=="runprep" then
     det:Reset(nil,nil,"Dungeon preparation",key)
+    local preparation=ns.EventPreparation(key)
+    det:Section("Your preparation")
+    for _,step in ipairs(preparation.steps) do
+      det:Section(step.title.." · "..step.state)
+      det:Text(step.text)
+      det:Text("Source: "..tostring(step.source).." · observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
+      if step.bank then
+        det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.")
+        if not step.bank.reconciled then det:Text("Bank accounting needs review before acting.") end
+        for _,text in ipairs(step.bank.evidence or {}) do det:Text(text) end
+      end
+      for _,expires in ipairs(step.expires or {}) do
+        det:Text("Recorded lockout reset: "..date("%Y-%m-%d %H:%M",expires).." local; event: "..date("%Y-%m-%d %H:%M",step.eventStarts).." local.")
+      end
+      local actions={}
+      for _,action in ipairs(step.actions) do
+        local stepID,actionID=step.id,action.id
+        actions[#actions+1]={action.label,function()
+          if not ns.OpenEventPreparationAction(key,stepID,actionID) then ns.Print("That preparation action changed. Refresh the activity.") end
+        end}
+      end
+      if #actions>0 then det:Buttons(actions) end
+    end
+    det:Section("Group overview")
     for _,r in ipairs(ns.RunPreparation(key)) do det:Section(r.title); det:Text(r.text) end
     det:Buttons({{"Readiness",function() SlashCmdList.EPUGUILD("dungeons") end},{"Personal trackers",function() SlashCmdList.EPUGUILD("trackers") end}})
     return true

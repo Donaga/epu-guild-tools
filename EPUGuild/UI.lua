@@ -4464,6 +4464,28 @@ function UI:FillDetails()
     if r.surplus and r.surplus < r.count then det:Text((r.count - r.surplus) .. " kept for needs and open requests.", C.muted) end
     det:Gap()
     if #specs > 0 then det:Buttons(specs) end
+  elseif kind=="itemledger" then
+    local rows,ledger=ns.BankItemLedgerRows(tonumber(key))
+    if not ledger then UI:CloseDetails();return end
+    det:Reset(ns.ItemIcon(ledger.item),Quality(ledger.item),ns.ItemName(ledger.item,true),"Bank availability ledger")
+    local shown,total=0,0
+    for _,row in ipairs(rows) do
+      local detail=row.detailKind~=nil
+      if detail then total=total+1 end
+      if not detail or shown<40 or row.kind=="warning" then
+        det:Text(row.text,(row.kind=="warning" or row.kind=="shortage") and C.gold or C.muted)
+        if detail and shown<40 then
+          shown=shown+1
+          local targetKind,targetKey=row.detailKind,row.detailKey
+          det:Buttons({{"Review "..targetKind,function()
+            local store=(ns.G() or {})[targetKind=="request" and "requests" or "donations"]
+            if store and store[targetKey] then UI:OpenDetails(targetKind,targetKey)
+            else ns.Print("That recorded entry is no longer available. Refresh the ledger.") end
+          end}})
+        end
+      end
+    end
+    if total>shown then det:Text("Showing "..shown.." of "..total.." record links. Totals include all records; history may be capped.",C.muted) end
   elseif kind == "item" then
     local holders = {}
     local places = UI.BankPlaces(g)
@@ -4477,6 +4499,7 @@ function UI:FillDetails()
     det:ShowItemSummary(icon, free, held, reserved)
     if asked>reserved then det:Text((asked-reserved).." requested beyond current stock", C.muted) end
     det:StockEvidence(key)
+    det:Buttons({{"Availability details",function() UI:OpenDetails("itemledger",key) end}})
     if #holders>0 then det:Section("Where it is") end
     for _, h in ipairs(holders) do det:Text(h) end
     if #holders == 0 then det:Text("None in the bank right now.", C.muted) end
