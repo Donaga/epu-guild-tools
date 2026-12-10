@@ -107,8 +107,9 @@ function ns.ShowKitBuilder()
           row.title:SetText(ns.ItemName(line.item,true));row.target:SetText(tostring(line.qty));row.have:SetText(currentHave~=nil and tostring(currentHave) or "");row.have:SetEnabled(self.recipient~=ns.me)
           row.mode:SetLabel(line.mode=="bank" and "Bank" or "Craft");row.crafter:SetShown(line.mode=="craft");row.crafter:SetLabel(self.assignments[line.item] or "Choose crafter")
           local r=self.report and self.report.rows[index]
-          row.summary:SetText(r and ("Have "..(r.have or "?").." + "..r.outstanding.." active requested; missing "..(r.missing or "?").."; NEW "..r.request..(r.wait and " (wait for restock)" or "")) or "Review to calculate missing eligible quantities.")
-          row.evidence:SetText(r and ((r.reason or (r.available and (r.held.." physical / "..r.available.." available; not reserved.") or "Craft request needs review.")).." "..(r.evidence or r.source)) or "Edit targets/modes only in a private copy. Have counts for another toon must be entered explicitly.")
+          row.summary:SetText(r and ("Have "..(r.have or "?").." / goal covered "..(r.goalCovered or "?").." / credit "..(r.recordedCredit or 0).." + "..r.outstanding.." active requested; goal missing "..(r.missing or "?").."; NEW "..r.request..(r.wait and " (wait for restock)" or "")) or "Review to calculate missing eligible quantities.")
+          local evidence=r and ((r.reason or (r.available and (r.held.." physical / "..r.available.." available; not reserved.") or "Craft request needs review.")).." "..(r.evidence or "").." "..r.source) or "Edit targets/modes only in a private copy. Have counts for another toon must be entered explicitly."
+          row.evidence:SetText(evidence);row.mode.tip=evidence
           local function Live() return self:Allowed() and self.generation==generation end
           row.target:SetScript("OnTextChanged",function(box) if not self.rendering and Live() then line.qty=tonumber(box:GetText()) or box:GetText();self.dirty=true;self:Invalidate() end end)
           row.have:SetScript("OnTextChanged",function(box) if not self.rendering and Live() and self.recipient~=ns.me then self.counts[line.item]=tonumber(box:GetText());self:Invalidate() end end)
@@ -140,7 +141,22 @@ function ns.ShowKitBuilderTracking(id)
       local options={};for _,p in ipairs(ns.KitBuilderPlans()) do options[#options+1]={label=p.title.." → "..p.recipient,value=p.id} end
       local scope=w.planID;ns.OpenMenu(self,options,w.planID,function(value) if w:Allowed() and w.planID==scope then w.planID=value;w.page=1;w.confirm=nil;w:Refresh() end end)
     end)
-    w.summary=Font(w,"",20,-86,740,95)
+    w.archive=Button(w,"Start fresh cycle",245,515,-44,function()
+      if not w:Allowed() or not w.planID then return end
+      w.confirm=nil;w.forget:SetLabel("Forget local entry")
+      local progress=ns.KitBuilderProgress(w.planID)
+      if not progress then return end
+      if w.archiveConfirm~=w.planID then
+        w.archiveConfirm=w.planID;w.archive:SetLabel("Confirm fresh cycle")
+        w.status:SetText("Check mail and current carried counts first. Confirm archives only this local cycle; it does NOT prove collection or mark any request delivered. A new cycle needs a fresh missing review.");return
+      end
+      local store=ns.cdb.kitBuilder;local p=store and store.plans[w.planID];local ok,reason=ns.CloseKitBuilderCycle(w.planID)
+      w.archiveConfirm=nil;w:Refresh();w.status:SetText(reason)
+      if ok and p then
+        ns.ShowKitBuilder();window.recipient=p.recipient;window.counts={};window:Choose(p.template);window:Refresh();window.status:SetText(reason)
+      end
+    end)
+    w.summary=Font(w,"",20,-86,740,110)
     w.status=Font(w,"",20,-540,740,55)
     w.refresh=Button(w,"Refresh",90,20,-602,function() if w:Allowed() then w:Refresh() end end)
     w.previous=Button(w,"Previous",90,120,-602,function() if w:Allowed() then w.page=math.max(1,w.page-1);w:Refresh() end end)
@@ -154,22 +170,25 @@ function ns.ShowKitBuilderTracking(id)
     end)
     w.forget=Button(w,"Forget local entry",170,590,-602,function()
       if not w:Allowed() or not w.planID then return end
+      w.archiveConfirm=nil;w.archive:SetLabel("Start fresh cycle")
       if w.confirm~=w.planID then w.confirm=w.planID;w.status:SetText("Confirm forget: removes only this private tracking entry. Child requests are NOT cancelled. Press Confirm forget again, or Refresh to cancel.");w.forget:SetLabel("Confirm forget");return end
       ns.ForgetKitBuilder(w.planID);w.confirm=nil;w.planID=nil;w:Refresh()
     end)
     function w:Refresh()
-      self.confirm=nil;self.forget:SetLabel("Forget local entry")
+      self.confirm=nil;self.archiveConfirm=nil;self.archive:SetLabel("Start fresh cycle");self.forget:SetLabel("Forget local entry")
       if not self.planID then local all=ns.KitBuilderPlans();self.planID=all[1] and all[1].id end
       local p=self.planID and ns.KitBuilderProgress(self.planID);self.current=p
       self.select:SetLabel(p and (p.title.." → "..p.recipient) or "No local kit tracking")
-      self.summary:SetText(p and (p.queueState..". Full recipient: "..p.recipient..". Requested "..p.requested.."; recorded delivered "..p.delivered.."; active remaining "..p.remaining.."; unknown child records "..p.unknown..". At review: "..p.unrequested.." missing units not requested; "..p.unknownCounts.." unknown-count lines. Rejected/cancelled items are not delivered. Recorded delivery does not prove items were collected from mail.") or "No tracked kit is available for this character. Requests may still exist on the Requests page.")
+      self.summary:SetText(p and ((p.closed and "Archived local cycle. " or "Current local cycle. ")..p.queueState..". Full recipient: "..p.recipient..". Known requested quantities "..p.requested.."; recorded delivered "..p.delivered.."; active remaining "..p.remaining.."; unknown child records "..p.unknown..". At first review: "..p.unrequested.." missing units not requested; "..p.unknownCounts.." unknown-count lines. Rejected/cancelled items are not delivered. Recorded delivery does not prove items were collected from mail.") or "No tracked kit is available for this character. Requests may still exist on the Requests page.")
       local pages=p and math.max(1,math.ceil(#p.rows/4)) or 1;self.page=math.max(1,math.min(pages,self.page))
       for i=1,4 do
         local row=self.rows[i]
         if not row then row={};self.rows[i]=row;row.text=Font(self,"",20,-190-(i-1)*80,620,65);row.open=Button(self,"Request",95,665,-190-(i-1)*80,function() end) end
         local r=p and p.rows[(self.page-1)*4+i];row.text:SetShown(r~=nil);row.open:SetShown(r~=nil and r.item~=nil)
         if r then
-          row.text:SetText((r.item and ns.ItemName(r.item,true) or "Unknown item").." · "..r.status..(r.qty and (" · "..r.delivered.." / "..r.qty.." recorded delivered · "..r.remaining.." remaining") or ""))
+          local name=r.expectedItem and ns.ItemName(r.expectedItem,true) or r.item and ns.ItemName(r.item,true) or "Unknown item"
+          if r.item and r.expectedItem and r.item~=r.expectedItem then name=name.." (current record: "..ns.ItemName(r.item,true)..")" end
+          row.text:SetText(name.." · "..r.status..(r.actualQty and (" · original quantity "..(r.expectedQty or "?")..", current "..r.actualQty) or "")..(r.qty and (" · "..r.delivered.." / "..r.qty.." recorded delivered · "..r.remaining.." remaining") or ""))
           local planID=self.planID;local rid=r.id
           row.open:SetScript("OnClick",function()
             if not self:Allowed() or self.planID~=planID then return end
@@ -180,8 +199,9 @@ function ns.ShowKitBuilderTracking(id)
           end)
         end
       end
-      self.retry:SetEnabled(p~=nil and p.queued==false);self.forget:SetEnabled(p~=nil);self.mail:SetEnabled(p~=nil and ns.IsBankTrusted(ns.me) and #ns.MemberMailPlan(p.recipient)>0)
-      self.status:SetText("Page "..self.page.." / "..pages..". Progress comes from current child request records, never from a viewed/prepared mail draft.")
+      self.archive:SetEnabled(p~=nil and not p.closed and p.activeRequests==0 and p.unknown==0 and not p.goalUncertain);self.retry:SetEnabled(p~=nil and p.queued==false);self.forget:SetEnabled(p~=nil);self.mail:SetEnabled(p~=nil and ns.IsBankTrusted(ns.me) and #ns.MemberMailPlan(p.recipient)>0)
+      self.archive.tip=p and (p.activeRequests.." active child request(s); goal evidence "..(p.goalUncertain and "unknown" or "from tracked records")..". Check mail before explicitly starting a fresh goal; this is not collection proof.")
+      self.status:SetText((p and p.goalUncertain and "Goal coverage unknown; inspect the tracked request changes before allocating more. " or "").."Page "..self.page.." / "..pages..". Progress comes from current child request records, never from a viewed/prepared mail draft.")
     end
   end
   if tracking.character~=ns.cdb or tracking.guild~=ns.GuildKey() or tracking.who~=ns.me then tracking.planID=nil end

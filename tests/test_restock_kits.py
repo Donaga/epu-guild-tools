@@ -42,7 +42,9 @@ A.ex('''
 __ns.ShowRestockTargets(2589);w=EPUGuildRestockTargets
 w.template='test';w.recipient:SetText('Tyler Baker');w.have:SetText('3');w.review:Click()
 ''')
-ok('actual B12 UI consumes actual B10 preview', 'w.report~=nil and w.report.kit.units==2')
+ok('actual B12 UI refuses changed targets on an existing tracked kit cycle', 'w.report==nil')
+A.ex('__ns.G().kitTemplates.test.lines[1].qty=10;w.review:Click()')
+ok('actual B12 UI consumes the reviewed original B10 goal', 'w.report~=nil and w.report.kit.units==0')
 A.ex('w.clear:Click()')
 ok('clear upcoming kit invalidates UI evidence', 'w.report==nil and w.template==nil')
 ok('combined modules report no runtime errors', '(__errors or 0)==0')
