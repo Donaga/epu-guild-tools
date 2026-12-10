@@ -1,5 +1,9 @@
 # EPU Discord companion
 
+For a role-based starting point and current artifact names, see the [install/support guide](../docs/install-and-support.md). Published stable is **0.43.3** as checked 2026-12-10; the **0.44.0 roadmap build remains an unreleased candidate**. Keep its source validation separate from a live bot/volunteer rollout.
+
+`start.bat` in a clean Git clone on `main` enables the existing supervised stable-release updater. A ZIP/Python launch does not gain that behavior. The optional **EPU Discord bot** task starts at Windows **user logon**, not before sign-in as a service; do not create a second bot/token for volunteers. Details remain under [Updates and starting at logon](#updates-and-starting-at-logon).
+
 ## Daily guild needs post
 
 Once a day the bot can post a short **Guild needs** list: the materials guildmates are collecting with EPU's [needed mats](../docs/needed-mats.md), most-wanted first, grouped by profession, with who needs each one and how many. For example, under *Tailoring*: **Linen Cloth** x30: Tyler Baker (20), Pip Baker (10). It's off until you turn it on:

@@ -3,16 +3,21 @@
 A guild helper for **E Pluribus Unum** on WoW: Forever. It covers the time before the guild has a real guild bank, and stays useful after.
 
 ## Install
+
+For the current stable download, exact folder layout and helper setup, use the [install/support guide](../docs/install-and-support.md). Stable is **0.43.3** as checked 2026-12-10; this checkout's **0.44.0** is an unreleased candidate with live checks pending.
+
 **Recommended:** install it with the CurseForge app from https://www.curseforge.com/wow/addons/epu-guild-tools (click **Install**, pick your Forever install). The app keeps it updated. WowUp (Install from URL with the GitHub link) and the EPU updater work too; use just one.
 
 **By hand:**
 1. Unzip so the folder is `World of Warcraft\_forever_\Interface\AddOns\EPUGuild\`. The `_forever_` folder name may differ; it's the folder for the Forever client. Inside it you should see `EPUGuild.toc`.
-2. Restart the game or type `/reload`.
-3. If the AddOns list says **Out of date**, run `/dump select(4, GetBuildInfo())` in game and put that number on the `## Interface:` line of `EPUGuild.toc`. You can also tick "Load out of date AddOns" instead.
+2. Quit WoW fully before installation/update, then start it again. Updates that add files/folders require this full restart; `/reload` alone does not load new files.
+3. If the AddOns list says **Out of date**, confirm you chose the Forever client and current stable package. Report the client/build and addon version to the organiser. Do not edit the TOC to claim compatibility with an unverified client.
 
 Everyone in the guild should install it. The more members who have it, the more complete the data is.
 
-## Upgrading to 0.10
+## Historical migration note: 0.10
+
+This is retained for old installations. Current Discord linking/setup is described in the [companion guide](../epu-discord/README.md#linking-and-classrank-roles-023) and the [current support guide](../docs/install-and-support.md).
 
 Update the addon for everyone and update the Discord companion on the officer PC together, then `/reload` and `/epu sync`. Log onto each alt once to confirm its main/alt relationship. Unverified claims from older clients are no longer used as proof of ownership. Existing Discord links need `/link` followed by officer approval using `/approve_link user: character:`; each character is verified separately.
 
