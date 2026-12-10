@@ -94,3 +94,5 @@ ReloadAdvice.lua
 ReloadAdviceUI.lua
 Walkthroughs.lua
 WalkthroughsUI.lua
+MentorMatching.lua
+MentorMatchingUI.lua
