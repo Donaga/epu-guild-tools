@@ -43,14 +43,16 @@ end end
 """)
 check('timezone-shifted archive crossing daily boundaries remains unsplittable',A.ev('__shiftedUnavailable')==2)
 # Simulate a half-hour local zone without changing process or machine timezone.
+# Pin the viewed instant to noon: near 23:00 host time the preceding midnight
+# fixture is legitimately outside the trailing 24-hour window.
 A.ex("""
 __nativeDate,__nativeTime=date,time
 local d=date('*t',time());d.hour,d.min,d.sec,d.isdst=0,0,0,nil;__midnight=time(d)
 __ns.db.goldTracker={entries={},daily={},hourly={[__midnight-3600]={Forever={['Chris Baker']={loot={900,0}}}}},budgets={}}
 date=function(fmt,t) return __nativeDate(fmt,(t or __nativeTime())+1800) end
 time=function(t) return t and __nativeTime(t)-1800 or __nativeTime() end
-__halfHours,__halfHourRange=__ns.GoldTrendBins('day',false)
-__halfDays,__halfDayRange=__ns.GoldTrendBins('week',false)
+__halfHours,__halfHourRange=__ns.GoldTrendBins('day',false,__midnight+12*3600)
+__halfDays,__halfDayRange=__ns.GoldTrendBins('week',false,__midnight+12*3600)
 __halfSum=0;for _,b in ipairs(__halfHours) do if b.available then __halfSum=__halfSum+b.inc end end
 __halfBad=0;for _,b in ipairs(__halfDays) do if b.precision.hour and not b.available then __halfBad=__halfBad+1 end end
 date,time=__nativeDate,__nativeTime
