@@ -1,13 +1,17 @@
 # Changelog
 
-## 0.45.0 — unreleased XP history candidate
+## 0.45.0
+
+Unreleased XP history candidate.
 
 - Personal XP history by quest, creature kill, exploration and other/unclassified sources, using observed XP changes as the total authority.
 - Daily, weekly and monthly source charts with hover/click amounts, history navigation and same-realm character scope. Current-login rates and ETA remain separate from history/all-alt totals.
 - Bounded raw history folds into hourly detail, then permanent daily/source summaries. Unknown source attribution and unavailable archived hourly detail stay explicit; no historical backfill or guild/Discord sharing.
 - Open from Member tools, Find a tool, Gold Tracker or `/epu xp`. This separate candidate is not in the published 0.44.0 pilot. Full WoW restart required after eventual installation.
 
-## 0.44.0 — opt-in pilot
+## 0.44.0
+
+Published as an opt-in pilot on 2026-12-10; stable promotion/live acceptance remain pending.
 
 Unreleased expanded roadmap candidate; feasible source integration and automated checks are complete, with live validation and documented external adapter contracts pending. See [candidate notes](release-notes-0.44.0.md), [source status](docs/roadmap-status-2026-12.md), and [combined evidence](docs/build-lane-integration.md). **A full WoW restart is required after eventual installation.**
 
