@@ -7,4 +7,12 @@ Adds exact-scope preview plus explicit one-use confirmation to save one route in
 
 Integration: stack after #180. Existing independent ShowEpuRouteExchange API/slash remain. PrepareEpuRouteImport, ApplyEpuRouteImport, PrivateEpuRouteIDs and PrivateEpuRouteText expose the safe private workflow. No shared UI, protocol, active-route or measured-session edits. Imported routes are stored for explicit review/re-export, not silently merged into navigation or guild recordings. Routes adapter and avoid-region exchange remain unsupported; such inputs are rejected.
 
-Focused tests: 59 pass (40 prior exchange plus 19 confirmation/persistence/UI checks). Full suite/head/PR recorded below after validation. All live/E06/client clipboard/rendering/localization checks NOT RUN; synthetic controls are not a full live workflow.
+Focused tests: 60 pass (40 prior exchange plus 20 confirmation/persistence/UI checks). Full suite/head/PR recorded below after validation. All live/E06/client clipboard/rendering/localization checks NOT RUN; synthetic controls are not a full live workflow.
+
+
+## Validation and publication
+
+Tested source head: b60e1895806cf1042a031cb0e72a819e9ba30772.
+Full local suite: PASS, 4,523 checks in 87 seconds. All six source-head CI checks passed (runs 48587356763 and 48587383351).
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/186, stacked on #180.
+This validation record commit changes documentation only; final branch head CI is checked separately before handoff. Live/E06 remains NOT RUN.
