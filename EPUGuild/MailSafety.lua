@@ -12,6 +12,37 @@ local function Attachment(slot)
   return ns.ItemID(link),count
 end
 
+-- Read-only, safe to call from an explicit draft review. This reports the game's
+-- current draft; it never estimates postage before attachments have been made.
+function ns.ReadBankMailDraft()
+  local state={items={},order={},attachmentSlots=0,pending=false,preparing=preparing~=nil,
+    recipient="",money=0,cod=0,postageKnown=false}
+  if SendMailNameEditBox then
+    local text=SendMailNameEditBox:GetText()
+    if type(text)=="string" and not (issecretvalue and issecretvalue(text)) then state.recipient=text else state.pending=true end
+  end
+  for slot=1,(ATTACHMENTS_MAX_SEND or 12) do
+    local id,count=Attachment(slot)
+    local planned=expected[slot]
+    if id and CountOK(count) and not (planned and (planned.settling or planned.id~=id or planned.n~=count)) then
+      if not state.items[id] then state.items[id]=0; state.order[#state.order+1]=id end
+      state.items[id]=state.items[id]+count
+      state.attachmentSlots=state.attachmentSlots+1
+    elseif id or (HasSendMailItem and HasSendMailItem(slot)) then state.pending=true end
+  end
+  local function amount(fn)
+    if type(fn)~="function" then return nil end
+    local ok,n=pcall(fn)
+    if ok and not (issecretvalue and issecretvalue(n)) and type(n)=="number" and n>=0 and n==math.floor(n) then return n end
+  end
+  state.money=amount(GetSendMailMoney)
+  state.cod=amount(GetSendMailCOD)
+  state.postage=amount(GetSendMailPrice)
+  state.postageKnown=state.postage~=nil
+  state.balance=amount(GetMoney)
+  return state
+end
+
 local function UpdateReview()
   if not review then return end
   if not originalRecipient or not ns.MailboxOpen() or not SendMailFrame:IsShown() then review:Hide(); return end
@@ -43,6 +74,13 @@ local function UpdateReview()
   local warning = recipient~=originalRecipient and "Recipient changed. Check before sending."
     or preparing and "Preparing attachments. Wait before sending."
     or pending and "Some attachment quantities are unverified."
+  local preflight=ns.MemberMailDraftSnapshot and ns.MemberMailDraftSnapshot()
+  review.fullPreflight=nil
+  if preflight and ns.ValidateMemberMailDraft then
+    local report=ns.ValidateMemberMailDraft(preflight)
+    review.fullPreflight=report
+    if #report.blockers>0 then warning=report.blockers[1] end
+  end
   review.warning:SetText(warning or "")
   review.warning:SetShown(not not warning)
   local height=45+math.max(14,review.items:GetStringHeight() or 14)+(warning and 17 or 0)
@@ -58,7 +96,8 @@ local function UpdateReview()
   review:Show()
 end
 
-function ns.BeginBankMailReview(recipient)
+function ns.BeginBankMailReview(recipient,keepMemberSnapshot)
+  if not keepMemberSnapshot and ns.ClearMemberMailDraftSnapshot then ns.ClearMemberMailDraftSnapshot() end
   if not review then
     review=CreateFrame("Frame","EPUGuildBankMailReview",SendMailFrame)
     review:SetWidth(268)
@@ -86,7 +125,14 @@ function ns.BeginBankMailReview(recipient)
       GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
       GameTooltip:SetText(self.recipient:GetText(),1,1,1,1,true)
       GameTooltip:AddLine(self.fullItems,0.9,0.9,0.9,true)
-      if self.warning:IsShown() then GameTooltip:AddLine(self.warning:GetText(),1,0.8,0.35,true) end
+      if self.fullPreflight then
+        local p=self.fullPreflight
+        GameTooltip:AddLine(p.postageKnown and ("Postage: "..ns.MoneyText(p.postage)) or "Postage unavailable; check the game's displayed cost.",0.9,0.9,0.9,true)
+        for _,line in ipairs(p.items) do
+          GameTooltip:AddLine(ns.ItemName(line.item,true)..": "..line.ready.." attached, "..line.missing.." still requested",0.9,0.9,0.9,true)
+        end
+        for _,blocker in ipairs(p.blockers) do GameTooltip:AddLine(blocker,1,0.8,0.35,true) end
+      elseif self.warning:IsShown() then GameTooltip:AddLine(self.warning:GetText(),1,0.8,0.35,true) end
       GameTooltip:Show()
     end)
     review:SetScript("OnLeave",function() GameTooltip:Hide() end)
