@@ -126,3 +126,7 @@ New reviewable candidates:
 Further candidates remain in isolated branches: C05 waitlist source/card parity is being integrated by root; A08 locale/name/timezone tests and canonical modern profession-sharing fix; partial D05 scenario backend with explicit assumptions. Do not count these as shipped. Helper backup controls, recipe exclusions and favorites are in progress.
 
 Installed addon/bot/helper, private configs and volunteer folders remain unchanged. None of these candidate PRs has been merged or released. The full 60-item roadmap is not complete.
+
+## Continuous parallel implementation update
+
+The current source-by-source ledger is [roadmap-status-2026-12.md](roadmap-status-2026-12.md); combined regression/conflict evidence is [build-lane-integration.md](build-lane-integration.md). These supersede earlier in-progress statements above. The user authorized continuing all feasible work and five parallel chats; no main merge/release/deployment has occurred. Last fully passing combined source: `620dcbc` (4,463 checks). Expanded composition `1684147` has 5,044 passing checks and one failing readability assertion under active repair; it must not be described as fully passing. Live gates remain NOT RUN.

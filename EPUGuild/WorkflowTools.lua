@@ -305,8 +305,18 @@ local commands={
  {"Notification presets","Quiet, social or organiser alerts","noticepresets"}, {"Sync status","Addon versions and last guild sync","syncoverview"},
  {"Today","Your active requests events materials and spell ranks","today"},
  {"UI profiles","Review safe member officer helper UI settings","profiles"},
- {"Reading text","Character font text-size preview and reading settings","readability"},
+ {"Reading text","Main window and Gold Tracker reading text size","readability"},
  {"Why alerts go here","Explain quiet hours mutes and notification routing","alertswhy"},
+ {"Walkthroughs","Step-by-step request delivery and signup instructions","walkthrough"},
+ {"Plan a session","Choose useful activities for your available time","sessionplan"},
+ {"Availability polls","Suggest event times and record availability separately from signups","polls"},
+ {"Mentor matching","Opt into private helper or learner preferences","mentors"},
+ {"Deliveries","Recipient queue fresh mail review and recovery","deliveries"},
+ {"Recipe wishlist","Private missing recipes and observed source evidence","wishlist"},
+ {"Training plan","Review observed trainer costs and optional estimates","training"},
+ {"My other inventory","Explicit optional Syndicator item review across known characters","inventory"},
+ {"Personal sales","Compare your optional Journalator evidence with market estimates","sales"},
+ {"Sync save advice","Recorded pending-work advice and safe manual reload information","reloadadvice"},
 }
 function ns.WorkflowCommands(query)
   query=(query or ""):lower(); local out={}
@@ -443,9 +453,9 @@ function ns.FillWorkflowDetails(kind,key,det)
     local preparation=ns.EventPreparation(key)
     det:Section("Your preparation")
     for _,step in ipairs(preparation.steps) do
-      det:Section(step.title.." · "..step.state)
+      det:Section(step.title.." Â· "..step.state)
       det:Text(step.text)
-      det:Text("Source: "..tostring(step.source).." · observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
+      det:Text("Source: "..tostring(step.source).." Â· observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
       if step.bank then
         det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.")
         if not step.bank.reconciled then det:Text("Bank accounting needs review before acting.") end
@@ -508,6 +518,8 @@ SlashCmdList.EPUGUILD=function(text)
   elseif cmd=="syncoverview" then return View("sync")
   elseif cmd=="readability" and ns.OpenReadabilitySettings then return ns.OpenReadabilitySettings()
   elseif cmd=="alertswhy" then return Open("noticerouting","all")
+  elseif cmd=="training" and ns.OpenTrainingPlanner then return ns.OpenTrainingPlanner()
+  elseif cmd=="inventory" and ns.OpenPersonalInventory then return ns.OpenPersonalInventory()
   elseif cmd=="tools" or cmd=="findtool" then return ns.ShowToolLauncher()
   elseif cmd=="missingroles" then return ns.FindMissingPlayers()
   elseif cmd=="fulfilhelp" then return Open("fulfilhelp","all")
