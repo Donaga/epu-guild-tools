@@ -1804,6 +1804,10 @@ local function Create(parent, footer, sectionTabs)
     button:SetScript("OnClick", click)
     return button
   end
+  frame.personalSales=DetailButton("Personal sales",120,"BOTTOMLEFT",128,28,function()
+    local row=frame.selected
+    if row and type(ns.ShowPersonalSaleEvidence)=="function" then ns.ShowPersonalSaleEvidence(row.item,row) end
+  end)
   frame.scenario=DetailButton("Profit scenario",120,"BOTTOMLEFT",0,28,function()
     local row=frame.selected
     if not row or not craftMode or not row.recipe then return end

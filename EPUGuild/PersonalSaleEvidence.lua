@@ -104,10 +104,26 @@ function ns.PersonalSaleEvidenceLines(result)
   return lines
 end
 
-function ns.PersonalSaleComparisonLines(itemID)
+-- Copies rendered public market evidence, never retaining the mutable Market row.
+function ns.PersonalSaleMarketReview(row)
+  if type(row) ~= "table" or not Number(row.item, 10000000) then return nil end
+  local lines = {"MARKET COMPARISON — displayed Market row snapshot (not refreshed)",
+    "Market quote per unit: " .. (Number(row.price, 1e12) and ns.MoneyText(row.price, true) or "unavailable"),
+    "Market units/day: " .. (Number(row.volume, 1e12) and tostring(row.volume) or "unavailable")
+      .. "; market sell-through: " .. (Number(row.rate, 1) and string.format("%.1f%%", row.rate * 100) or "unavailable")}
+  for _, line in ipairs(ns.MarketEvidenceLines(row)) do lines[#lines + 1] = line end
+  lines[#lines + 1] = "Different time windows and scopes: not a like-for-like performance comparison. No market rankings or estimates are changed."
+  return {item = row.item, text = table.concat(lines, "\n\n")}
+end
+
+function ns.PersonalSaleComparisonLines(itemID, review)
   local result = ns.ReadPersonalSaleEvidence(itemID)
   local lines = ns.PersonalSaleEvidenceLines(result)
   if result.status == "invalid-item" or result.status == "item-name-unavailable" then return lines, result end
+  if review and review.item == itemID then
+    lines[#lines + 1] = review.text
+    return lines, result
+  end
   lines[#lines + 1] = "MARKET COMPARISON â€” independent current source snapshot"
   local ok, price, info, source = pcall(ns.ItemMarketValue, itemID)
   if not ok or not source or type(info) ~= "table" then
@@ -122,7 +138,7 @@ function ns.PersonalSaleComparisonLines(itemID)
   return lines, result
 end
 
-function ns.ShowPersonalSaleEvidence(itemID)
+function ns.ShowPersonalSaleEvidence(itemID, marketRow)
   if not window then
     local w = ns.InterfaceWindow("EPUGuildPersonalSaleEvidence", UIParent, "Personal sale evidence", 680, 590)
     window = w
@@ -143,11 +159,11 @@ function ns.ShowPersonalSaleEvidence(itemID)
       self.result:SetHeight(height); self.body:SetHeight(height+12); self.scroll:SetVerticalScroll(0)
     end
     function w:ClearSnapshot()
-      self.snapshot = nil
+      self.snapshot, self.marketReview = nil, nil
       self:Display("Click Read snapshot to query the verified optional Journalator API and your selected market source. Nothing is read on opening this window. Window/recording coverage and unresolved postings may remain unknown. Results stay in memory only.")
     end
     w.read:SetScript("OnClick",function()
-      local lines, result = ns.PersonalSaleComparisonLines(tonumber(w.item:GetText()))
+      local lines, result = ns.PersonalSaleComparisonLines(tonumber(w.item:GetText()), w.marketReview)
       w.snapshot = result; w:Display(table.concat(lines,"\n\n"))
     end)
     w.item:SetScript("OnTextChanged",function() w:ClearSnapshot() end)
@@ -155,7 +171,14 @@ function ns.ShowPersonalSaleEvidence(itemID)
     w:SetScript("OnHide",function() w:ClearSnapshot() end)
   end
   window.item:SetText(itemID and tostring(itemID) or "")
-  window:ClearSnapshot(); window:Show()
+  window:ClearSnapshot()
+  if marketRow and marketRow.item == itemID then
+    window.marketReview = ns.PersonalSaleMarketReview(marketRow)
+    if window.marketReview then
+      window:Display("Personal evidence: not read. Click Read snapshot to query Journalator explicitly. Results remain private in memory.\n\n" .. window.marketReview.text)
+    end
+  end
+  window:Show()
 end
 
 local originalSlash = SlashCmdList.EPUGUILD
