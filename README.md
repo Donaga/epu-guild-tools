@@ -62,6 +62,10 @@ See [guide maintenance](docs/guide-sources.md) for the source selection, review
 dates and weekly external review process. Updates reach players through normal
 addon releases; the game does not download guides in the background.
 
+## Improvement roadmap
+
+See the [prioritized review and full build plan](docs/improvement-roadmap-2026-12.md) for 60 improvements/additions, usefulness ratings, estimates, dependencies and parallel-chat ownership. This is proposed work, not a list of implemented features.
+
 ## Getting the addon (guildmates)
 - **Recommended: CurseForge.** Install the free [CurseForge app](https://www.curseforge.com/download/app), open **https://www.curseforge.com/wow/addons/epu-guild-tools** and click **Install**, then pick your *Forever* install. The app keeps it updated (turn on auto-update in its World of Warcraft settings). The project is unlisted, so use the link rather than searching.
 - **Updater:** download `EPU-Updater-x.y.z.zip` from the latest [Release](../../releases/latest), unzip it somewhere you'll keep it, and double-click **Update EPU Guild Tools**. It finds WoW: Forever, installs the addon, and updates it whenever you run it. Double-click **Update automatically at startup** once and it keeps itself current.
