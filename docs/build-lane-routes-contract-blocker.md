@@ -1,6 +1,6 @@
 # Remaining Routes contract blocker: bounded release inspection
 
-Documentation-only lane `docs/routes-contract-blocker`, based on integration `55db2fae7c21cf4cdb6f7800722dcbfc082964a3`. This adds archive-level evidence, not a review-date/catalog refresh or a release. EPU-owned exchange/navigation remains separate and functional; no third-party adapter code is proposed.
+Documentation-only lane `docs/routes-contract-blocker`, based on integration `ad8c8463260f0f606e7a035f136d18746b49395a`. This adds archive-level evidence, not a review-date/catalog refresh or a release. EPU-owned exchange/navigation remains separate and functional; no third-party adapter code is proposed.
 
 ## Exact primary artifacts inspected
 
