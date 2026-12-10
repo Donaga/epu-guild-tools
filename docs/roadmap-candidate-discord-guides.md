@@ -1,6 +1,6 @@
 # Candidate Discord guides — editorial draft, do not post yet
 
-For the **unreleased 0.44.0 candidate**, verified against integration source `6c977c2d4b8a5cd8faff461324713104d0c92438` on 2026-12-10. Optional helper sharing additionally requires E09 [draft #197](https://github.com/Donaga/epu-guild-tools/pull/197), source `950fcadce56e93dabceb04730e016b3779e87afd` (clean worktree and all six CI checks passed). These are proposed messages for review, not announcements that a release or live workflow has passed. No message has been posted or pinned. All live-client/clean-install/cloud gates remain **NOT RUN** here.
+For the **unreleased 0.44.0 candidate**, role blocks were reviewed against material producer `c2ca5202b9f4e468afc70621f741b25361f6cf72` and composed integration source `a1f40a3` on 2026-12-10. The optional helper observations from E09 draft #197 are integrated with separate local default-off consent. These are proposed messages, not a release or live-workflow announcement. No message was posted or pinned. All live-client/clean-install/cloud gates remain **NOT RUN**.
 
 Copy only one role's fenced block after the organiser approves the exact package and guide. Each block is below 2,000 characters, includes its own candidate warning, and contains no user/role/everyone mentions. Full repository URLs work when this document is read from an extracted package; they point to development documentation, not a download promised to be released.
 

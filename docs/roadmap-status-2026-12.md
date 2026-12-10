@@ -1,6 +1,6 @@
 # Full roadmap implementation status
 
-Updated 2026-12-10 during the user-authorized continuous parallel build. This ledger covers all 60 items so independent chats do not silently duplicate or forget work. Root owns integration and the launcher. Shared UI font/contrast follow-up is explicitly delegated to the readability chat; each builder owns an isolated branch/worktree.
+Updated 2026-12-10 during the user-authorized continuous parallel build. This ledger covers all 60 items so independent chats do not silently duplicate or forget work. Root owns integration and the launcher. Five user-authorized app chats and isolated native worktrees supplied source candidates and independent consumer/release reviews.
 
 **Nothing in this roadmap batch has shipped. Stable remains 0.43.3.** Candidate means code exists with the stated tests; it does not mean live-client acceptance or rollout. Building means active or assigned implementation, not a completion claim. Partial candidates explicitly retain missing acceptance work. Planned items remain unbuilt. Follow the source/proof details in build-progress-2026-12.md and each build-lane/contract document; query exact GitHub heads before promotion.
 
@@ -25,13 +25,13 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | B03 | Stock freshness at Request/Approve/Fill | Candidate | #117 | Live open-bank versus bank-alt evidence |
 | B04 | Visible fulfilment queue and recovery | Candidate | #165 | Actual recipient queue/recovery built; native mail/failure gates |
 | B05 | Explain excluded recipes and categories | Candidate | #137/#147 | Actual exclusion controls built; live unknown item metadata |
-| B06 | Explain donation and reservation arithmetic | Candidate | #129/#149 | Actual item ledger built; live reconciled totals |
+| B06 | Explain donation and reservation arithmetic | Candidate | #129/#149/#203 | Paired crafter/output material ledger and explicit unknown demand built; live reconciled totals |
 | B07 | Recheck vault permissions and tab changes | Candidate | #131 | Vault permission rechecks built; native tab/access gates |
 | B08 | Handle item variants and output ambiguity | Candidate | #148 | Variant ambiguity warnings built; real variant/mail gates |
 | B09 | Optional Syndicator inventory adapter | Candidate | #174 | Verified optional personal inventory review; snapshot age stays unknown; live addon gates |
-| B10 | Reusable guild kit builder | Candidate with final material integration pending | #184/#194 | Partial-mail/original-child cycle corrections integrated; verified output-to-craft material correction in final composition |
+| B10 | Reusable guild kit builder | Candidate | #184/#194/#203 | Partial-mail/original-child cycle guards and paired output-to-craft material calculation integrated; native mail gates |
 | B11 | Missing-recipe wishlists and verified sources | Candidate | #170 | Private wishlist and guarded native source review; historical completion still unavailable |
-| B12 | Suggested restock targets | Candidate with final material integration pending | #185/#194 | Tracked kit/in-transit corrections integrated; final unknown-material labels under independent consumer checks; actual consumption unknown |
+| B12 | Suggested restock targets | Candidate | #185/#194/#203/#205 | Kit/in-transit and partial known-demand labels integrated; actual consumption unknown; live restock gates |
 | C01 | Explicit WoW calendar-copy status | Candidate | #117 | Live native calendar |
 | C02 | Organizer/viewer time-zone preview | Candidate | #124 | Live host timezone semantics/layout |
 | C03 | Inline signup-source conflicts | Candidate | #124 | Live attendee snapshots |
@@ -55,7 +55,7 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | D09 | Optional personal-sale evidence adapter | Candidate | #159/#163/#168 | Verified optional explicit personal sales comparison built; live Journalator/source gates |
 | D10 | Gathering data and route interoperability | Partial candidate | #145/#180/#186/#192 | EPU-owned export/review/save/explicit route start built; third-party Routes/avoid-exchange contract unsupported |
 | D11 | Optional training-cost planner | Candidate | #166 | Observed trainer quotes/verified optional estimate planner built; live training API gates |
-| D12 | Guild supply contracts | Candidate with final material integration pending | #196/#201 | Contracts, donation evidence and bounded explicit repair integrated; precise unknown-material consumer warnings in final checks |
+| D12 | Guild supply contracts | Candidate | #196/#201 | Contracts, reviewed donation evidence, bounded repair and reason-specific unknown-demand controls integrated; two-client/live donation gates |
 | E01 | Actionable helper update failures | Candidate | #117 | Host packaged-executable checks |
 | E02 | End-to-end sync progress | Candidate | #119/#176/#178/#190 | Local outcomes, signed observation receipts and private loaded timeline built; real provider/game end-to-end gates |
 | E03 | Versioned saved-data backups and restore rehearsal | Candidate | #120/#132 | Private backup/rehearsal UI built; host/client recovery gates |
@@ -69,4 +69,10 @@ No stable merge/release/deployment until recorded live gates. External integrati
 | E11 | Opt-in pilot release channel | Candidate | #171/#172/#189/#191/#193 | Exact-artifact/profile/allowlist tooling and malformed release API guards integrated; live dispatch NOT RUN |
 | E12 | Evaluate an always-on bot host | Candidate | #169 | Current hosting/failover evaluation complete; no hosting purchased or deployed |
 
-Latest fully passing combined source: `507a82dfda720180a52fb1ce0fe1600fadc2c732`, **5,837 checks passed in 109 seconds**, with all six exact-head GitHub checks independently verified SUCCESS. It includes signed helper observations, contract transport/evidence, partial-mail kit cycle identity, 19-window callback isolation and uncertainty-safe preparation. Subsequent material-output, consumer and bounded queue-priority work must pass fresh combined regressions before promotion. All proof remains synthetic/fixture/source evidence; no stable release, installation or live acceptance occurred. Earlier failures and corrections remain in build-lane-integration.md.
+Latest locally passing combined source: `542d652`, **6,130 checks passed in 110 seconds**. This includes material scans, stock/accounting consumers, supply uncertainty, signed helper observations, kit cycle identity and the 19-window callback soak. Subsequent bounded input/reason-guidance and queue-priority changes require a fresh final combined run. Last independently verified six-check parent CI snapshot remains `507a82d` (5,837 local checks); do not attribute that CI result to a later head. All proof remains synthetic/fixture/source evidence; no stable release, installation or live acceptance occurred. Earlier failures and corrections remain in build-lane-integration.md.
+
+## Source completion versus release acceptance
+
+Of the 60 roadmap entries, **57 have source candidates**. D10 has the implemented EPU-owned route exchange/navigation scope, with its external Routes adapter blocked by an unverified contract. E06 has prepared tooling/checklists but actual live execution remains NOT RUN. C09 has research only: supported historical completion and authoritative Forever readiness mappings were not verified. This is not a claim that 60 items are production-ready.
+
+All feasible scoped source work is composed; final transport correction, clean combined verification and reviewable packaging are being finished. No source test or inaccessible third-party page can substitute for native client/provider/host acceptance.
