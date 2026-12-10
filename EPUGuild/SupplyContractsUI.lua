@@ -52,7 +52,11 @@ function ns.OpenSupplyContracts(id)
     w.item=Input(w,100,'Item ID',20,-470);w.title=Input(w,220,'Title',130,-470);w.goal=Input(w,100,'Quantity',360,-470);w.hours=Input(w,100,'Hours',470,-470);w.recipient=Input(w,180,'Recipient',580,-470)
     w.review=Button(w,'Review restock evidence',220,20,-510,function()
       w.proposal=nil;local r,why=ns.PreviewSupplyContract(ns.ItemID(w.item:GetText()));w.proposal=r
-      if r then w.status:SetText('B12 target '..r.restock.target..'; physical '..r.restock.ledger.physical..'; suggested gap '..r.suggested..'. '..r.restock.confidence..'. '..r.restock.unknown)else w.status:SetText(why)end
+      if r then
+        local stock='Physical stock '..r.restock.ledger.physical..'; known request deductions '..r.restock.ledger.requested..'. '
+        if r.demandKnown==false then w.status:SetText(stock..'No suggested quantity. '..r.reason..' Your typed quantity is unchanged.')
+        else w.status:SetText(stock..'B12 target '..r.restock.target..'; suggested gap '..r.suggested..'. '..r.restock.confidence..'. '..r.restock.unknown) end
+      else w.status:SetText(why)end
       w.create:SetEnabled(r~=nil)
     end)
     w.create=Button(w,'Create explicit contract',220,250,-510,function()

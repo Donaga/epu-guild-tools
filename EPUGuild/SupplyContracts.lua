@@ -163,10 +163,29 @@ local function Restock(item,options)
   -- This consumer never applies policy or commits a kit/request.
   local out=Copy(report);ns.RejectRestockTarget(report);return out
 end
+local function UnknownDemand(report)
+  local ledger=report.ledger
+  return ledger.availabilityKnown==false or #(ledger.unknownMaterials or {})>0 or #(ledger.stockUncertainty or {})>0
+end
+local function DemandReason(report)
+  local ledger=report.ledger
+  local first=(ledger.unknownMaterials or {})[1]
+  local reason=first and first.reason
+  if not Text(reason,600) then first=(ledger.stockUncertainty or {})[1];reason=first and first.reason end
+  if not Text(reason,600) then reason='Recipe/output evidence is unresolved.' end
+  local lower=reason:lower()
+  local missing=lower:find('not shared',1,true) or lower:find('missing',1,true) or lower:find('outdated',1,true)
+    or lower:find('rescan',1,true) or lower:find('identity is unavailable',1,true)
+  local action=missing and 'Have the selected crafter rescan and share the profession on the current client, then review again.'
+    or 'Review requirements with the crafter or arrange materials manually; exact demand remains unknown.'
+  return 'Approved craft material demand is unknown. '..reason..' '..action
+end
 function ns.PreviewSupplyContract(item,options)
   local s,guild=State();if not s or not ns.IsBankTrusted(ns.me) then return nil,'Current bank officer permission required.' end
   local report,why=Restock(item,options);if not report then return nil,why end
-  local out={item=item,restock=report,suggested=math.max(0,report.target-report.ledger.physical)}
+  local unknown=UnknownDemand(report)
+  local out={item=item,restock=report,demandKnown=not unknown,reason=unknown and DemandReason(report) or nil}
+  if not unknown then out.suggested=math.max(0,report.target-report.ledger.physical) end
   issued[out]={who=ns.me,character=ns.cdb,guild=guild,at=ns.Now(),fingerprint=ns.Canonical(out),options=options and Copy(options)}
   return out
 end
@@ -175,6 +194,7 @@ function ns.CreateSupplyContract(preview,title,quantity,deadline,recipient)
   if not token or not s or token.who~=ns.me or token.character~=ns.cdb or token.guild~=guild or ns.Now()<token.at or ns.Now()-token.at>180
     or token.fingerprint~=ns.Canonical(preview) or not ns.IsBankTrusted(ns.me) then return nil,'Proposal or permission changed; review again.' end
   local report,why=Restock(preview.item,token.options)
+  if report and not report.ledger.reconciled and UnknownDemand(report) then return nil,DemandReason(report) end
   if not report or ns.Canonical(report)~=ns.Canonical(preview.restock) or not report.ledger.reconciled then return nil,why or 'Stock, policy, history or kit changed; review again.' end
   local now=ns.Now();local id
   repeat id=ns.me..'\031SC:'..now..':'..math.random(100000,999999) until not s.c[id]
