@@ -91,9 +91,11 @@ Completed a bounded **partial E02** slice:
 - Explicit proof limits: bot queues are feed snapshots; local writes do not prove cloud delivery; saved handling can include rejected/stale actions and is not proof of every revision/outcome; a bot upload receipt does not prove a Discord message edit.
 - Local state must match the selected connection before the GUI uses old staging/upload receipts. Reports omit names, IDs, message contents, private paths and keys.
 - **20 new isolated progress/signature/privacy/read-only/connection-binding checks pass**. Existing helper diagnostics, updater failure/redaction and actual display-free Tk callback tests pass; shared bridge regressions pass.
-- Final-source GitHub runs: 48532450351 (push) / 48532462050 (pull request), pending at this log revision. Check exact final head before the report; earlier successful heads do not prove this one.
+- Final-source GitHub runs: 48532450351 (push) / 48532462050 (pull request) both **SUCCESS** on `02ddd69242ed9e18be85ae2e85c40ab57193a4d1`; all six checks passed. The full suite reported **3,088 checks passed**. Check the current final head again before reporting.
 - Live GUI/WoW/native cloud-provider checks NOT RUN. No merge, stable release, installed application update, private-config change or volunteer rollout.
 
 **E02 is not complete**: this helper-side snapshot view does not add an in-game/guild-wide live timeline or new central Discord application receipts. Current total remains **eight implementation candidates plus one partial E02 slice across three draft PRs**; none is a shipped roadmap improvement. E06 remains checklist preparation only.
 
 This is the second and final scheduled overnight build session. Do not extend the overnight schedule. The separate 08:00 report should verify all three PRs/current checks and explain remaining live gates before any stable promotion.
+
+The completed two-run overnight build automation was deleted after the second session. The separate one-time 08:00 report automation remains scheduled; no more build sessions were created.
