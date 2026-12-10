@@ -13,7 +13,8 @@ This is a useful **partial D08 candidate**, not automatic yield measurement, a c
 
 ## Validation
 
-Focused gathering suites and full-suite results are recorded in the publication entry.
+`tests/run_all.py gathering`: PASS, 116 checks (24 new D08, 22 D07, 70 existing).
+`tests/run_all.py`: PASS, 3,114 checks in 109 seconds on the final code/tests.
 E06 live client, actual gathering, scaled HUD/rendering, combat, restricted positions and external provider behavior: **NOT RUN**.
 No merge, release, deployment, private data exercise, Discord messages, installed-addon changes or forced reloads.
 
@@ -27,4 +28,6 @@ No merge, release, deployment, private data exercise, Discord messages, installe
 
 ## Publication
 
-Pending final test result, exact source head and draft PR.
+Tested source head: `2dde514757ed5311cd221e669618fd4614653ff9`.
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/136, targeting `feat/gathering-controls` (PR #128).
+This publication-record commit changes documentation only; query `git rev-parse HEAD` for the current branch head.
