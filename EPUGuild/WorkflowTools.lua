@@ -464,7 +464,9 @@ function ns.FillWorkflowDetails(kind,key,det)
       det:Text(step.text)
       det:Text("Source: "..tostring(step.source).." · observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
       if step.bank then
-        det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.")
+        if step.bank.uncertain then
+          det:Text("Bank snapshot: "..step.bank.physical.." physical; "..step.bank.requested.." known request deductions; available unknown because craft requirements are unresolved. Not allocated to you.")
+        else det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.") end
         if not step.bank.reconciled then det:Text("Bank accounting needs review before acting.") end
         for _,text in ipairs(step.bank.evidence or {}) do det:Text(text) end
       end
