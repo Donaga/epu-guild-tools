@@ -42,3 +42,12 @@ If you previously chose **Start this helper when I sign into Windows**, starting
 Updates use the latest non-preview published release in Donaga/epu-guild-tools. A missing asset (while packaging), unavailable network, missing checksum, wrong version or failed health check leaves your current version running. The official GitHub SHA-256 digest must match the complete download; unexpected ZIP entries are rejected. The last working executable is retained outside the incoming version directory. If a new app fails to start or crashes, the stable launcher can fall back, logs the failure and skips that failed release until a newer one is available.
 
 Version, update status and controls are shown in the window. Troubleshooting history is in `%LOCALAPPDATA%\EPUGuildSync\updates.log`. Do not share `config.json` or `connection.json`: they contain private connection information. The versioned app folders do not contain those settings.
+
+
+## If a helper update fails
+
+The window identifies the failed step (release lookup, download, checksum, package staging, startup check or restart preparation) and a safe Windows/OS/HTTP error code when available. The working helper stays in place while a candidate fails verification; the launcher retains its existing rollback behavior.
+
+Select **Update details** for the suggested next step and the local log location, or **Copy update report** to copy a shareable report. The report uses fixed descriptions and numeric codes: it does not include exception text, personal folder paths, signed download URLs, tokens or connection keys. It describes the last update failure, even if a later check succeeds. A failed automatic restart waits 30 minutes before retrying; you can choose Restart to update manually after addressing the problem. Review it before sharing. Full troubleshooting history remains local in `%LOCALAPPDATA%\EPUGuildSync\updates.log`.
+
+For **Access denied** during the Windows startup check, inspect your security software's notifications or Quarantine for `EPU-Sync-Helper.exe` and ask the organiser to review the detection; Windows file permissions can also cause this code. Do not disable antivirus or bypass an update checksum/startup check. A network error can be retried later. A checksum or package-validation failure means the candidate was rejected: do not run that file or replace it with a different binary. Insufficient disk space should be resolved on the local app drive before checking again.

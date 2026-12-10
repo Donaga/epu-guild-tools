@@ -112,7 +112,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     ttk.Label(frame,textvariable=status,wraplength=600).pack(anchor='w',pady=(5,10))
     ttk.Label(frame,text='WoW imports updates at login or /reload. Your guild rank is unchanged.\nKeep this app running or minimized while you play.',wraplength=600).pack(anchor='w')
     running=False;busy=False;config=None; generation=0
-    checking_update=False;pending_update=None;restart_code=0
+    checking_update=False;pending_update=None;restart_code=0;last_update_report=None;restart_not_before=0
     buttons=ttk.Frame(frame);buttons.pack(fill='x',pady=(15,0))
     def stop():
         nonlocal running,generation
@@ -163,7 +163,7 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
     ttk.Checkbutton(frame,text='Keep this helper up to date automatically',variable=automatic,command=save_update_preference).pack(anchor='w')
     update_buttons=ttk.Frame(frame);update_buttons.pack(fill='x',pady=(6,0))
     def restart_for_update():
-        nonlocal restart_code
+        nonlocal restart_code,restart_not_before
         if not pending_update:return
         if busy or root.grab_current() is not None:
             update_status.set('Update ready; waiting for the current sync or dialog to finish.');return
@@ -171,23 +171,30 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
             bridge.atomic(HOME/'state.json',local)
             app_update.queue(HOME,pending_update,paused=not running,background=root.state()=='iconic')
             restart_code=app_update.RESTART;root.destroy()
-        except (OSError,ValueError,KeyError):update_status.set('Could not prepare the update. The current helper keeps running; check again later.')
+        except (OSError,ValueError,KeyError) as error:
+            restart_not_before=time.monotonic()+app_update.INTERVAL
+            show_update_failure(app_update.failure_details(error,'restart'))
     restart_button=ttk.Button(update_buttons,text='Restart to update',command=restart_for_update)
     restart_button.pack(side='right');restart_button.state(['disabled'])
+    def show_update_failure(details):
+        nonlocal last_update_report
+        last_update_report=app_update.failure_report(details)
+        update_status.set(details['stage']+': '+details['message']+' ('+details['code']+'). Current helper kept. Select Update details for next steps.')
+        report_button.state(['!disabled']);detail_button.state(['!disabled'])
+        try:app_update.log(HOME,last_update_report)
+        except OSError:
+            update_status.set(update_status.get()+' The local update log could not be written.')
     def update_complete(candidate,error):
         nonlocal checking_update,pending_update
         checking_update=False
-        if error:
-            update_status.set('Update check unavailable. Keeping this version; retry later.')
-            try:app_update.log(HOME,'Update check failed: '+error)
-            except OSError:pass
+        if error:show_update_failure(error)
         elif candidate:
             pending_update=candidate;restart_button.state(['!disabled'])
             update_status.set('Version '+candidate['version']+' is verified and ready. It installs when minimized, or choose Restart to update.')
         else:update_status.set('Version '+app_update.VERSION+' - no newer verified helper is available.')
     def update_work():
         try:candidate=app_update.check(HOME,app_update.VERSION);error=None
-        except Exception as exc:candidate=None;error=type(exc).__name__
+        except Exception as exc:candidate=None;error=app_update.failure_details(exc)
         root.after(0,lambda:update_complete(candidate,error))
     def check_updates():
         nonlocal checking_update
@@ -197,11 +204,19 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
         checking_update=True;update_status.set('Checking GitHub for a verified helper update...')
         threading.Thread(target=update_work,daemon=True).start()
     ttk.Button(update_buttons,text='Check for updates',command=check_updates).pack(side='left')
+    def copy_update_report():
+        if not last_update_report:return
+        root.clipboard_clear();root.clipboard_append(last_update_report)
+        messagebox.showinfo('Update report copied','The redacted report is on your clipboard. It contains the failed step and safe error code, but no folders, connection keys or download URLs. Review it before sharing.',parent=root)
+    report_button=ttk.Button(update_buttons,text='Copy update report',command=copy_update_report)
+    report_button.pack(side='left',padx=6);report_button.state(['disabled'])
+    detail_button=ttk.Button(update_buttons,text='Update details',command=lambda:messagebox.showinfo('Last update failure',last_update_report,parent=root))
+    detail_button.pack(side='left');detail_button.state(['disabled'])
     def update_tick():
         if automatic.get():check_updates()
         root.after(app_update.INTERVAL*1000,update_tick)
     def apply_when_minimized():
-        if pending_update and automatic.get() and root.state()=='iconic' and not busy:restart_for_update()
+        if pending_update and automatic.get() and time.monotonic()>=restart_not_before and root.state()=='iconic' and not busy:restart_for_update()
         root.after(1000,apply_when_minimized)
     root.after(15000,update_tick)
     root.after(1000,apply_when_minimized)

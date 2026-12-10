@@ -4,7 +4,7 @@ Only this repository's published helper asset is accepted. Configuration and bri
 state live outside versioned app folders and are never replaced by an update.
 """
 from __future__ import annotations
-import hashlib,json,os,re,secrets,shutil,subprocess,sys,time,urllib.request,urllib.parse,zipfile,io
+import hashlib,json,os,re,secrets,shutil,subprocess,sys,time,urllib.request,urllib.parse,urllib.error,zipfile,io,errno
 from pathlib import Path
 
 REPO='Donaga/epu-guild-tools'
@@ -40,6 +40,76 @@ def log(home,message):
     path=Path(home)/'updates.log';path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists() and path.stat().st_size>256*1024:path.write_text(path.read_text(encoding='utf-8')[-64000:],encoding='utf-8')
     with path.open('a',encoding='utf-8') as f:f.write(time.strftime('%Y-%m-%d %H:%M:%S')+' '+message+'\n')
+
+# Reports deliberately use fixed wording and numeric codes, never exception text,
+# filenames, download URLs or private configuration. Exception strings can contain
+# user paths, signed URL query strings and connection credentials.
+UPDATE_STAGES={
+    'release-lookup':'Release lookup', 'release-verification':'Release verification',
+    'download':'Download', 'checksum':'Checksum verification',
+    'package':'Package verification / staging', 'health-check':'Windows startup check',
+    'restart':'Restart preparation', 'launch':'Launching the installed helper',
+    'update-log':'Writing the local update log',
+    'unknown':'Update check',
+}
+
+class UpdateFailure(ValueError):
+    def __init__(self,stage,cause):
+        self.stage=stage if stage in UPDATE_STAGES else 'unknown'
+        self.cause=cause
+        # Keep ValueError compatibility for callers rejecting unsafe packages.
+        super().__init__('Helper update failed at '+UPDATE_STAGES[self.stage])
+
+def failure_details(error,stage='unknown'):
+    if isinstance(error,UpdateFailure):stage,error=error.stage,error.cause
+    stage=stage if stage in UPDATE_STAGES else 'unknown'
+    code_error=error.reason if isinstance(error,urllib.error.URLError) and isinstance(error.reason,OSError) else error
+    winerror=getattr(code_error,'winerror',None)
+    number=getattr(code_error,'errno',None)
+    code=('WinError '+str(winerror)) if type(winerror) is int else ('errno '+str(number) if type(number) is int else '')
+    if isinstance(error,urllib.error.HTTPError):
+        code='HTTP '+str(error.code) if type(error.code) is int else 'HTTP error'
+        message='GitHub did not accept the update request.'
+        action='Retry later. For HTTP 403 or 429, wait before checking again; no download was installed.'
+    elif isinstance(error,PermissionError) or winerror==5 or number in (errno.EACCES,errno.EPERM):
+        message='Access denied by Windows or local file permissions.'
+        action=('Check security-software notifications for EPU-Sync-Helper.exe and review file permissions. '
+                'Do not disable protection; ask the organiser to review the detection.' if stage in ('health-check','launch')
+                else 'Check permissions for the local helper app folder and review security-software notifications. Do not disable protection.')
+    elif number==errno.ENOSPC or winerror==112:
+        message='Not enough space to stage the helper update.'
+        action='Free space on the local app drive, then check for updates again.'
+    elif isinstance(error,(subprocess.TimeoutExpired,TimeoutError)):
+        message='The startup check timed out.' if stage=='health-check' else 'The update step timed out.'
+        action='Keep the current helper running, review the update log and retry later.'
+    elif isinstance(error,urllib.error.URLError) or stage in ('release-lookup','download') and isinstance(error,OSError):
+        message='The update download could not reach GitHub.'
+        action='Check the internet connection and proxy/firewall rules, then retry later.'
+    elif stage=='checksum':
+        code='CHECKSUM_MISMATCH';message='The download did not match the official release checksum.'
+        action='The package was rejected. Retry the official download later; do not run or manually substitute that file.'
+    elif stage=='health-check':
+        code=code or 'STARTUP_CHECK_FAILED';message='The downloaded helper did not pass its startup check.'
+        action='Keep the current helper running and send the redacted update report to the organiser.'
+    elif isinstance(error,(ValueError,KeyError,zipfile.BadZipFile)):
+        code='PACKAGE_REJECTED';message='The release or package failed validation.'
+        action='Keep the current helper. Retry later or ask the organiser to check the release packaging.'
+    else:
+        message='The update step could not complete safely.'
+        action='Keep the current helper running. Retry later or send the redacted report to the organiser.'
+    return {'stage':UPDATE_STAGES[stage],'code':code or 'NO_OS_CODE','message':message,'action':action}
+
+def failure_report(details):
+    return ('EPU Sync Helper update report\nVersion: '+VERSION+'\nStage: '+details['stage']+
+            '\nCode: '+details['code']+'\nResult: '+details['message']+'\nNext step: '+details['action']+
+            '\nRecovery: verified installed copies and the existing rollback policy are retained.'+
+            '\nLocal log: %LOCALAPPDATA%\\EPUGuildSync\\updates.log'+
+            '\nThis report excludes exception text, personal paths, URLs and connection credentials.')
+
+def checked_step(stage,fn,*args):
+    try:return fn(*args)
+    except UpdateFailure:raise
+    except Exception as error:raise UpdateFailure(stage,error) from error
 
 def safe_url(url):
     p=urllib.parse.urlparse(url)
@@ -105,31 +175,41 @@ def health_check(exe,expected,run=subprocess.run):
         except OSError:pass
 
 def stage(home,asset,data,health=health_check):
-    if len(data)!=asset['size'] or hashlib.sha256(data).hexdigest()!=asset['digest']:raise ValueError('Downloaded helper checksum does not match GitHub')
-    folder=contained(home,Path(home)/'versions'/asset['version']);folder.mkdir(parents=True,exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        names=z.namelist()
-        if len(names)!=3 or set(names)!={EXE,'README.md','helper-version.json'}:raise ValueError('Unexpected helper package contents')
-        if any(i.file_size>MAX_DOWNLOAD or i.external_attr>>16 & 0o170000==0o120000 for i in z.infolist()):raise ValueError('Unsafe helper package')
-        meta=json.loads(z.read('helper-version.json'))
-        if meta.get('version')!=asset['version'] or meta.get('protocol')!=PROTOCOL:raise ValueError('Package version does not match release')
-        exe=z.read(EXE)
-        if len(exe)<1024*1024 or not exe.startswith(b'MZ'):raise ValueError('Invalid Windows helper executable')
-        # Stage only fixed filenames, never arbitrary archive paths or scripts.
-        target=folder/EXE
-        if target.exists() and target.read_bytes()!=exe:raise ValueError('A different helper already occupies this version folder')
-        target.write_bytes(exe);(folder/'README.md').write_bytes(z.read('README.md'))
-        (folder/'helper-version.json').write_text(json.dumps(meta),encoding='utf-8')
-    health(target,asset['version'])
-    return descriptor(home,target,asset['version'])
+    step='checksum'
+    try:
+        if len(data)!=asset['size'] or hashlib.sha256(data).hexdigest()!=asset['digest']:raise ValueError('Downloaded helper checksum does not match GitHub')
+        step='package'
+        folder=contained(home,Path(home)/'versions'/asset['version']);folder.mkdir(parents=True,exist_ok=True)
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            names=z.namelist()
+            if len(names)!=3 or set(names)!={EXE,'README.md','helper-version.json'}:raise ValueError('Unexpected helper package contents')
+            if any(i.file_size>MAX_DOWNLOAD or i.external_attr>>16 & 0o170000==0o120000 for i in z.infolist()):raise ValueError('Unsafe helper package')
+            meta=json.loads(z.read('helper-version.json'))
+            if meta.get('version')!=asset['version'] or meta.get('protocol')!=PROTOCOL:raise ValueError('Package version does not match release')
+            exe=z.read(EXE)
+            if len(exe)<1024*1024 or not exe.startswith(b'MZ'):raise ValueError('Invalid Windows helper executable')
+            # Stage only fixed filenames, never arbitrary archive paths or scripts.
+            target=folder/EXE
+            if target.exists() and target.read_bytes()!=exe:raise ValueError('A different helper already occupies this version folder')
+            target.write_bytes(exe);(folder/'README.md').write_bytes(z.read('README.md'))
+            (folder/'helper-version.json').write_text(json.dumps(meta),encoding='utf-8')
+        step='health-check'
+        health(target,asset['version'])
+        step='package'
+        return descriptor(home,target,asset['version'])
+    except UpdateFailure:raise
+    except Exception as error:raise UpdateFailure(step,error) from error
 
 def check(home,current,get=fetch,health=health_check):
-    release=json.loads(get(API,1024*1024));asset=release_asset(release,current)
+    release=checked_step('release-lookup',get,API,1024*1024)
+    release=checked_step('release-verification',json.loads,release)
+    asset=checked_step('release-verification',release_asset,release,current)
     if not asset:return None
     settings=read(Path(home)/'app.json')
     if settings.get('failed_version')==asset['version']:return None
-    candidate=stage(home,asset,get(asset['url'],MAX_DOWNLOAD),health)
-    log(home,'Verified helper '+candidate['version']+'; ready to restart.')
+    data=checked_step('download',get,asset['url'],MAX_DOWNLOAD)
+    candidate=stage(home,asset,data,health)
+    checked_step('update-log',log,home,'Verified helper '+candidate['version']+'; ready to restart.')
     return candidate
 
 def queue(home,candidate,paused=False,background=False):
@@ -197,7 +277,9 @@ def supervise(home,initial_args=(),popen=subprocess.Popen,sleep=time.sleep,clock
         flags=state.get('pending_flags',{})
         if flags:args=[flag for key,flag in [('paused','--paused'),('background','--background')] if flags.get(key)]
         try:proc=popen([str(exe),'--managed','--launch-token',token,*args],stdin=subprocess.DEVNULL,**({'creationflags':subprocess.CREATE_NO_WINDOW} if sys.platform=='win32' else {}))
-        except OSError:
+        except OSError as error:
+            try:log(home,failure_report(failure_details(error,'launch')))
+            except OSError:pass
             fallback=rollback(home,candidate)
             if not fallback or restored:return 1
             restored=True;continue
