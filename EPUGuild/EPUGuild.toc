@@ -78,3 +78,4 @@ LFGList.lua
 WorkflowTools.lua
 BankLedger.lua
 EventPreparation.lua
+ProfileSettings.lua
