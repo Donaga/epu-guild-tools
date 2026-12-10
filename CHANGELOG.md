@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.43.3
+
+- **Interactive gold trends:** hover or click anywhere in a column to see exact gold/silver/copper income, spending, net, local date/time and character scope. Transfers are excluded from profit and shown separately. Zero-activity and current partial periods are labelled.
+- Choose **24 hours**, **7 days**, or **30 days**. Daily view uses hourly columns; weekly/monthly views use local calendar days. Trend period is remembered and uses This Char / All Alts. Tooltip targets are pooled across redraws.
+- **Permanent daily summaries:** hourly history older than 90 days now rolls into compact daily totals instead of being deleted, retaining character, realm and category breakdowns. Daily summaries have no automatic expiry and count in All totals. Detailed transactions remain capped at 2,000, hourly detail at 90 days. Already-deleted data cannot be recovered. Clear History also deletes daily summaries. Partial queries into archived days are labelled as having daily precision.
+- No new addon files; `/reload` is sufficient after updating from 0.43.2.
+
 ## 0.43.2
 
 - **Recipes for your level:** filter by My level, Next 5 levels, or ten-level bands. This uses the crafted item's required character level, not its item level or the crafter's profession skill. Rows display the requirement.
