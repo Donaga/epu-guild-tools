@@ -99,6 +99,7 @@ A.ex('__goldClick("Current period");__emptyHit=__goldHits()[1];GameTooltip._line
 check('empty buckets admit missing coverage instead of proving zero activity','coverage is unknown' in A.ev('__emptyTip') and 'does not prove no activity' in A.ev('__emptyTip'))
 A.ex('__made=EPUGuildGoldTracker.pool:Made();for i=1,20 do __goldClick("Previous period");__goldClick("Current period") end')
 check('repeated historical navigation reuses pooled widgets',A.ev('EPUGuildGoldTracker.pool:Made()==__made'))
+check('coverage hint stays within graph width',A.ev('(function() for _,w in ipairs(EPUGuildGoldTracker.pool.used) do if w.epuPoolKind=="font:10:trend-hint" then return w:GetWidth()==480 end end end)()'))
 check('navigation stays session-only and cannot alter budgets',A.ev('__ns.db.goldTracker.goldTrendPage==nil and __ns.db.goldTracker.budgets.dailyGold==123 and __ns.db.goldTracker.budgets.weeklyGold==456'))
 A.ex('__ns.db.goldTracker.entries[# __ns.db.goldTracker.entries+1]={t=time()+1000,who="Chris Baker",realm="Forever",cat="loot",delta=999};__future,__futureRange=__ns.GoldTrendBins("week",true)')
 check('future-dated contributions are excluded rather than shown as future earnings',A.ev('__futureRange.ignoredFuture==1 and __future[#__future].inc==100'))

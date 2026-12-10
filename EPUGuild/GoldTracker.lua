@@ -825,9 +825,10 @@ function ns.OpenGoldTracker()
         end
         local hint=pool:Font(10,C.muted,"trend-hint")
         hint:SetPoint("TOPLEFT",0,y-98)
+        hint:SetWidth(480);hint:SetWordWrap(true)
         hint:SetText("Hover/click for sources and coverage. ? = finer totals unavailable; blank buckets do not prove no activity.\nLocal time; transfers excluded. "..(range.noRecords or 0).." buckets without saved observations."
           ..((range.ignoredFuture or 0)>0 and (" "..range.ignoredFuture.." future-dated records excluded.") or ""))
-        y = y - 136
+        y = y - math.max(136,112+(hint:GetStringHeight() or 28))
       end
 
       Heading("Export saved history")
