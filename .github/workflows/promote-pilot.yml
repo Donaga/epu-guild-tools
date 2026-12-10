@@ -19,6 +19,9 @@ jobs:
   promote:
     if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PROMOTE'
     environment: stable-release
+    concurrency:
+      group: stable-promotion
+      cancel-in-progress: false
     permissions:
       contents: write
     runs-on: ubuntu-latest

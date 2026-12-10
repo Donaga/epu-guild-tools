@@ -128,5 +128,6 @@ check('pilot build has no CurseForge credentials or upload command', 'CF_API_KEY
 check('stable requires main dispatch confirmation and protected environment', 'workflow_dispatch:' in promote and "github.ref == 'refs/heads/main' && inputs.confirmation == 'PROMOTE'" in promote and 'environment: stable-release' in promote)
 check('promotion workflow cannot rebuild or replace assets', all(token not in promote for token in ['zip -r','build_sync_helper','pyinstaller','release upload','--clobber']))
 check('CurseForge step checks same retained asset and stable state', 'promotion/payload/EPUGuild-${VERSION}.zip' in promote and 'verify-stable' in promote and 'EPU_STABLE_PROMOTION_RECEIPT' in promote)
+check('different pilot tags serialize stable promotion without cancelling a running job', '    concurrency:\n      group: stable-promotion\n      cancel-in-progress: false' in promote)
 print('Pilot release workflow:',failed,'failed')
 sys.exit(bool(failed))
