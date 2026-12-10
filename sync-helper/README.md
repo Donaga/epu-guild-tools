@@ -2,9 +2,11 @@
 
 This Windows helper uses your guild's existing Discord bot. You do not need its token, a second bot or an officer rank.
 
+Start with the [current install/support guide](https://github.com/Donaga/epu-guild-tools/blob/main/docs/install-and-support.md#volunteer-windows-helper) for the stable download, permanent shortcut and step-by-step Google Drive/OneDrive setup. Published stable is **0.43.3** as checked 2026-12-10; **0.44.0 is an unreleased candidate**. The update-failure detail, Sync progress and private recovery sections below describe candidate controls, not a shipped or live-validated volunteer rollout.
+
 1. Install the current EPU Guild Tools addon.
 2. Accept your organiser's invitation to **your individual shared folder**, using OneDrive or Google Drive for desktop. Make sure it appears as a real folder in File Explorer, not just a web link. Keep it available offline. Both ends must access the same shared files; Google Drive and OneDrive do not automatically sync to each other.
-3. Open **EPU-Sync-Helper.exe**. Browse to that shared folder, which contains `connection.json`, then to WoW's `_forever_` folder.
+3. Extract the whole `EPU-Sync-Helper-x.y.z.zip` download to a local folder first; do not run it inside the ZIP. Open **EPU-Sync-Helper.exe**. Browse to that shared folder, which contains `connection.json`, then to WoW's `_forever_` folder.
 4. Select **Start syncing**. Optionally enable starting when you sign into Windows. Keep the helper open or minimized while playing.
 5. Your organiser must whitelist each of your characters in game. Log into an allowed character and `/reload` to save the first game snapshot. Incoming actions load at login or `/reload`; they are not instant.
 
@@ -44,7 +46,7 @@ Updates use the latest non-preview published release in Donaga/epu-guild-tools. 
 Version, update status and controls are shown in the window. Troubleshooting history is in `%LOCALAPPDATA%\EPUGuildSync\updates.log`. Do not share `config.json` or `connection.json`: they contain private connection information. The versioned app folders do not contain those settings.
 
 
-## If a helper update fails
+## If a helper update fails (0.44.0 candidate)
 
 The window identifies the failed step (release lookup, download, checksum, package staging, startup check or restart preparation) and a safe Windows/OS/HTTP error code when available. The working helper stays in place while a candidate fails verification; the launcher retains its existing rollback behavior.
 
@@ -53,7 +55,7 @@ Select **Update details** for the suggested next step and the local log location
 For **Access denied** during the Windows startup check, inspect your security software's notifications or Quarantine for `EPU-Sync-Helper.exe` and ask the organiser to review the detection; Windows file permissions can also cause this code. Do not disable antivirus or bypass an update checksum/startup check. A network error can be retried later. A checksum or package-validation failure means the candidate was rejected: do not run that file or replace it with a different binary. Insufficient disk space should be resolved on the local app drive before checking again.
 
 
-## Sync progress (recorded observations)
+## Sync progress (0.44.0 candidate; recorded observations)
 
 Use **Sync progress** to see the existing bridge evidence in one read-only view: bot queue in the signed feed, incoming feed verification, local inbox staging, saved game handling receipts, approved saved export, locally written upload and the bot receipt. Available timestamps are explicitly UTC. The view does not send a probe, write shared files, import an inbox, reload WoW or change guild permissions.
 
@@ -67,7 +69,7 @@ The progress view deliberately excludes character/account names, action IDs, mes
 The progress report starts with **Next check**: the first stage without the expected recorded evidence, plus an actionable next step. It distinguishes missing/invalid feeds, disabled access, local staging, saved game handling/export, locally written uploads and signed bot receipts. It never estimates a delivery deadline or declares an old snapshot fully synchronized. When every recorded stage is present, it still explains that newer changes and individual Discord message edits are unconfirmed.
 
 Queued event actions that need an event module missing from the installed addon, and officer actions on a non-officer connection, show **BLOCKED** rather than suggesting repeated reloads. Ask the organiser to check addon compatibility and the connection role. This checks the selected addon's TOC and signed connection role; it does not grant access, install files, claim every action will be accepted or send anything to Discord. Missing/invalid evidence stays unknown.
-## Private saved-data recovery (candidate)
+## Private saved-data recovery (0.44.0 candidate)
 
 The Windows helper includes **Backup**, **Verify backup** and **Rehearse recovery**
 controls. Python commands are not needed when using the packaged helper.
@@ -94,4 +96,11 @@ Backup/rehearsal writes require explicit confirmation. There is no scheduled
 snapshot, automatic import, live restore, forced reload or automatic deletion.
 An interrupted write can leave incomplete output; use Verify before relying on it.
 New helper module packaging and live GUI/client recovery still require their
-release validation gates. See `docs/saved-data-recovery.md` in the source repo.
+release validation gates. See the source [saved-data recovery guide](https://github.com/Donaga/epu-guild-tools/blob/main/docs/saved-data-recovery.md). The packaged ZIP contains this README but not the full repository docs; use the repository link in the install/support guide when reading the extracted package.
+
+
+## Source Python and packaged Windows helper
+
+The packaged release includes its own runtime and version metadata; volunteers do not install Python. For source development, from the repository root run `py -3.12 sync-helper/helper.py` using Python with Tkinter. Source mode can show `0.0.0` when build metadata is absent and does not automatically replace its app from GitHub. Its Windows sign-in option points to that Python checkout, so moving it breaks the startup path. Use the installed release's permanent **EPU Guild Sync Helper** desktop shortcut for normal volunteer use.
+
+**Start this helper when I sign into Windows** starts it after that Windows user signs in, not before sign-in or as an always-on service. The cloud client, network and organiser bot must also be available. See [startup and recovery](https://github.com/Donaga/epu-guild-tools/blob/main/docs/install-and-support.md#startup-updates-and-recovery).
