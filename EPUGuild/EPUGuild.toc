@@ -101,3 +101,7 @@ MentorMatchingUI.lua
 PersonalInventoryUI.lua
 SessionPlanner.lua
 SessionPlannerUI.lua
+DeliveryClaims.lua
+DeliveryClaimsUI.lua
+FulfillmentQueue.lua
+FulfillmentQueueUI.lua
