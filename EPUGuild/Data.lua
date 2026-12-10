@@ -1205,7 +1205,7 @@ local function ScanTradeSkill()
   local prof, rank = GetTradeSkillLine()
   if not prof or prof == "UNKNOWN" then return end
   local ids, names, spells, diff, mats, market = {}, {}, {}, {}, {}, {}
-  local stats = {total = 0, priced = 0}
+  local stats = {total = 0, priced = 0, coverageVersion = 2}
   for i = 1, GetNumTradeSkills() do
     local name, kind = GetTradeSkillInfo(i)
     if name and kind ~= "header" and kind ~= "subheader" then
@@ -1225,15 +1225,19 @@ local function ScanTradeSkill()
           if not rid or not ns.PositiveInt(count) then complete = false end
         end
         if #r > 0 then mats[key] = r end
-        local reason = not id and "service" or not complete and "options" or "variable"
+        local reason = not id and "service" or not complete and "options" or "unknown"
         if id and complete and GetTradeSkillNumMade then
           local minimum, maximum = GetTradeSkillNumMade(i)
           if ns.PositiveInt(minimum, 1000) and minimum == maximum then
             AddMarketRecipe(market, id, minimum, r)
             reason = "priced"
+          elseif ns.PositiveInt(minimum, 1000) and ns.PositiveInt(maximum, 1000) and minimum ~= maximum then
+            reason = "variable"
           end
         end
         Tally(stats, reason)
+      else
+        Tally(stats, "unknown")
       end
     end
   end
@@ -1246,6 +1250,7 @@ local function ScanCraft()
   local prof, rank = GetCraftDisplaySkillLine()
   if not prof then return end
   local ids, names, spells, diff, mats = {}, {}, {}, {}, {}
+  local stats = {total = 0, priced = 0, coverageVersion = 2, craftWindow = true}
   for i = 1, GetNumCrafts() do
     local name, _, kind = GetCraftInfo(i)
     if name and kind ~= "header" then
@@ -1253,6 +1258,7 @@ local function ScanCraft()
       local id = ns.ItemID(GetCraftItemLink and GetCraftItemLink(i))
       local key
       if id then ids[id] = true; key = "item:" .. id else spells[#spells + 1] = name; key = "spell:" .. name end   -- enchants are services, not items
+      Tally(stats, id and "unknown" or "service")
       diff[key] = CLASSIC_DIFF[kind]
       if GetCraftNumReagents then
         local r = {}
@@ -1265,7 +1271,7 @@ local function ScanCraft()
       end
     end
   end
-  SaveRecipes(prof, rank, ids, names, spells, diff, mats)
+  SaveRecipes(prof, rank, ids, names, spells, diff, mats, nil, nil, stats)
 end
 
 -- Modern clients (C_TradeSkillUI) in case Forever's profession window uses them.
@@ -1282,7 +1288,7 @@ local function ScanModern()
   if T.IsTradeSkillGuild and T.IsTradeSkillGuild() then return end
   if T.IsNPCCrafting and T.IsNPCCrafting() then return end
   local ids, names, spells, diff, mats, market = {}, {}, {}, {}, {}, {}
-  local stats = {total = 0, priced = 0}
+  local stats = {total = 0, priced = 0, coverageVersion = 2}
   for _, recipeID in ipairs(T.GetAllRecipeIDs() or {}) do
     local r = T.GetRecipeInfo(recipeID)
     if r and r.learned and r.name then
@@ -1296,7 +1302,9 @@ local function ScanModern()
       local list = {}
       local slots = (sch and sch.reagentSlotSchematics) or {}
       local fixed = id and sch and ns.PositiveInt(sch.quantityMin, 1000) and sch.quantityMin == sch.quantityMax
+      local alternative = false
       for _, slot in ipairs(slots) do
+        if type(slot.reagents) == "table" and #slot.reagents > 1 then alternative = true end
         local basic = (slot.reagentType == nil) or (Enum and Enum.CraftingReagentType and slot.reagentType == Enum.CraftingReagentType.Basic)
         local rg = slot.reagents and slot.reagents[1]
         if basic and rg and rg.itemID and slot.quantityRequired then list[#list + 1] = rg.itemID; list[#list + 1] = slot.quantityRequired end
@@ -1307,12 +1315,17 @@ local function ScanModern()
       if fixed and simple then
         AddMarketRecipe(market, id, sch.quantityMin, list)
         Tally(stats, "priced")
+      elseif not sch then
+        Tally(stats, "unknown")
       elseif not id then
         Tally(stats, "service")
-      elseif simple and not (ns.PositiveInt(sch.quantityMin, 1000) and sch.quantityMin == sch.quantityMax) then
+      elseif simple and ns.PositiveInt(sch.quantityMin, 1000) and ns.PositiveInt(sch.quantityMax, 1000) and sch.quantityMin ~= sch.quantityMax then
         Tally(stats, "variable")
+      elseif simple and not (ns.PositiveInt(sch.quantityMin, 1000) and sch.quantityMin == sch.quantityMax) then
+        Tally(stats, "unknown")
       else
         Tally(stats, "options")
+        if alternative then stats.alternatives = (stats.alternatives or 0) + 1 end
       end
     end
   end

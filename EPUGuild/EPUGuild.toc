@@ -18,6 +18,7 @@ Comm.lua
 Data.lua
 ItemEvidence.lua
 RecipeReview.lua
+RecipeCoverage.lua
 Alts.lua
 Guild.lua
 Safety.lua

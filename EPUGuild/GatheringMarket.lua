@@ -1642,11 +1642,21 @@ local function Create(parent, footer, sectionTabs)
   end)
   frame.openProfession = Button("Open to scan", 120, 173, -61, function(self)
     ns.OpenMenu(self, frame.professionChoices, nil, function(id)
-      if not Call(C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill, id) then
-        ns.Print("Open this profession from your spellbook to scan its learned recipes.")
-      end
+      local ok, message=ns.RequestMarketProfessionScan(id)
+      if not ok then ns.Print(message) end
     end)
   end)
+  frame.openProfession:SetScript("OnEnter",function(self)
+    GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+    GameTooltip:SetText("Recipe profitability coverage")
+    for _, line in ipairs(ns.MarketRecipeCoverageLines(ns.MarketRecipeCoverage(frame.professions))) do
+      GameTooltip:AddLine(line,.8,.8,.8,true)
+    end
+    GameTooltip:AddLine("Click to choose a detected profession to open and refresh its scan.",1,.8,.3,true)
+    GameTooltip:Show()
+  end)
+  frame.openProfession:SetScript("OnLeave",function() GameTooltip:Hide() end)
+  frame.openProfession:SetScript("OnHide",function() GameTooltip:Hide() end)
   skillOnly = true
   frame.skill = Button("My skill: On", 96, 12, -34, function()
     skillOnly = not skillOnly
