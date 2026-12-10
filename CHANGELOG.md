@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.43.2
+
+- **Recipes for your level:** filter by My level, Next 5 levels, or ten-level bands. This uses the crafted item's required character level, not its item level or the crafter's profession skill. Rows display the requirement.
+- **Usable now:** narrow to finished items whose character-specific tooltip requirements are met. Red requirements exclude class restrictions, missing armor/weapon proficiencies and profession requirements. Materials and services are excluded; missing, restricted or incomplete eligibility information is treated as unconfirmed and omitted, with a count in the footer. This is conservative filtering, not an upgrade recommendation.
+- Level and usability work with profession, category, search and crafter filters. Clear filters resets both. No new addon files; `/reload` is sufficient from 0.43.1.
+
 ## 0.43.1
 
 - **Recipe search stays visible:** changing the search returns the list to the top. Shorter filter results clamp the old scroll position, fixing a blank list even when the header reports matching recipes.
