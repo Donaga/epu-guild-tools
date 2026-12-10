@@ -1,5 +1,5 @@
 -- Separate v1 poll protocol. Votes are availability, never event signups.
--- No event creation: SaveGuildEvent has no idempotent poll-finalization key.
+-- Event creation is an explicit separate action using the reserved canonical key.
 local _,ns=...
 local DAY=86400
 local function Public(v) return not (issecretvalue and issecretvalue(v)) end
@@ -164,12 +164,28 @@ function ns.CancelActivityPoll(id,expected)
   local r=Clone(p); r.status='cancelled'; r.revision=r.revision+1; r.changedAt=ns.Now()
   s.polls[id]=r; local queued=Send('poll',id,r); Changed(); return true,queued==false and 'Cancellation saved locally; queue refused the share. Use Share my records to retry.' or nil
 end
+-- Immutable approval evidence for the separate idempotent event boundary.
+-- No creator argument or caller-supplied event fields are accepted.
+function ns.ActivityPollApproval(id,expected)
+  local s=Store(); local p=s and s.polls[id]
+  if not p or p.status~='approved' or s.conflicts[id] or p.revision~=expected or not Poll(id,p) then return end
+  return {schema=1,poll=id,owner=p.owner,created=p.created,approvedAt=p.changedAt,revision=p.revision,
+    generation=p.generation,title=p.title,starts=p.selected,minutes=p.minutes,capacity=p.capacity,proposed=Clone(p.slots)}
+end
+function ns.FlagActivityPollConflict(id)
+  local s=Store(); if not s then return end
+  s.conflicts[id]=true; Changed()
+end
 function ns.ActivityPollDraft(id)
   local s,guild=Store(); local p=s and s.polls[id]
   if not p or p.status~='approved' or s.conflicts[id] or not ns.Member(p.owner) then return nil,'No unambiguous approved draft.' end
   if p.selected<ns.Now()+60 then return nil,'The approved time has passed or is too soon.' end
+  local final=ns.ActivityPollFinalizationStatus and ns.ActivityPollFinalizationStatus(id,p.revision)
+  if final and final.state=='blocked' then return nil,final.reason end
+  local recorded=final and final.state=='recorded' or false
   return {schema=1,id=id..':draft',poll=id,guild=guild,owner=p.owner,pollRevision=p.revision,title=p.title,
-    starts=p.selected,minutes=p.minutes,capacity=p.capacity,approvedAt=p.changedAt,state='proposal_only',activityCreated=false}
+    starts=p.selected,minutes=p.minutes,capacity=p.capacity,approvedAt=p.changedAt,state=recorded and 'activity_recorded' or 'proposal_only',
+    activityCreated=recorded,event=recorded and final.event or nil}
 end
 -- Explicit repair/share action only; sender-authenticated records cannot be relayed.
 function ns.ShareOwnActivityPolls()

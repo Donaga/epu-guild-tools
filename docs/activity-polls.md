@@ -2,7 +2,7 @@
 
 Open `/epu polls`. This independent window lets an organizer review and share two or three proposed local times, then lets guild members explicitly vote Yes / Maybe / No. The backend supports two to five distinct ascending epoch instants. Local input uses C02 `ParseEventLocal`; ambiguous DST hours require `earlier` or `later`. The review shows viewer-local, UTC and realm time with the existing current-offset/future-DST caveat. Duration is 15–480 minutes; capacity is 2–40. All proposed starts must be at least a minute ahead and within 28 days of poll creation.
 
-**Partial C11 candidate:** organizer approval closes the poll and exposes a proposal-only draft. It does not create an activity. Exactly-one activity creation is a separate, unresolved integration gate. Poll votes are never signups or confirmed attendance. Live client/layout checks have NOT RUN.
+**C11 candidate:** organizer approval closes the poll and exposes a draft. A separate Create activity preview and Confirm create action records one canonical activity using the [idempotent event contract](poll-event-identity.md). Receiving approval never creates an activity automatically. Poll votes are never signups or confirmed attendance. Live client/layout checks have NOT RUN.
 
 ## Separate transport and ownership
 
@@ -26,9 +26,9 @@ Identical record/revision replays are no-ops. Older open snapshots cannot reopen
 
 Mutation APIs require the expected poll revision. Approval verifies owner, conflict-free open state, the expected revision and a future selected proposed instant. Repeated approval of the same already-approved instant returns the same deterministic draft ID. Choosing another instant or reopening is rejected. UI previews are invalidated on refresh/cancel/close; changed creation input requires a fresh time review. Detached views/drafts prevent callers from mutating stored tables accidentally.
 
-`ActivityPollDraft(id)` returns `{schema=1,id=pollID..':draft',poll,guild,owner,pollRevision,title,starts,minutes,capacity,approvedAt,state='proposal_only',activityCreated=false}`. It refuses conflicting, non-approved, orphaned or expired/too-soon proposals. An approved snapshot can arrive before the original open record; receiving it still creates no activity or signup. Receipt does not prove that no conflicting owner snapshot exists elsewhere. **This is not distributed consensus or an exactly-once event commit.**
+`ActivityPollDraft(id)` returns `{schema=1,id=pollID..':draft',poll,guild,owner,pollRevision,title,starts,minutes,capacity,approvedAt,state='proposal_only'|'activity_recorded',activityCreated=boolean,event=canonicalID?}`. It refuses conflicting, non-approved, orphaned or expired/too-soon proposals. An approved snapshot can arrive before the original open record; receiving it still creates no activity or signup. Receipt does not prove that no conflicting owner snapshot exists elsewhere. **This is not distributed consensus or an exactly-once event commit.**
 
-The existing `SaveGuildEvent(opts,id)` cannot supply the required commit boundary: a new call generates a random event ID, publishes the record and adds an organizer signup. Its optional ID edits only an already-existing local event; it is not an idempotency key. A separate poll-to-event side table cannot safely repair a crash between event creation and mapping persistence or concurrent stale clients. This candidate deliberately never calls that API and does not copy its event mutation logic.
+Ordinary `SaveGuildEvent(opts,id)` retains its legacy creation/edit behavior. Poll finalization instead uses `CreateGuildEventFromPoll(id, expectedRevision)` with a deterministic reserved event identity and immutable approval evidence. It returns an existing canonical event without changing later edits or cancellation. See [event identity and conflict rules](poll-event-identity.md).
 
 ## Integration hooks
 
@@ -42,4 +42,4 @@ The existing `SaveGuildEvent(opts,id)` cannot supply the required commit boundar
 
 `ActivityPolls.lua` loads after Community.lua. `ActivityPollsUI.lua` loads after UI.lua and delegates every non-`polls` command to the existing addon-owned slash handler. No shared UI.lua, CommunityUI.lua or Core.lua edits. Root should preserve these two TOC entries when integrating C02/C03 #124 and other lanes.
 
-To complete C11, design an idempotent event-creation API with a stable poll key, atomic event/mapping semantics, organizer authorization, duplicate/replay conflict rules and crash recovery. It must explicitly avoid chat/calendar publication and prevent votes becoming signups. Then add a separately reviewed activity-commit confirmation UI and real multi-client/live checks. Do not wire the present draft straight to repeated SaveGuildEvent calls and call the requirement complete.
+The separate canonical event API and explicit creation confirmation are implemented in this stacked candidate. Remaining integration gates are E02 delivery evidence, mixed-version rollout, and real multi-client/live layout and workflow checks. Stored identity deduplication does not establish atomic network confirmation or complete ballot delivery.
