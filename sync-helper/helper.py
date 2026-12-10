@@ -290,13 +290,14 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
             running=True;generation+=1;status.set('Syncing…')
         except Exception as error:messagebox.showerror('Check your setup',str(error),parent=root)
     def change_health_consent():
-        previous=helper_health.enabled(HOME,config or {})
-        if busy or config is None:
+        active=config or saved
+        previous=helper_health.enabled(HOME,active)
+        if busy or (config is None and not previous):
             health_opt_in.set(previous)
             messagebox.showinfo('Helper observations','Start syncing the selected connection and wait for its current check before changing sharing.',parent=root);return
         try:
             selected=connection(folder.get(),wow.get())
-            if helper_health.scope_key(selected)!=helper_health.scope_key(config):
+            if helper_health.scope_key(selected)!=helper_health.scope_key(active):
                 health_opt_in.set(previous)
                 messagebox.showinfo('Helper observations','Start syncing the selected connection before changing its sharing choice.',parent=root);return
             desired=health_opt_in.get() is True
@@ -304,9 +305,9 @@ def gui(background=False,paused=False,launch_token=None,smoke=False):
                 'Share this running helper version and recorded feed/upload/save times with the organiser for this connection? '
                 'No names, notes, locations or paths are included. These observations do not prove online status or game completion.',parent=root):
                 health_opt_in.set(previous);return
-            helper_health.set_enabled(HOME,config,desired)
+            helper_health.set_enabled(HOME,active,desired)
             if previous and not desired:
-                try:helper_health.withdraw(config,local);bridge.atomic(HOME/'state.json',local)
+                try:helper_health.withdraw(active,local);bridge.atomic(HOME/'state.json',local)
                 except (OSError,ValueError,TypeError,KeyError):pass
             status.set('Optional observations enabled for this connection.' if desired else 'Sharing is off. Previously shared observations may remain until expiry.')
         except (OSError,ValueError,TypeError,KeyError):

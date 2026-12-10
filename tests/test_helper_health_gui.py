@@ -12,6 +12,7 @@ failed=0
 def check(name,ok):
     global failed
     print(('PASS ' if ok else 'FAIL ')+name);failed+=not ok
+mode='normal'
 widgets=[];workers=[];messages=[];confirmations=[];withdrawals=[];scheduled={}
 class Var:
     def __init__(self,value=None,**kw):self.value=value
@@ -35,6 +36,10 @@ class Root(Widget):
     def mainloop(self):
         def button(name):return next(w for w in widgets if w.text==name)
         control=button('Share limited helper observations for this connection')
+        if mode=='paused-revoke':
+            control.variable.set(False);control.command()
+            check('paused helper can revoke saved consent without starting sync',not health.enabled(helper.HOME,cfg) and len(withdrawals)==2 and not workers)
+            return
         check('actual health checkbox begins off independently of pilot opt-in',control.variable.get() is False and helper.app_update.update_channel(helper.app_update.read(helper.HOME/'update-settings.json'))=='pilot')
         control.variable.set(True);control.command()
         check('consent cannot attach to an unstarted connection',control.variable.get() is False and not (helper.HOME/health.SETTINGS).exists())
@@ -73,5 +78,10 @@ with tempfile.TemporaryDirectory(prefix='epu-health-gui-') as temporary:
     pilot_bytes=(home/'update-settings.json').read_bytes()
     with patch.dict(sys.modules,{'tkinter':tk}),patch.object(helper,'HOME',home),patch.object(helper,'connection',side_effect=lambda *args:dict(selected['config'])),patch.object(helper,'startup'),patch.object(helper,'threading',types.SimpleNamespace(Thread=Thread)),patch.object(helper.bridge,'helper_cycle',return_value='fixture cycle'),patch.object(health,'publish',return_value=False),patch.object(health,'withdraw',side_effect=lambda *args:withdrawals.append(True)),patch.object(sys,'platform','linux'):
         helper.gui()
+        widgets.clear();scheduled.clear();selected['config']=cfg
+        helper.app_update.atomic(home/'config.json',cfg)
+        health.set_enabled(home,cfg,True)
+        mode='paused-revoke'
+        helper.gui(paused=True)
 print('Helper health GUI:',failed,'failed')
 sys.exit(bool(failed))
