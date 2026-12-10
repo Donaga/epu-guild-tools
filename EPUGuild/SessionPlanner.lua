@@ -88,12 +88,12 @@ local function Build(minutes,localFirst)
     if learned then
       Add("gather:"..s.item,"Review measured gathering: "..ns.ItemName(s.item,true),
         "You reported units in a measured session on this map and currently know this profession. Review Market before choosing any route.",
-        "Manual session evidence: "..s.reports.." report(s). Historical experience does not prove current nodes, access or future yield.",
+        "Manual session evidence: "..s.reports.." report(s); report time unavailable, age unknown. Historical experience does not prove current nodes, access or future yield.",
         {item=s.item,map=s.map,reports=s.reports,units=s.units,profession=profession,learned=learned},"market",nil,2,ctx.zone)
     end
   end
   if ns.OpenZoneGuide then Add("zone","Explore your zone guide",ctx.zone and "Review nearby options for "..ctx.zone.."; choose a suitable activity yourself." or "Current zone is unknown; choose a zone in the guide.",
-    "Guide reference, not a live quest route. Travel and completion times unknown.",{zone=ctx.zone,map=ctx.map,level=ctx.level},"zone",ctx.zone,5,ctx.zone) end
+    "Guide reference; review age unknown, not a live quest route. Travel and completion times unknown.",{zone=ctx.zone,map=ctx.map,level=ctx.level},"zone",ctx.zone,5,ctx.zone) end
   table.sort(candidates,function(a,b)
     if a.priority==0 or b.priority==0 then if a.priority~=b.priority then return a.priority<b.priority end end
     if localFirst and a.locality~=b.locality then return a.locality<b.locality end
