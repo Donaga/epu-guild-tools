@@ -17,3 +17,7 @@ Locally staged Discord imports remain visible only to officers/approved helpers.
 `tests/test_signup_evidence.py` covers actual linked native snapshot capture, precedence parity, conflict, role/note source, exact 180-second expiry, historical-only native rows, changed-event invalidation, defensive copies, non-mutation of shared records, staged import ordering/handled/stale/foreign-guild filters and ordinary-member privacy. Existing activity/calendar/workflow/event regressions remain required.
 
 No actual WoW calendar or internet Discord queue was read. This adds UI-facing evidence to existing snapshots; it does not complete the full E02 end-to-end sync timeline or add new central Discord receipts.
+
+## Integrated participant view (2026-12-10 candidate)
+
+The normal event pane now renders per-participant winner/source evidence and warns when the native attendee snapshot expired or refers to changed event details. Simulation tests cover actual rendered participant text and ordinary-member pending-import privacy. Live WoW/native-calendar validation remains pending.

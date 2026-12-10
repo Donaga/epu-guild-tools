@@ -57,4 +57,11 @@ A.ex("__staged[3].who='Unknown Person';__staged[2].t=__now-8*86400")
 check('unknown members and stale pending imports are excluded',A.ev("__row('Tyler Baker').pending") is None)
 A.ex("__ns.IsTrusted=function() return false end;__ns.IsSyncHelper=function() return false end;__staged[2].t=__now")
 check('ordinary members never see locally staged helper imports',A.ev("__row('Tyler Baker').pending") is None)
+A.ex("""
+__ns.UI:Show();__ns.UI:SetView('activities');__ns.UI:OpenDetails('event',event)
+function __paneltext() local t={} local d=__ns.UI.details for i=1,d.used.text do t[#t+1]=d.pools.text[i]:GetText() end return table.concat(t,' / ') end
+""")
+check('actual event pane explains effective imported signup source','Discord imported wins: Going' in A.ev('__paneltext()'))
+check('actual event pane warns about changed calendar signature','different event details' in A.ev('__paneltext()'))
+check('ordinary member pane does not reveal staged import','awaiting import' not in A.ev('__paneltext()'))
 if check.failed:sys.exit(1)

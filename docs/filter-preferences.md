@@ -65,3 +65,7 @@ Do not overwrite real account data or publish solely because backend tests pass.
 `tests/test_filter_preferences.py`: 21 checks passed. Existing recipe-filter
 suite: 16 checks passed. Existing community suite: 63 checks passed. These are
 Lua simulation checks, not live WoW validation.
+
+## Integrated player controls (2026-12-10 candidate)
+
+The shared UI owner has now wired recipe/activity login and logout persistence, refresh saves, recipe Clear filters, ordinary activity sidebar navigation, and lazy market restore/save after profession normalization. Market Clear filters keeps the selected mode and its existing reset behavior, then persists the reset filter values. This is an A04 implementation candidate, pending live reload/two-character validation; the earlier backend-only limitation is superseded by this integration.

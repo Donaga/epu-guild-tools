@@ -589,6 +589,30 @@ end
 
 local frame, activeSource, craftMode, skillOnly, routeOrder, zoneOnly, buySort, professionFilter, gatherFilter, craftSort
 local guildScope, guildProfession
+local marketPreferencesReady=false
+local function CaptureMarketFilters()
+  return {source=activeSource and activeSource.key,craftMode=craftMode,skillOnly=skillOnly,
+    routeOrder=routeOrder,zoneOnly=zoneOnly,buySort=buySort,craftSort=craftSort,
+    professionFilter=professionFilter,gatherFilter=gatherFilter,guildScope=guildScope==true,
+    guildProfession=guildProfession}
+end
+local function SaveMarketFilters()
+  if marketPreferencesReady and ns.SavePageFilters then ns.SavePageFilters("market",CaptureMarketFilters()) end
+end
+local function RestoreMarketFilters()
+  if marketPreferencesReady or not ns.cdb then return end
+  local saved={}
+  if ns.LoadPageFilters and ns.LoadPageFilters("market",saved) then
+    craftMode,skillOnly,routeOrder,zoneOnly=saved.craftMode,saved.skillOnly,saved.routeOrder,saved.zoneOnly
+    buySort,craftSort,professionFilter,gatherFilter=saved.buySort,saved.craftSort,saved.professionFilter,saved.gatherFilter
+    guildScope,guildProfession=saved.guildScope,saved.guildProfession
+    for _,source in ipairs(sources) do
+      if source.key==saved.source and Available(source.key) then activeSource=source; break end
+    end
+  end
+  marketPreferencesReady=true
+end
+ns.On("PLAYER_LOGOUT",SaveMarketFilters)
 local points, listRows, detailRows = {}, {}, {}
 
 -- For the bank sorter. The price source picked in Market, else the first
@@ -909,6 +933,7 @@ local function Refresh()
   frame.professions = professions
   frame.professionChoices = options
   if not learned[professionFilter] then professionFilter = nil end
+  SaveMarketFilters()
   frame.professionFilter:SetShown(craftMode)
   frame.professionFilter:SetText(guild and (guildProfession or "All guild professions")
     or professionFilter and learned[professionFilter].name or "All my professions")
@@ -1008,6 +1033,7 @@ local function Refresh()
   local filtered = query~="" or guild and guildProfession or craftMode and (not guild and professionFilter or skillUps)
     or not craftMode and (routable and zoneActive or skillOnly and skill and gatherCatalogs[gatherID].thresholds)
   local function ClearFilters()
+    if ns.ClearPageFilters then ns.ClearPageFilters("market",{}) end
     if craftMode then
       if guild then guildProfession=nil else professionFilter=nil; craftSort="profit" end
     else
@@ -1590,6 +1616,7 @@ function ns.SetGatheringMarketVisible(visible, parent, footer, sectionTabs)
     return
   end
   if not frame then Create(parent, footer, sectionTabs) end
+  RestoreMarketFilters()
   if not activeSource then
     for _, source in ipairs(sources) do
       if Available(source.key) then activeSource = source; break end

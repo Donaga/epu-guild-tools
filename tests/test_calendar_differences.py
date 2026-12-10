@@ -59,4 +59,13 @@ check('another member has no shared observation or review receipt',B.ev('__ns.Ev
 check('review does not write shared event metadata',A.ev('__ns.G().guildEvents[event].calendarReview') is None)
 check('read/review APIs never call any native write API',A.ev('__writes')==0)
 check('API explicitly states separate edits and local-only evidence','no automatic publishing or cancellation' in A.ev('__diff().limitation'))
+A.ex("""
+__info=__native();__ns.UI:Show();__ns.UI:SetView('activities');__ns.UI:OpenDetails('eventcalendar',event)
+function __paneltext() local t={} local d=__ns.UI.details for i=1,d.used.text do t[#t+1]=d.pools.text[i]:GetText() end return table.concat(t,' / ') end
+function __reviewclick() local d=__ns.UI.details for i=1,d.used.btn do local b=d.pools.btn[i] if b.text:GetText()=='I reviewed both copies' then b:Click();return true end end end
+""")
+check('actual calendar pane exposes comparison and separate cancellation', 'Compare calendar copies' in A.ev('__paneltext()') and 'Manual action required' in A.ev('__paneltext()'))
+check('actual review button records explicit local acknowledgement',A.ev('__reviewclick()') is True and A.ev('__diff().reviewed') is True)
+check('actual pane keeps remaining differences after acknowledgement','Reviewed locally; differences remain' in A.ev('__paneltext()'))
+check('actual review UI never performs native writes',A.ev('__writes')==0)
 if check.failed:sys.exit(1)

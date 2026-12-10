@@ -22,3 +22,7 @@ The Discord command currently uses its existing named-zone conversion and explic
 `tests/test_event_time_preview.py` uses real IANA rules through isolated Python adapters for the Lua time/date APIs, independent of the host PC timezone. It covers US spring gaps/fall overlaps, explicit choices, Lord Howe half-hour DST, Kathmandu quarter-hour offsets, viewer date boundaries, exact Discord/addon epoch parity, unknown zones, invalid instants and observed realm-offset validation. These are conversion fixtures, not live WoW API verification.
 
 Existing community and Discord event suites remain required. Live checks must confirm the actual client exposes matching local `time`/`date` semantics, the form visibly resolves overlap choices, no other calendar copy changes its instant, and narrow-window/large-font previews remain readable.
+
+## Integrated form (2026-12-10 candidate)
+
+The EPU event form now shows viewer-local, UTC and observed-offset server previews. Repeated times show both UTC options and require explicit Earlier/Later selection. Editing the start clears that selection; editing an existing event retains an exact matching stored occurrence. Nonexistent local times explain the clock-change gap and cannot save. Actual button/form simulation tests pass. Live host/client timezone and layout validation remain pending.

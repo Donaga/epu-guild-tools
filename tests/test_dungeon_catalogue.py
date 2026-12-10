@@ -44,9 +44,9 @@ check('Raid offers a raid picker', 'Choose raid' in A.ev('__labels()'))
 A.ex('__ns.UI:OpenDetails("dungeoninfo","Molten Core")')
 A.ex('__click("Start a group now")')
 check('a raid from the catalogue prefills the raid', 'Molten Core' in A.ev('__labels()') and 'Post group' in A.ev('__labels()'))
-# the sidebar opens Groups on Everything again
+# A04: ordinary sidebar navigation retains the chosen board; explicit shortcuts may select a board.
 A.ex('__ns.UI.state.activities.kind="events"; __ns.UI:SetView("home"); __ns.UI.nav.activities:Click()')
-check('the sidebar opens Groups on Everything', A.ev('__ns.UI.state.activities.kind') == 'all')
+check('the sidebar retains the selected Groups board', A.ev('__ns.UI.state.activities.kind') == 'events')
 A.ex('__ns.UI:SetView("home"); __ns.EventBubbleLFG:GetScript("OnClick")(__ns.EventBubbleLFG,"LeftButton")')
 check('the Events bubble has a Groups button', A.ev('__ns.UI.view') == 'activities')
 A.ex('__ns.EventBubbleLFG:GetScript("OnClick")(__ns.EventBubbleLFG,"RightButton")')

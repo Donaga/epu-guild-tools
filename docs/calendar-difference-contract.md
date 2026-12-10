@@ -19,3 +19,7 @@ The event-calendar details pane can show `action`, each field label/state and it
 ## Verification
 
 `tests/test_calendar_differences.py` covers actionable title/time/details changes, unknown/draft/wrong-creator/unmarked evidence, line endings, receipt invalidation, explicit review requirement, session privacy, closed-event observation age, unavailable realm clocks, cancellation separation and zero native writes. Existing calendar/copy-status/signup/workflow tests are required. These are isolated fixtures; live WoW verification is not performed.
+
+## Integrated comparison view (2026-12-10 candidate)
+
+The dedicated WoW-calendar pane now renders the field checklist, expected/observed differences, manual cancellation task, local review status and organizer-only explicit review button. Actual button tests verify that acknowledgement does not clear real differences and never invokes native write APIs. Live calendar behavior and reading layout remain pending.

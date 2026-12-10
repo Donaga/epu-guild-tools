@@ -651,16 +651,46 @@ function ns.FillCommunityDetails(kind,key,det)
         if det.kind=='eventform' and det.key==key then when:SetText(value); det.casualDraft=true end
       end,initial:match(' (%d%d:%d%d)$') or '19:00')
     end}})
+    local occurrence,occurrenceText=nil,when:GetText()
+    if cur then
+      local _,choices=ns.EventLocalChoices(occurrenceText)
+      if #choices>1 then
+        if choices[1]==cur.starts then occurrence="earlier"
+        elseif choices[#choices]==cur.starts then occurrence="later" end
+      end
+    end
+    local Preview
+    local occurrenceButtonIndex=det.used.btn
+    det:Buttons({
+      {"Earlier occurrence",function() occurrence="earlier"; Preview() end,
+        tip="For a clock time repeated when daylight saving ends, explicitly use the earlier instant."},
+      {"Later occurrence",function() occurrence="later"; Preview() end,
+        tip="For a repeated clock time, explicitly use the later instant."},
+    })
     local preview=det:Text("",C.gold)
-    det.y=det.y-30; preview:SetHeight(44)
-    local function Preview()
-      local epoch=ns.ParseEventLocal(when:GetText())
-      if not epoch then preview:SetText("Use YYYY-MM-DD HH:MM in your local time."); return end
-      local l,server=ns.EventTimes(epoch); preview:SetText("Local: "..l.."\nServer (current offset): "..server)
+    det.y=det.y-78; preview:SetHeight(92)
+    Preview=function()
+      local text=when:GetText()
+      if text~=occurrenceText then occurrence=nil; occurrenceText=text end
+      local status,choices=ns.EventLocalChoices(text)
+      for i=1,2 do det.pools.btn[occurrenceButtonIndex+i]:SetEnabled(status=="ambiguous") end
+      local epoch=ns.ParseEventLocal(text,occurrence)
+      if status=="ambiguous" and not epoch then
+        local first,last=ns.EventTimePreview(choices[1]),ns.EventTimePreview(choices[#choices])
+        preview:SetText("This local clock time occurs twice. Choose Earlier or Later above.\nEarlier UTC: "..first.utc.."\nLater UTC: "..last.utc)
+      elseif not epoch then
+        preview:SetText(status=="gap" and "This local time does not exist because the clocks change. Choose another time."
+          or "Use YYYY-MM-DD HH:MM in your computer's local timezone.")
+      else
+        local evidence=ns.EventTimePreview(epoch)
+        preview:SetText("Your local: "..evidence.viewerLocal.."\nUTC: "..evidence.utc
+          .."\nServer (current offset): "..evidence.server
+          ..(status=="ambiguous" and ("\nChosen: "..occurrence.." occurrence") or ""))
+      end
       det:Finish()
     end
     when.onChange=Preview; Preview()
-    det:Text("Plan up to 28 days ahead. Start times are stored as one shared instant. Server-time display uses today's realm offset, which can change with daylight saving time.",C.muted)
+    det:Text("Only use Earlier/Later when the preview reports a repeated clock time. Everyone receives the same instant and sees their own local time. Plan up to 28 days ahead. Server display uses today's observed realm offset; future DST can change it.",C.muted)
     if not cur then
       local function ChatLabel() return announceGuild and 'Announce in guild chat: On' or 'Announce in guild chat: Off' end
       det:Buttons({{ChatLabel(),function(self)
@@ -670,8 +700,8 @@ function ns.FillCommunityDetails(kind,key,det)
       end,tip='Post the title and start time once when you create the event.'}})
     end
     local function SaveEvent(calendar)
-      local start=ns.ParseEventLocal(when:GetText())
-      if not start then return ns.Print("Enter a valid local date and time as YYYY-MM-DD HH:MM.") end
+      local start=ns.ParseEventLocal(when:GetText(),occurrence)
+      if not start then return ns.Print("Check the local-time preview. Correct invalid/nonexistent times or explicitly choose Earlier/Later for a repeated clock time.") end
       local places
       if activityType=="dungeon" then
         local counts={}
@@ -737,6 +767,14 @@ function ns.FillCommunityDetails(kind,key,det)
       end
     end
     det:Section("Signups ("..#replies..")")
+    local sourceRows,_,signupEvidence=ns.SignupReconciliation(key)
+    local sourceByWho={}
+    for _,entry in ipairs(sourceRows) do sourceByWho[entry.who]=entry end
+    if signupEvidence and signupEvidence.state=="expired" then
+      det:Text("Previous WoW attendee snapshot expired. Refresh the linked event; current counts use EPU responses.",C.gold)
+    elseif signupEvidence and signupEvidence.state=="mismatch" then
+      det:Text("Previous WoW attendee snapshot belongs to different event details. Refresh the corrected linked event.",C.gold)
+    end
     local snapshot=ns.CalendarSignupSnapshot(key)
     if snapshot then
       det:Text("WoW calendar synced "..math.floor(GetTime()-snapshot.at).."s ago. One signup per member.",C.muted)
@@ -748,6 +786,9 @@ function ns.FillCommunityDetails(kind,key,det)
       local place=reply.state=="going" and signup and ns.EventPlaceStatus(r,signup)
       det:Text(name.." · "..(place or responseLabels[reply.state] or reply.state).." · "..ns.EVENT_ROLES[reply.role].." · "..(reply.source or "EPU"),
         place=="Confirmed" and C.green or place=="Waitlist" and C.gold or C.text)
+      if sourceByWho[name] then
+        det:Text(ns.SignupEvidenceText(sourceByWho[name]),sourceByWho[name].conflict and C.gold or C.muted)
+      end
       if reply.note~="" then det:Text(reply.note,C.muted) end
       local buttons={{"Whisper",function() Whisper(name) end}}
       if place and r.who==ns.me and r.status=="scheduled" and r.ends>ns.Now() then
@@ -775,6 +816,26 @@ function ns.FillCommunityDetails(kind,key,det)
     local copy=ns.EventCalendarCopyStatus(key)
     det:Text("WoW copy: "..copy.label,copy.state=="review" and C.gold or copy.state=="linked" and C.green or C.muted)
     det:Text(copy.detail,C.muted)
+    local comparison=ns.EventCalendarDifferences(key)
+    if comparison then
+      det:Section("Compare calendar copies")
+      det:Text(comparison.action,C.gold)
+      for _,field in ipairs(comparison.fields) do
+        local state=field.state=="matches" and "Matches last observation" or field.state=="different" and "Different"
+          or field.state=="manual" and "Manual action required" or "Not verified"
+        det:Text(field.label..": "..state,field.state=="matches" and C.muted or C.gold)
+        if field.state=="different" then
+          det:Text("EPU: "..tostring(field.expected).."\nWoW last observed: "..tostring(field.observed),C.muted)
+        end
+      end
+      if comparison.reviewed then
+        det:Text(comparison.outstanding>0 and "Reviewed locally; differences remain." or "Reviewed locally against the open copy.",C.muted)
+      end
+      if comparison.canReview then det:Buttons({{"I reviewed both copies",function()
+        if ns.AcknowledgeCalendarReview(key) then UI:FillDetails() end
+      end,tip="Records your explicit review for these exact observed fields. Does not edit, publish or cancel either event."}}) end
+      det:Text(comparison.limitation,C.muted)
+    end
     det:Text("EPU events are not automatically published to WoW's calendar. Organiser: "..r.who..".",C.gold)
     if ns.OpenCalendarMatches(key) then
       det:Text(copy.state=="review" and "WoW event with this marker, title and time is open, but its copied details need review. Attendees can be refreshed separately." or "Matching WoW event is open. Refresh its attendees below.")
