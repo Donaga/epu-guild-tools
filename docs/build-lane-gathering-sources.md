@@ -21,4 +21,7 @@ See [research and exact limitations](gathering-interoperability-2026-12.md). Onl
 
 Focused gathering tests: 83 checks passed (13 new source checks, 70 existing gathering checks).
 E05 optional contract/consumer/market tests: 60 checks passed.
-Final full-suite result, source head and draft PR recorded before handoff.
+Full repository suite: PASS, 3,097 checks in 72 seconds.
+Tested source head: `515d38dd69f11c6bbea809e894cf0383b60e7c45`.
+Draft PR: https://github.com/Donaga/epu-guild-tools/pull/145 targeting `feat/optional-market-contracts`.
+This publication-record commit changes documentation only; query the current branch head for CI checks.
