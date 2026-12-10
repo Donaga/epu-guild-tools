@@ -85,7 +85,7 @@ check('preparation failure offers current locks/bag/draft recovery',G.ev('__grou
 
 H=fixture();H.ex("""
 __ns.ClaimDelivery('a');local own=__ns.G().deliveryClaimsV1.requests.a[__ns.me]
-local r=__ns.Deserialize(__ns.Serialize(own));r.owner='Epu Bank';__ns.MergeDeliveryClaim('Epu Bank',{v=1,record=r},'GUILD')
+local r=__ns.Deserialize(__ns.Serialize(own));r.owner='Epu Bank';__ns.MergeDeliveryClaim('Epu Bank',{v=1,guild=__ns.GuildKey(),record=r},'GUILD')
 SlashCmdList.EPUGUILD('deliveries');__conflict=__group('Tyler Baker');__button('Tyler Baker'):Click()
 """)
 check('queue includes real advisory claim conflict evidence',H.ev('__conflict.status=="Blocked" and __conflict.claims[1].status=="competing"'))
