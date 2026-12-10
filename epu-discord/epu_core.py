@@ -751,16 +751,21 @@ class GuildData:
             return unknown('Choose a current guild crafter and recipe.')
         if (self.g.get('unconf') or {}).get('recipes',{}).get(crafter):
             return unknown('Recipe source is unconfirmed; wait for the crafter/officer sync.')
-        record=(self.g.get('recipes') or {}).get(crafter) or {}; profs=record.get('profs') or {}
+        record=(self.g.get('recipes') or {}).get(crafter) or {}
+        if not isinstance(record,dict): return unknown('Recipe proof record is malformed.')
+        profs=record.get('profs') or {}
         if not isinstance(profs,dict) or len(profs)>32: return unknown('Profession proof scope is unavailable.')
         now=time.time() if now is None else now
         result=None
         contexts=self.db.get('recipeClientContexts') or {}
+        if not isinstance(contexts,dict): return unknown('Recipe source-client context is malformed.')
         current_context=contexts[crafter] if crafter in contexts else self.db.get('gameClientContext')
         current_context=game_client_context(current_context)
         for profession,p in profs.items():
             if not isinstance(p,dict): continue
+            if not isinstance(profession,str) or not 0<len(profession)<=80: return unknown('Profession proof identity is malformed.')
             items=p.get('items') or {}; spells=p.get('spells') or {}
+            if not isinstance(items,(dict,list,tuple)) or not isinstance(spells,(dict,list,tuple)): return unknown('Recipe membership evidence is malformed.')
             items=list(items.values()) if isinstance(items,dict) else items
             spells=list(spells.values()) if isinstance(spells,dict) else spells
             match=re.fullmatch(r'item:(\d+)',key)
@@ -778,7 +783,7 @@ class GuildData:
                 return unknown('Unknown recipe observation source.')
             state=proof.get('state'); service=key.startswith('spell:'); quantity=proof.get('quantity')
             if state not in ('fixed','service'):
-                label={'variable':'variable','ambiguous':'ambiguous','options':'optional ingredient choices','unknown':'unknown'}.get(state,'unknown')
+                label={'variable':'variable','ambiguous':'ambiguous','options':'optional ingredient choices','unknown':'unknown'}.get(state,'unknown') if isinstance(state,str) else 'unknown'
                 return unknown(f'Recipe output/ingredients are {label}; exact material quantities are unavailable.')
             if not (whole(proof.get('recipeID'),100000000) or isinstance(proof.get('name'),str) and 0<len(proof['name'])<=160):
                 return unknown('Observed recipe identity is unavailable.')

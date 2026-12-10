@@ -88,6 +88,7 @@ function ns.VerifiedRecipeOutput(key,crafter)
   local currentClient=ns.CraftClientContext()
   for profession,p in pairs(type(record)=="table" and type(record.profs)=="table" and record.profs or {}) do
     if type(p)=="table" and HasRecipe(p,key) then
+      if not Text(profession,80) then return nil,"Profession proof identity is malformed." end
       local e=p.outputEvidence
       if type(e)~="table" or e.version~=1 or e.who~=crafter or e.profession~=profession or e.guild~=ns.GuildKey() or e.at~=p.at or not Integer(e.at,1e12) or e.at>ns.Now()+300 or type(e.recipes)~="table" then return nil,"Matching character/profession/guild scan evidence is missing or outdated; ask this crafter to rescan." end
       if not currentClient or not ValidContext(e.client) or ns.Canonical(e.client)~=ns.Canonical(currentClient) then return nil,"Observed client build/interface/project is missing or differs; rescan on the current client." end

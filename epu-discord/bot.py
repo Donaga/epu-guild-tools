@@ -288,7 +288,9 @@ def request_embed(rid: str, r: dict, gd: core.GuildData | None, note_extra: str 
     if gd and r.get("item") and not craft:
         e.add_field(name="In bank", value=str(gd.bank_count(r["item"])), inline=True)
         waiting=gd.request_restock(rid,r,state.data['inbox'])
-        if waiting:
+        if waiting is None:
+            e.add_field(name='Available / restock quantity',value='UNKNOWN: approved craft material evidence is incomplete. Review requirements with the crafter; rescan missing/outdated sources or arrange unsupported inputs manually.',inline=False)
+        elif waiting:
             e.add_field(name='Awaiting restock',value=str(waiting)+' remaining items need restocking',inline=False)
     if r.get("note"):
         e.add_field(name="Note", value=r["note"], inline=False)
