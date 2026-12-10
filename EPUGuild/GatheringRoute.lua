@@ -228,6 +228,7 @@ local function Offset(current, point, x, y)
 end
 
 local function Stop(message)
+  ns.GatheringSessionStop(message)
   route = nil
   if hud then hud:Hide() end
   if message then ns.Print(message) end
@@ -270,6 +271,12 @@ end
 local function Update()
   local current = route
   if not current then return end
+  local session = ns.GatheringSessionSummary()
+  local measuring = session and session.active
+  hud.sessionToggle:SetText(measuring and "End session" or "Track session")
+  hud.sessionPhase:SetText("Phase: " .. (measuring and session.phase or "travel"))
+  hud.sessionText:SetText(measuring and string.format("Reported: %d units / %.0fs (all time)", session.units, session.seconds)
+    or "Optional session: manually report new units; Enter to add.")
   local x, y, map = Position()
   if map and map ~= current.map then return Stop("Route ended when you left the zone.") end
   if not current.target then
@@ -317,7 +324,7 @@ end
 
 local function MakeHUD()
   hud = CreateFrame("Frame", "EPUGuildRouteArrow", UIParent, "BackdropTemplate")
-  hud:SetSize(430, 112)
+  hud:SetSize(430, 173)
   hud:SetClampedToScreen(true)
   hud:SetMovable(true)
   hud:EnableMouse(true)
@@ -360,7 +367,7 @@ local function MakeHUD()
   hud.advice:SetJustifyH("LEFT")
   local function Button(label, width, offset, command)
     local button = ns.InterfaceButton(hud,label,width,23)
-    button:SetPoint("BOTTOMLEFT", offset, 8)
+    button:SetPoint("TOPLEFT", offset, -81)
     button:SetScript("OnClick", function() ns.GatheringRouteCommand(command) end)
     hud[command] = button
   end
@@ -369,6 +376,37 @@ local function MakeHUD()
   Button("Rejoin", 62, 167, "rejoin")
   Button("Clear avoids", 104, 233, "clearavoids")
   Button("Stop", 51, 341, "stop")
+  hud.sessionText = ns.InterfaceFont(hud,12,{.8,.8,.8})
+  hud.sessionText:SetPoint("TOPLEFT", 8, -112)
+  hud.sessionText:SetWidth(414)
+  hud.sessionText:SetJustifyH("LEFT")
+  local function SessionButton(key, label, width, x, callback)
+    local button = ns.InterfaceButton(hud,label,width,23)
+    button:SetPoint("BOTTOMLEFT", x, 8)
+    button:SetScript("OnClick", callback)
+    hud[key] = button
+  end
+  SessionButton("sessionToggle", "Track session", 107, 8, function()
+    local s = ns.GatheringSessionSummary()
+    ns.GatheringRouteCommand(s and s.active and "session stop" or "session start")
+  end)
+  SessionButton("sessionPhase", "Phase: travel", 125, 119, function()
+    local s = ns.GatheringSessionSummary()
+    local nextPhase = {travel = "gathering", gathering = "bags", bags = "contested", contested = "other", other = "travel"}
+    ns.GatheringRouteCommand("session phase " .. (s and nextPhase[s.phase] or "travel"))
+  end)
+  SessionButton("sessionReport", "Report", 60, 248, ns.GatheringSessionReport)
+  hud.sessionUnits = ns.InterfaceInput(hud,102,"",true)
+  hud.sessionUnits:SetSize(102, 23)
+  hud.sessionUnits:SetPoint("BOTTOMLEFT", 312, 8)
+  hud.sessionUnits:SetAutoFocus(false)
+  hud.sessionUnits:SetNumeric(true)
+  hud.sessionUnits:SetMaxLetters(6)
+  hud.sessionUnits:SetScript("OnEnterPressed", function(self)
+    local ok, message = ns.GatheringSessionUnits(tonumber(self:GetText()))
+    if ok then self:SetText(""); self:ClearFocus() else ns.Print(message) end
+    Update()
+  end)
   local elapsed = 0
   hud:SetScript("OnUpdate", function(_, delta)
     elapsed = elapsed + delta
@@ -380,6 +418,21 @@ end
 
 function ns.GatheringRouteCommand(action, item, profession)
   action = (action or ""):lower():match("^%s*(.-)%s*$")
+  local sessionAction, value = action:match("^session%s+(%S+)%s*(.-)$")
+  if sessionAction then
+    local ok, message
+    if sessionAction == "start" then
+      ok, message = ns.GatheringSessionStart(route and route.item, route and route.map)
+    elseif sessionAction == "stop" then ns.GatheringSessionStop(); ns.GatheringSessionReport(); ok = true
+    elseif sessionAction == "units" then ok, message = ns.GatheringSessionUnits(tonumber(value))
+    elseif sessionAction == "phase" then ok, message = ns.GatheringSessionPhase(value)
+    elseif sessionAction == "price" then ok, message = ns.GatheringSessionPrice(value)
+    elseif sessionAction == "report" then ns.GatheringSessionReport(); ok = true
+    else message = "Use /epu route session start|stop|units N|phase travel|price ledger|report." end
+    if not ok then ns.Print(message) end
+    Update()
+    return
+  end
   if action == "stop" then return Stop(route and "Route stopped.") end
   if action == "ore" or action == "ores" or action == "mining" then action, profession = "start", 186 end
   if action == "herb" or action == "herbs" then action, profession = "start", 182 end
@@ -419,7 +472,8 @@ function ns.GatheringRouteCommand(action, item, profession)
     return ns.Print("No recorded spots for this route in your current zone yet. When you find a node, open Market, choose Gather, select the material and press Record spot.")
   end
   if not hud then MakeHUD() end
-  route = {map = map, width = width, height = height, points = points, visited = 0, skipped = 0, avoids = {},
+  ns.GatheringSessionStop("New route started")
+  route = {item = item, map = map, width = width, height = height, points = points, visited = 0, skipped = 0, avoids = {},
     name = item and ns.ItemName(item, true) or kind.name}
   Next(route, x, y)
   hud:Show()

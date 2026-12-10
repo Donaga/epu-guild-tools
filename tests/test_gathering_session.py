@@ -1,0 +1,56 @@
+"""Manually reported gathering evidence; no live loot, terrain or sale inference."""
+from simcore import *
+A = Client('Chris Baker')
+A.ex("""
+__x, __map = .1,37
+LibStub=function() return {GetPlayerZonePosition=function() return __x,.2,__map end,GetZoneSize=function() return 1000,1000 end} end
+GetPlayerFacing=function() return 0 end
+__ns.HERB_SPOTS[37]={[2447]={{.5,.2},{.9,.2}}}
+__ns.Print=function(text) __said=text end
+__ns.GatheringRouteCommand('start',2447)
+EPUGuildRouteArrow.sessionToggle:Click()
+""")
+check('explicit HUD action starts a material-bound session in travel', A.ev("__ns.GatheringSessionSummary().active and __ns.GatheringSessionSummary().item==2447 and __ns.GatheringSessionSummary().phase=='travel'"))
+check('zero elapsed does not invent rates', A.ev("__ns.GatheringSessionSummary().observedUnitsPerHour==nil and __ns.GatheringSessionSummary().estimatedGrossPerHour==nil"))
+A.ex('__advance(60); EPUGuildRouteArrow.sessionPhase:Click(); __advance(60)')
+A.ex("EPUGuildRouteArrow.sessionUnits:SetText('12'); EPUGuildRouteArrow.sessionUnits:GetScript('OnEnterPressed')(EPUGuildRouteArrow.sessionUnits)")
+check('reported units include travel in denominator', A.ev("__ns.GatheringSessionSummary().observedUnitsPerHour==360 and __ns.GatheringSessionSummary().phases.travel==60 and __ns.GatheringSessionSummary().phases.gathering==60"))
+check('unit entry clears after successful report', A.ev("EPUGuildRouteArrow.sessionUnits:GetText()==''"))
+A.ex('EPUGuildRouteArrow.sessionPhase:Click(); __advance(120); EPUGuildRouteArrow.sessionPhase:Click(); __advance(60)')
+check('bags and contested interruption time lowers observed rate', A.ev("__ns.GatheringSessionSummary().observedUnitsPerHour==144 and __ns.GatheringSessionSummary().phases.bags==120 and __ns.GatheringSessionSummary().phases.contested==60"))
+check('short sample is explicitly labeled', A.ev("__ns.GatheringSessionSummary().sample=='Short sample: under 10 min'"))
+check('invalid negative fractional infinite and oversized counts rejected', A.ev("not __ns.GatheringSessionUnits(-1) and not __ns.GatheringSessionUnits(.5) and not __ns.GatheringSessionUnits(math.huge) and not __ns.GatheringSessionUnits(100001) and __ns.GatheringSessionSummary().units==12"))
+check('invalid phase and duplicate start preserve evidence', A.ev("not __ns.GatheringSessionPhase('unknown') and not __ns.GatheringSessionStart(2447,37) and __ns.GatheringSessionSummary().units==12"))
+A.ex("""
+AHledgerAPI={GetPrice=function(id) if id==2447 then return {minBuyout=100,median=120,updated='fixture',snapshot=true} end end}
+SlashCmdList.EPUGUILD('route session price ledger')
+""")
+check('explicit provider snapshot values observed units but not realized sales', A.ev("__ns.GatheringSessionSummary().estimatedGrossPerHour==14400 and __ns.GatheringSessionSummary().observedGoldPerHour==nil and __ns.GatheringSessionSummary().price.source=='ledger' and __ns.GatheringSessionSummary().price.updated=='fixture'"))
+A.ex("AHledgerAPI.GetPrice=function() return {minBuyout=999,median=999} end")
+check('provider changes do not silently reprice session', A.ev('__ns.GatheringSessionSummary().price.unit==100'))
+A.ex('EPUGuildRouteArrow.sessionReport:Click()')
+check('report labels observed units estimates and missing realized sales', A.ev("__said:find('manually reported',1,true) and __said:find('Observed gold/hr: unavailable',1,true) and __said:find('Estimated gross gold/hr:',1,true) and __said:find('no guaranteed rate',1,true)"))
+A.ex('local s=__ns.GatheringSessionSummary(); s.phases.travel=999; s.price.unit=999')
+check('summary cannot mutate session records', A.ev('__ns.GatheringSessionSummary().phases.travel==60 and __ns.GatheringSessionSummary().price.unit==100'))
+A.ex("SlashCmdList.EPUGUILD('route session price auctionator')")
+check('unavailable provider clears previous estimate', A.ev('__ns.GatheringSessionSummary().price==nil and __ns.GatheringSessionSummary().estimatedGrossPerHour==nil'))
+A.ex('__advance(400); EPUGuildRouteArrow.sessionToggle:Click(); __endSeconds=__ns.GatheringSessionSummary().seconds; __advance(60)')
+check('ended summary freezes elapsed time and still disclaims forecast', A.ev("not __ns.GatheringSessionSummary().active and __ns.GatheringSessionSummary().seconds==__endSeconds and __ns.GatheringSessionSummary().sample=='Single session; not a forecast'"))
+check('ended session refuses additional units', A.ev('not __ns.GatheringSessionUnits(3) and __ns.GatheringSessionSummary().units==12'))
+A.ex('EPUGuildRouteArrow.sessionToggle:Click(); __advance(60)')
+check('new session resets evidence and zero yield stays zero', A.ev("__ns.GatheringSessionSummary().units==0 and __ns.GatheringSessionSummary().observedUnitsPerHour==0 and __ns.GatheringSessionSummary().sample=='No units reported'"))
+A.ex('__map=42; EPUGuildRouteArrow:GetScript("OnUpdate")(EPUGuildRouteArrow,1)')
+check('zone departure stops session and route together', A.ev('not __ns.GatheringSessionSummary().active and not EPUGuildRouteArrow:IsShown()'))
+A.ex("__map=37; __ns.GatheringRouteCommand('start'); EPUGuildRouteArrow.sessionToggle:Click()")
+check('overview route cannot mix materials into one rate', A.ev("not __ns.GatheringSessionSummary().active and __said:find('one selected material',1,true)~=nil"))
+A.ex("__ns.GatheringRouteCommand('start',2447); EPUGuildRouteArrow.sessionToggle:Click(); __advance(30); __ns.GatheringRouteCommand('start',2447)")
+check('route replacement stops previous measurement', A.ev("not __ns.GatheringSessionSummary().active and __ns.GatheringSessionSummary().reason=='New route started'"))
+check('manual estimates do not overwrite saved yield', A.ev('__ns.cdb.herbYield==nil'))
+A.ex("EPUGuildRouteArrow.sessionToggle:Click(); EPUGuildRouteArrow.avoid:Click(); EPUGuildRouteArrow.avoid:Click(); __advance(45)")
+check('all-avoided route still counts interruption time', A.ev('__ns.GatheringSessionSummary().active and __ns.GatheringSessionSummary().seconds==45'))
+A.ex("SlashCmdList.EPUGUILD('route session price ledger'); SlashCmdList.EPUGUILD('route session price clear')")
+check('explicit price clear removes valuation', A.ev('__ns.GatheringSessionSummary().price==nil'))
+A.ex("EPUGuildRouteArrow.clearavoids:Click(); __x=.5; EPUGuildRouteArrow:GetScript('OnUpdate')(EPUGuildRouteArrow,1); __x=.9; EPUGuildRouteArrow:GetScript('OnUpdate')(EPUGuildRouteArrow,1)")
+check('route arrival completion freezes session without harvest units', A.ev('not __ns.GatheringSessionSummary().active and __ns.GatheringSessionSummary().units==0'))
+check('no runtime errors', (A.ev('__errors') or 0)==0)
+sys.exit(bool(check.failed))
