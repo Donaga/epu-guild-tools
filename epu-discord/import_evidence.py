@@ -80,3 +80,34 @@ def accept(packet,helper_cfg,guild,entries,expected_feed,previous,now):
         seen.add(key)
         if key in expected and (r['kind'] not in OFFICER or officer):accepted.append(dict(r))
     return {'v':1,'upload_sequence':seq,'guild':scope,'character':x['character'],'saved':x['saved'],'received':now,'officer':helper_cfg.get('officer') is True,'actions':accepted}
+
+def timeline_metadata(payload,local,cfg,now):
+    """Sanitized loaded-file report; Lua cannot independently authenticate it."""
+    own=local.get('import_observation_upload_v1');seq=local.get('upload_sequence');submitted=local.get('uploaded_at')
+    if payload.get('enabled') is not True or not isinstance(own,dict) or type(own.get('v')) is not int or own['v']!=1 or type(seq) is not int or seq<=0 or not stamp(submitted,now):return None
+    who=own.get('character');guild=own.get('guild')
+    if not isinstance(who,str) or who not in cfg.get('characters',[]) or who not in (payload.get('characters') or []):return None
+    if not isinstance(guild,str) or not (guild==cfg.get('guild') or guild.startswith(cfg.get('guild','')+' - ')) or not stamp(own.get('saved'),now):return None
+    actions=own.get('actions')
+    if not isinstance(actions,list) or len(actions)>200 or any(not valid_record(r,now) for r in actions):return None
+    receipt=payload.get('import_receipts_v1');accepted={}
+    if (isinstance(receipt,dict) and set(receipt)=={'v','upload_sequence','guild','character','saved','received','actions'}
+        and type(receipt.get('v')) is int and receipt['v']==1 and type(receipt.get('upload_sequence')) is int and receipt['upload_sequence']==seq
+        and receipt.get('guild')==guild and receipt.get('character')==who and receipt.get('saved')==own['saved']
+        and stamp(receipt.get('received'),now) and now-receipt['received']<=86400 and bounded(receipt)):
+        rows=receipt.get('actions')
+        if isinstance(rows,list) and len(rows)<=200 and all(valid_record(r,now) for r in rows):
+            expected={tuple(r[k] for k in sorted(FIELDS)) for r in actions};seen=set();valid=True
+            for r in rows:
+                key=tuple(r[k] for k in sorted(FIELDS))
+                if key not in expected or key in seen:valid=False;break
+                seen.add(key)
+            if valid:accepted={key:receipt['received'] for key in seen}
+    rows=[]
+    for r in actions:
+        if r['kind'] in OFFICER and payload.get('officer') is not True:continue
+        row=dict(r);received=accepted.get(tuple(r[k] for k in sorted(FIELDS)))
+        if received is not None:row['bot_received']=received
+        rows.append(row)
+    result={'v':1,'guild':guild,'character':who,'written':now,'upload_sequence':seq,'submitted':submitted,'actions':rows}
+    return result if bounded(result) else None
