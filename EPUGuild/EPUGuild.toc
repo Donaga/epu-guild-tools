@@ -5,7 +5,7 @@
 ## Version: 0.44.0
 ## SavedVariables: EPUGuildDB
 ## SavedVariablesPerCharacter: EPUGuildCharDB
-## OptionalDeps: AHledger, TradeSkillMaster, Auctionator, GatherMate2, EPUGuild_Inbox
+## OptionalDeps: AHledger, TradeSkillMaster, Auctionator, GatherMate2, Syndicator, EPUGuild_Inbox
 ## IconTexture: Interface\AddOns\EPUGuild\Media\logo
 
 Libs/Libraries.xml
@@ -52,6 +52,7 @@ WorldQoL.lua
 GoldTracker.lua
 RestedXP.lua
 PersonalTrackers.lua
+PersonalInventory.lua
 SpellRanks.lua
 GatheringMarket.lua
 MarketScenarios.lua
@@ -94,3 +95,4 @@ ReloadAdvice.lua
 ReloadAdviceUI.lua
 Walkthroughs.lua
 WalkthroughsUI.lua
+PersonalInventoryUI.lua
