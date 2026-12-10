@@ -561,8 +561,8 @@ local function TrendTooltip(hit)
   if d.precision.hour then precision[#precision+1]="hourly summaries" end
   if d.precision.day then precision[#precision+1]="daily archive" end
   GameTooltip:AddLine(#precision>0 and ("Recorded sources: "..table.concat(precision,", ")) or "No saved observations for this bucket; coverage is unknown.",.7,.7,.7,true)
-  GameTooltip:AddLine("Gold in: "..ExactMoney(d.inc),.29,.87,.50)
-  GameTooltip:AddLine("Gold out: "..ExactMoney(d.exp),1,.42,.42)
+  GameTooltip:AddLine("Left bar - Gold in: "..ExactMoney(d.inc),.29,.87,.50)
+  GameTooltip:AddLine("Right bar - Gold out: "..ExactMoney(d.exp),1,.42,.42)
   GameTooltip:AddLine("Net: "..(d.net>0 and "+" or "")..ExactMoney(d.net),1,1,1)
   if d.transferIn>0 or d.transferOut>0 then
     GameTooltip:AddLine("Transfers excluded: "..ExactMoney(d.transferIn).." in / "..ExactMoney(d.transferOut).." out",.7,.7,.7)
@@ -573,6 +573,37 @@ local function TrendTooltip(hit)
 end
 local function HideTrendTooltip(hit)
   if GameTooltip:IsOwned(hit) then GameTooltip:Hide() end
+end
+
+-- Explicit opt-in for this window only; pools retain their original-size keys.
+local function GoldDelta() return ns.ReadabilityFontSize and ns.ReadabilityFontSize(12)-12 or 0 end
+local function GoldFont(pool,size,color,tag)
+  local f=pool:Font(size,color,tag)
+  f.goldCategory=nil; f.goldSlice=nil; f.goldLegendIndex=nil
+  if ns.ApplyReadabilityFont then ns.ApplyReadabilityFont(f,size) end
+  f:SetHeight(0); f:SetWidth(480); f:SetWordWrap(GoldDelta()>0)
+  return f
+end
+local function GoldButton(pool,label,width,height,style,tag)
+  local b=pool:Button(label,width,height,style,tag)
+  if ns.ApplyReadabilityFont then ns.ApplyReadabilityFont(b.text,12) end
+  if GoldDelta()>0 then b:SetWidth(math.min(480,math.max(width,(b.text:GetStringWidth() or 0)+18))) end
+  b:SetHeight(height+2*GoldDelta())
+  return b
+end
+local function GoldSpace(font,base)
+  return GoldDelta()>0 and math.max(base+2*GoldDelta(),(font:GetStringHeight() or 0)+8) or base
+end
+local function SliceTooltip(hit)
+  local sl=hit.goldSlice
+  if not sl then return end
+  GameTooltip:SetOwner(hit,'ANCHOR_RIGHT')
+  GameTooltip:SetText(sl.index..'. '..sl.label)
+  GameTooltip:AddLine('Recorded spending: '..FormatMoney(sl.value)..string.format(' (%.1f%%)',sl.percent*100),1,1,1,true)
+  GameTooltip:Show()
+end
+function ns.RefreshGoldReadability()
+  if win and win:IsShown() then win:Refresh() end
 end
 
 function ns.OpenGoldTracker()
@@ -602,6 +633,7 @@ function ns.OpenGoldTracker()
 
     function win:Refresh()
       local pool = self.pool
+      if ns.ApplyReadabilityFont then ns.ApplyReadabilityFont(self.TitleText,16) end
       pool:ReleaseAll()
       local db = DB()
       local pending = self.goldClearPending
@@ -613,21 +645,23 @@ function ns.OpenGoldTracker()
       local b = db.budgets
       local y = -4
       local function Row(items)
-        local x = 0
+        local x,rowH = 0,22+2*GoldDelta()
         for _, it in ipairs(items) do
-          local btn = pool:Button(it[1], it[2], 22, it[4])
+          local btn = GoldButton(pool,it[1], it[2], 22, it[4])
+          local width=btn:GetWidth()
+          if x>0 and x+width>480 then x=0; y=y-rowH-6 end
           btn:SetPoint("TOPLEFT", x, y)
           btn:SetScript("OnClick", function() it[3](); win:Refresh() end)
           if it[5]~=nil then btn:SetEnabled(it[5]) end
-          x = x + it[2] + 6
+          x = x + width + 6
         end
-        y = y - 28
+        y = y - rowH-6
       end
       local function Heading(t)
-        local h = pool:Font(12, C.gold or C.white)
+        local h = GoldFont(pool,12, C.gold or C.white)
         h:SetPoint("TOPLEFT", 0, y - 4)
         h:SetText(t)
-        y = y - 22
+        y = y - GoldSpace(h,22)
       end
 
       Row({
@@ -653,17 +687,17 @@ function ns.OpenGoldTracker()
 
       local sum = ns.GetGoldSummary(since, not scopeAll)
       local netCol = sum.net >= 0 and "|cff4ade80+" or "|cffff6b6b"
-      local sumText = pool:Font(12, C.white)
+      local sumText = GoldFont(pool,12, C.white)
       sumText:SetPoint("TOPLEFT", 0, y)
       sumText:SetText(string.format("Income: |cff4ade80%s|r    Spent: |cffff6b6b%s|r    Net: %s%s|r",
         FormatMoney(sum.income), FormatMoney(sum.expense), netCol, FormatMoney(sum.net)))
-      y = y - 24
+      y = y - GoldSpace(sumText,24)
       if sum.transferIn > 0 or sum.transferOut > 0 then
-        local moved = pool:Font(11, C.muted, "moved")
+        local moved = GoldFont(pool,11, C.muted, "moved")
         moved:SetPoint("TOPLEFT", 0, y + 4)
         moved:SetText(string.format("Moved, not earned or spent: |cff4ade80+%s|r in, |cffff6b6b-%s|r out (your alts and the guild bank)",
           FormatMoney(sum.transferIn), FormatMoney(sum.transferOut)))
-        y = y - 18
+        y = y - GoldSpace(moved,18)
       end
 
       -- Pie / Donut Chart (Spending by Category)
@@ -679,15 +713,21 @@ function ns.OpenGoldTracker()
         if #slices > 0 then
           Heading("Spending Pie Chart")
           local pieBox, piePool = pool:Frame("pie")
-          local pieH = math.max(126, #slices * 18 + 12)
+          local legendStep=18+2*GoldDelta()
+          local pieH = math.max(146, #slices * legendStep + 12)
           pieBox:SetSize(480, pieH)
           pieBox:SetPoint("TOPLEFT", 0, y)
 
           local cx, cy, radius = 64, -math.floor(pieH / 2), 42
           local SEGS = 90
           local segIdx = 1
-          for _, sl in ipairs(slices) do
-            local count = math.max(1, math.floor(sl.pct * SEGS + 0.5))
+          local callouts={left={},right={}}
+          for index, sl in ipairs(slices) do
+            local first=segIdx
+            -- Reserve at least one segment for every remaining positive slice.
+            -- Tiny categories must retain their numbered mark as amounts change.
+            local remaining=SEGS-segIdx+1
+            local count=index==#slices and remaining or math.max(1,math.min(remaining-(#slices-index),math.floor(sl.pct*SEGS+0.5)))
             local rgb = sl.cat.rgb or { 0.7, 0.7, 0.7 }
             for _ = 1, count do
               if segIdx <= SEGS then
@@ -695,7 +735,7 @@ function ns.OpenGoldTracker()
                 local tex = piePool:Texture("ARTWORK", "segment")
                 tex:SetTexture("Interface\\BUTTONS\\WHITE8X8")
                 tex:SetVertexColor(rgb[1], rgb[2], rgb[3], 0.95)
-                tex:SetSize(5, 18)
+                tex:SetSize(5, 18); tex.goldSlice=sl.cat.id; tex.goldLegendIndex=index
                 local px = cx + math.cos(angle) * radius
                 local py = cy + math.sin(angle) * radius
                 tex:SetPoint("CENTER", pieBox, "TOPLEFT", px, py)
@@ -703,24 +743,57 @@ function ns.OpenGoldTracker()
                 segIdx = segIdx + 1
               end
             end
+            if segIdx>first then
+              local angle=((first-1+(segIdx-first)/2)/SEGS)*math.pi*2
+              local entry={index=index,id=sl.cat.id,x=cx+math.cos(angle)*52,y=cy+math.sin(angle)*52}
+              local side=math.cos(angle)<0 and callouts.left or callouts.right
+              side[#side+1]=entry
+            end
+          end
+          -- Leader lines end at separated numbered labels; even tiny slices have
+          -- a spatial connection to the exact numbered legend row, without color.
+          for _,sideName in ipairs({'left','right'}) do
+            local side=callouts[sideName]
+            table.sort(side,function(a,b) return a.y>b.y end)
+            for i,entry in ipairs(side) do
+              local x=sideName=='left' and 10 or 124
+              local yLabel=-10-(i-.5)*(pieH-20)/#side
+              local line=piePool:Texture('ARTWORK','leader')
+              local dx,dy=x-entry.x,yLabel-entry.y
+              line:SetColorTexture(1,1,1,.85); line:SetSize(math.sqrt(dx*dx+dy*dy),1)
+              line:SetPoint('CENTER',pieBox,'TOPLEFT',(x+entry.x)/2,(yLabel+entry.y)/2)
+              if line.SetRotation then line:SetRotation(math.atan2(dy,dx)) end
+              local marker=GoldFont(piePool,11,C.white,'slice-number')
+              marker:SetWidth(22); marker:SetWordWrap(false); marker:SetJustifyH('CENTER')
+              marker:SetPoint('CENTER',pieBox,'TOPLEFT',x,yLabel); marker:SetText(entry.index)
+              marker.goldSlice=entry.id; marker.goldLegendIndex=entry.index
+            end
           end
 
-          local centerLbl = piePool:Font(11, C.white, "center")
+          local centerLbl = GoldFont(piePool,11, C.white, "center")
+          centerLbl:SetWidth(100)
           centerLbl:SetPoint("CENTER", pieBox, "TOPLEFT", cx, cy)
           centerLbl:SetText(FormatMoney(sum.expense))
 
           local ly = -6
-          for _, sl in ipairs(slices) do
+          for index, sl in ipairs(slices) do
             local swatch = piePool:Texture("ARTWORK", "swatch")
             swatch:SetColorTexture(sl.cat.rgb[1], sl.cat.rgb[2], sl.cat.rgb[3], 1)
             swatch:SetSize(10, 10)
             swatch:SetPoint("TOPLEFT", 142, ly - 2)
-            local lbl = piePool:Font(11, C.text)
-            lbl:SetPoint("TOPLEFT", 158, ly)
-            lbl:SetText(string.format("%s%s|r: %s (%.0f%%)", sl.cat.color, sl.cat.label, FormatMoney(sl.val), sl.pct * 100))
-            ly = ly - 18
+            local lbl = GoldFont(piePool,11, C.text)
+            lbl:SetPoint("TOPLEFT", 158, ly); lbl:SetWidth(322); lbl:SetWordWrap(true)
+            lbl:SetText(string.format("%d. %s: %s (%.0f%%)", index, sl.cat.label, FormatMoney(sl.val), sl.pct * 100))
+            lbl.goldSlice=sl.cat.id; lbl.goldLegendIndex=index
+            local rowH=math.max(legendStep,(lbl:GetStringHeight() or 0)+4)
+            local hit=piePool:Frame('slice-legend-hit'); hit:SetPoint('TOPLEFT',142,ly); hit:SetSize(338,rowH)
+            hit.goldSlice={index=index,label=sl.cat.label,value=sl.val,percent=sl.pct,id=sl.cat.id}
+            hit:EnableMouse(true); hit:SetScript('OnEnter',SliceTooltip); hit:SetScript('OnMouseDown',SliceTooltip)
+            hit:SetScript('OnLeave',HideTrendTooltip); hit:SetScript('OnHide',HideTrendTooltip)
+            ly = ly - rowH
           end
-          y = y - pieH - 6
+          pieBox:SetHeight(math.max(pieH,-ly+6))
+          y = y - math.max(pieH,-ly+6) - 6
         end
       end
 
@@ -744,9 +817,9 @@ function ns.OpenGoldTracker()
           barBox:SetPoint("TOPLEFT", 0, y)
           local by = -2
           for _, br in ipairs(bars) do
-            local lbl = barPool:Font(11, C.text)
+            local lbl = GoldFont(barPool,11, C.text)
             lbl:SetPoint("TOPLEFT", 0, by)
-            lbl:SetText(br.cat.color .. br.cat.label .. "|r")
+            lbl:SetText(br.cat.label); lbl:SetWidth(124); lbl.goldCategory=br.cat.id
 
             local bgBar = barPool:Texture("BACKGROUND")
             bgBar:SetColorTexture(0.14, 0.16, 0.20, 0.9)
@@ -756,20 +829,21 @@ function ns.OpenGoldTracker()
             local fillW = math.max(3, math.floor((br.val / maxBar) * 220))
             local fill = barPool:Texture("ARTWORK")
             fill:SetColorTexture(br.cat.rgb[1], br.cat.rgb[2], br.cat.rgb[3], 0.95)
-            fill:SetSize(fillW, 12)
+            fill:SetSize(fillW, 12); fill.goldCategory=br.cat.id
             fill:SetPoint("TOPLEFT", 130, by - 1)
 
-            local valLbl = barPool:Font(11, C.white)
+            local valLbl = GoldFont(barPool,11, C.white)
             valLbl:SetPoint("TOPLEFT", 358, by)
-            valLbl:SetText(FormatMoney(br.val))
-            by = by - 20
+            valLbl:SetText(FormatMoney(br.val)); valLbl:SetWidth(122)
+            by = by - math.max(20+2*GoldDelta(),(lbl:GetStringHeight() or 0)+4,(valLbl:GetStringHeight() or 0)+4)
           end
-          y = y - bh - 6
+          barBox:SetHeight(math.max(bh,-by+4))
+          y = y - math.max(bh,-by+4) - 6
         end
 
         local trendPeriod=db.trendPeriod or "week"
         if trendPeriod~="day" and trendPeriod~="month" then trendPeriod="week" end
-        Heading("Gold trend (Green = In, Red = Out)")
+        Heading("Gold trend: In = left bar; Out = right bar")
         Row({
           { "24 hours", 80, function() db.trendPeriod="day";win.goldTrendPage=0 end, trendPeriod=="day" and "accent" or nil },
           { "7 days", 72, function() db.trendPeriod="week";win.goldTrendPage=0 end, trendPeriod=="week" and "accent" or nil },
@@ -782,14 +856,15 @@ function ns.OpenGoldTracker()
           { "Current period", 112, function() win.goldTrendPage=0 end, nil, range.canNewer },
           { "Next period", 104, function() win.goldTrendPage=math.max(0,range.page-1) end, nil, range.canNewer },
         })
-        local rangeLabel=pool:Font(10,C.muted,"trend-range")
+        local rangeLabel=GoldFont(pool,10,C.muted,"trend-range")
         rangeLabel:SetPoint("TOPLEFT",0,y)
         rangeLabel:SetText(range.error or (date("%b %d %Y %H:%M",range.starts).." to "..date("%b %d %Y %H:%M",range.ends).." (local time)"))
-        y=y-20
+        y=y-GoldSpace(rangeLabel,20)
         local maxDay=1
         for _,d in ipairs(dayTotals) do maxDay=math.max(maxDay,d.inc or 0,d.exp or 0) end
         local trendBox, trendPool = pool:Frame("trend")
-        trendBox:SetSize(480, 96)
+        local trendH,baseline=96+2*GoldDelta(),22+2*GoldDelta()
+        trendBox:SetSize(480, trendH)
         trendBox:SetPoint("TOPLEFT", 0, y)
         local tBg = trendPool:Texture("BACKGROUND")
         tBg:SetColorTexture(0.10, 0.12, 0.16, 0.85)
@@ -804,17 +879,19 @@ function ns.OpenGoldTracker()
           local incBar = trendPool:Texture("ARTWORK", "in")
           incBar:SetColorTexture(0.29, 0.87, 0.50, dt.available and (inc > 0 and 0.95 or 0.2) or 0)
           incBar:SetSize(barW, incH)
-          incBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx, 22)
+          incBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx, baseline)
           local expBar = trendPool:Texture("ARTWORK", "out")
           expBar:SetColorTexture(1.00, 0.42, 0.42, dt.available and (exp > 0 and 0.95 or 0.2) or 0)
           expBar:SetSize(barW, expH)
-          expBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx + barW + 2, 22)
-          local dLbl = trendPool:Font(10, C.muted)
+          expBar:SetPoint("BOTTOMLEFT", trendBox, "BOTTOMLEFT", gx + barW + 2, baseline)
+          local dLbl = GoldFont(trendPool,10, C.muted)
           dLbl:SetPoint("BOTTOM", trendBox, "BOTTOMLEFT", gx + barW + 1, 5)
           local every=trendPeriod=="day" and 3 or trendPeriod=="month" and 5 or 1
+          dLbl:SetWidth(math.max(40,step*every)); dLbl:SetWordWrap(false)
           dLbl:SetText(not dt.available and "?" or (i==1 or i==#dayTotals or (i-1)%every==0) and dt.label or "")
           local hit=trendPool:Frame("trend-hit")
-          hit:SetSize(step,96)
+          hit:SetSize(step,trendH)
+          hit.goldIncomeMark,hit.goldExpenseMark=incBar,expBar
           hit:SetPoint("BOTTOMLEFT",trendBox,"BOTTOMLEFT",8+(i-1)*step,0)
           hit:EnableMouse(true)
           dt.all=scopeAll; hit.goldTrend=dt
@@ -823,20 +900,20 @@ function ns.OpenGoldTracker()
           hit:SetScript("OnLeave",HideTrendTooltip)
           hit:SetScript("OnHide",HideTrendTooltip)
         end
-        local hint=pool:Font(10,C.muted,"trend-hint")
-        hint:SetPoint("TOPLEFT",0,y-98)
+        local hint=GoldFont(pool,10,C.muted,"trend-hint")
+        hint:SetPoint("TOPLEFT",0,y-trendH-2)
         hint:SetWidth(480);hint:SetWordWrap(true)
         hint:SetText("Hover/click for sources and coverage. ? = finer totals unavailable; blank buckets do not prove no activity.\nLocal time; transfers excluded. "..(range.noRecords or 0).." buckets without saved observations."
           ..((range.ignoredFuture or 0)>0 and (" "..range.ignoredFuture.." future-dated records excluded.") or ""))
-        y = y - math.max(136,112+(hint:GetStringHeight() or 28))
+        y = y - math.max(136+2*GoldDelta(),trendH+16+(hint:GetStringHeight() or 28))
       end
 
       Heading("Export saved history")
       Row({ { "Export All CSV", 132, function() ns.OpenGoldHistoryExport(not scopeAll) end } })
-      local exportHint = pool:Font(10, C.muted, "export-hint")
+      local exportHint = GoldFont(pool,10, C.muted, "export-hint")
       exportHint:SetPoint("TOPLEFT", 0, y)
       exportHint:SetText("All saved history for the selected character scope and realm. Contains character names.\nManual copy only; CSV is not a restorable addon backup.")
-      y = y - 34
+      y = y - GoldSpace(exportHint,34)
 
       Heading("Spending Budget")
       Row({
@@ -854,11 +931,11 @@ function ns.OpenGoldTracker()
       local clear = self.goldClearPending
       if clear then
         Heading("Clear all saved gold history?")
-        local preview = pool:Font(11, C.text, "clear-preview")
+        local preview = GoldFont(pool,11, C.text, "clear-preview")
         preview:SetPoint("TOPLEFT", 0, y); preview:SetWidth(480); preview:SetWordWrap(true)
         preview:SetText(string.format("Transactions: %d. Hourly totals: %d. Permanent daily summaries: %d.\nApplies to ALL characters and ALL realms, regardless of the filters above.\nCannot be undone here. Budgets and preferences are kept.", clear.transactions, clear.hours, clear.days))
         y = y - math.max(68, (preview:GetStringHeight() or 0) + 8)
-        local confirm = pool:Button("Confirm clear", 126, 24, "accent", "clear-confirm")
+        local confirm = GoldButton(pool,"Confirm clear", 126, 24, "accent", "clear-confirm")
         confirm:SetPoint("TOPLEFT", 0, y)
         confirm:SetScript("OnClick", function()
           -- A cancelled, hidden, replaced or already-used confirmation cannot
@@ -879,19 +956,19 @@ function ns.OpenGoldTracker()
           confirm:SetEnabled(false)
           win:Refresh()
         end)
-        local cancel = pool:Button("Cancel", 86, 24, nil, "clear-cancel")
-        cancel:SetPoint("TOPLEFT", 132, y)
+        local cancel = GoldButton(pool,"Cancel", 86, 24, nil, "clear-cancel")
+        cancel:SetPoint("TOPLEFT", confirm:GetWidth()+6, y)
         cancel:SetScript("OnClick", function()
           if win.goldClearPending ~= clear then return end
           win.goldClearPending, win.goldClearNotice = nil, nil
           win:Refresh()
         end)
-        y = y - 30
+        y = y - math.max(confirm:GetHeight(),cancel:GetHeight())-6
       elseif self.goldClearNotice then
-        local notice = pool:Font(11, C.muted, "clear-notice")
+        local notice = GoldFont(pool,11, C.muted, "clear-notice")
         notice:SetPoint("TOPLEFT", 0, y); notice:SetWidth(480); notice:SetWordWrap(true)
         notice:SetText(self.goldClearNotice)
-        y = y - 30
+        y = y - GoldSpace(notice,30)
       end
       if b.enabled then
         Row({
@@ -908,12 +985,12 @@ function ns.OpenGoldTracker()
           local wPct = st.weeklyLimit > 0 and math.floor((st.weeklySpent / st.weeklyLimit) * 100 + 0.5) or 0
           local dCol = dPct >= 100 and "|cffff6b6b" or (dPct >= 80 and "|cffffd100" or "|cff4ade80")
           local wCol = wPct >= 100 and "|cffff6b6b" or (wPct >= 80 and "|cffffd100" or "|cff4ade80")
-          local bLine = pool:Font(11, C.text)
+          local bLine = GoldFont(pool,11, C.text)
           bLine:SetPoint("TOPLEFT", 0, y)
           bLine:SetText(string.format("Today: %s%s|r / %s (%d%%)    7-Day: %s%s|r / %s (%d%%)",
             dCol, FormatMoney(st.dailySpent), FormatMoney(st.dailyLimit), dPct,
             wCol, FormatMoney(st.weeklySpent), FormatMoney(st.weeklyLimit), wPct))
-          y = y - 22
+          y = y - GoldSpace(bLine,22)
         end
       end
 
@@ -921,28 +998,28 @@ function ns.OpenGoldTracker()
       for _, cat in ipairs(CATEGORIES) do
         local bucket = sum.byCat[cat.id]
         if bucket and (bucket.inc > 0 or bucket.exp > 0) then
-          local line = pool:Font(11, C.text)
+          local line = GoldFont(pool,11, C.text)
           line:SetPoint("TOPLEFT", 4, y)
           local parts = {}
           if bucket.inc > 0 then parts[#parts + 1] = "|cff4ade80+" .. FormatMoney(bucket.inc) .. "|r" end
           if bucket.exp > 0 then parts[#parts + 1] = "|cffff6b6b-" .. FormatMoney(bucket.exp) .. "|r" end
           line:SetText(string.format("%s%s|r%s:  %s", cat.color, cat.label, cat.transfer and " |cff888888(moved, not spent)|r" or "", table.concat(parts, "   ")))
-          y = y - 18
+          y = y - GoldSpace(line,18)
         end
       end
 
       Heading("Recent Transactions (" .. math.min(25, #sum.entries) .. " of " .. #sum.entries .. ")")
       if sum.fromTotals then
-        local note = pool:Font(11, C.muted, "older")
+        local note = GoldFont(pool,11, C.muted, "older")
         note:SetPoint("TOPLEFT", 4, y + 2)
         note:SetText(string.format("Only the last %d gold changes are listed one by one. Older ones are kept\nas hourly totals for %d days, then as daily summaries with no automatic expiry. They still count in the figures above.", MAX_ENTRIES, HOURLY_DAYS))
-        y = y - 32
+        y = y - GoldSpace(note,32)
       end
       if #sum.entries == 0 then
-        local empty = pool:Font(11, C.muted)
+        local empty = GoldFont(pool,11, C.muted)
         empty:SetPoint("TOPLEFT", 4, y)
         empty:SetText(sum.fromTotals and "None of this timeframe's gold changes are in the last " .. MAX_ENTRIES .. "." or "No gold transactions recorded in this timeframe yet.")
-        y = y - 20
+        y = y - GoldSpace(empty,20)
       else
         for i = 1, math.min(25, #sum.entries) do
           local e = sum.entries[i]
@@ -950,19 +1027,20 @@ function ns.OpenGoldTracker()
           local dCol = e.delta >= 0 and "|cff4ade80+" or "|cffff6b6b"
           if cat.transfer then dCol = e.delta >= 0 and "|cffa3afc2+" or "|cffa3afc2" end
           local short = ns.Short and ns.Short(e.who or "?") or (e.who or "?")
-          local rowText = pool:Font(11, C.text)
+          local rowText = GoldFont(pool,11, C.text)
           rowText:SetPoint("TOPLEFT", 4, y)
           rowText:SetText(string.format("|cff888888%s|r  %s  %s%s|r  %s%s|r",
             date("%m/%d %H:%M", e.t or 0), short, cat.color, cat.label, dCol, FormatMoney(e.delta)))
-          y = y - 18
+          y = y - GoldSpace(rowText,18)
         end
       end
-      local retention=pool:Font(11,C.muted,"retention")
+      local retention=GoldFont(pool,11,C.muted,"retention")
       retention:SetPoint("TOPLEFT",0,y); retention:SetWidth(480); retention:SetWordWrap(true)
       retention:SetText("History: last 2,000 transactions; 90 days of hourly totals; daily summaries never expire automatically. Clear History deletes all of these."
         .. (sum.dailyPartial and " This range overlaps part of an archived day; archived totals have daily precision." or ""))
-      y=y-48
+      y=y-GoldSpace(retention,48)
       child:SetHeight(math.max(440, -y + 20))
+      scroll:SetVerticalScroll(math.max(0,math.min(scroll:GetVerticalScroll() or 0,child:GetHeight()-(scroll:GetHeight() or 0))))
     end
   end
   win:Refresh()

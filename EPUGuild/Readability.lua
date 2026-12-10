@@ -79,7 +79,7 @@ end
 
 function ns.OpenReadabilitySettings()
   if not window then
-    local w=ns.InterfaceWindow('EPUGuildReadability',UIParent,'Reading text preview',560,540); window=w
+    local w=ns.InterfaceWindow('EPUGuildReadability',UIParent,'Reading text size',560,540); window=w
     w.fontRows={}; w.buttons={}
     local function Track(font,base) w.fontRows[#w.fontRows+1]={font=font,base=base}; return font end
     Track(w.TitleText,16)
@@ -88,7 +88,7 @@ function ns.OpenReadabilitySettings()
       f:SetPoint('TOPLEFT',18,-y); f:SetWidth(524); f:SetHeight(height)
       f:SetWordWrap(true); f:SetNonSpaceWrap(true); f:SetJustifyV('TOP'); f:SetText(text or ''); w[key]=f
     end
-    Text('scope',12,48,64,'Choose a text size for this character. This preview changes now; other panels keep their existing text size until they support this preference.')
+    Text('scope',12,48,64,'Choose a text size for this character. Applies to the main EPU window and Gold Tracker. Other independent panels keep their own text settings.')
     for i,choice in ipairs(choices) do
       local id=choice.id
       local b=ns.ReadabilityButton(w,choice.label,164,32)
