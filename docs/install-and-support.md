@@ -1,6 +1,6 @@
 # Current installation, support and release guide
 
-Reviewed **2026-12-10** against integration source `04a0fc2` (6,187 automated checks and all six exact-head CI checks passed), including bounded material guards and role-guide clarifications, the published **[v0.43.3 release](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** and the source/workflows linked below. The **0.44.0 roadmap build is published as an opt-in pilot**; its six assets were verified. The separate **0.45.0 XP history candidate is unreleased**. Final source and package identities are recorded separately in the integration evidence; this guide is not proof that a clean volunteer install or live WoW check passed.
+Reviewed against the published **[v0.47.1 opt-in pilot](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.47.1)** at source `46d64371875e5e6c798bf87daebc7407a40e08eb`: 6,565 automated checks passed, all six CI checks passed, and its six official assets were verified. **[v0.43.3](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3) remains stable.** The pilot includes XP history, quest evidence, reputation tracking and the clearer gold chart. Completed automated checks and package verification are distinct from remaining live-client/volunteer acceptance; this guide is not a claim that those checks passed.
 
 | Your role | Start here | What you need |
 |---|---|---|
