@@ -165,6 +165,10 @@ function ns.CreateRequestFor(who, item, qty, note, discord, rid, to)
   return rid
 end
 
+local function ObserveInbox(e)
+  if ns.BeginInboxOutcome then local ok,value=pcall(ns.BeginInboxOutcome,e);if ok then return value end end
+end
+
 function ns.ProcessInbox()
   local inbox = ns.InboxEntries()
   local g = ns.G()
@@ -187,11 +191,14 @@ function ns.ProcessInbox()
   local applied, waiting = 0, 0
   for _, e in ipairs(inbox) do
     if type(e) == "table" and e.id and not done[e.id] then
+      local observation=ObserveInbox(e)
+      local outcomeReason
       local ok = false
       local key=ns.GuildKey()
       local wrongGuild=e.bridge and (type(e.guild)~='string' or (key~=e.guild and key:sub(1,#e.guild+3)~=e.guild..' - '))
       local staleBridge=e.bridge and (wrongGuild or type(e.bridgeIssued)~='number' or now-e.bridgeIssued>86400 or e.bridgeIssued>now+300)
       if staleBridge then
+        outcomeReason='stale_bridge'
         ok=true -- stale/cross-guild helper actions are discarded, never applied
       elseif e.kind == "guild_invite" then
         ok=ns.ImportGuildInvite(e)
@@ -203,6 +210,7 @@ function ns.ProcessInbox()
         local item=ResolveItem(e)
         if item and e.who then ok=ns.CreateRequestFor(e.who,item,e.qty,e.note,e.discord,'d-'..e.id,e.to)~=nil end
       elseif not officer then
+        outcomeReason='role_blocked'
         ok=false -- whitelisted helpers cannot import officer-only actions
       elseif e.kind=='sync_helper' then
         ok=ns.SetSyncHelper(e.who,e.enabled==true)
@@ -211,9 +219,11 @@ function ns.ProcessInbox()
         if item and e.who then
           ok = ns.CreateRequestFor(e.who, item, e.qty, e.note, e.discord, "d-" .. e.id, e.to)~=nil
           if not ok and now-(tonumber(e.t) or now)>7*DAY then
+            outcomeReason='expired_request'
             ok=true; ns.Print('Dropped a Discord request outside the bank catalog: '..tostring(e.itemName or item))
           end
         elseif now - (tonumber(e.t) or now) > 7 * DAY then
+          outcomeReason='expired_request'
           ok = true    -- item never resolved; give up
           ns.Print("Dropped a Discord request for an unknown item: " .. tostring(e.itemName or e.item))
         end
@@ -244,14 +254,18 @@ function ns.ProcessInbox()
         if g2 and e.nid and g2.news[e.nid] and not g2.news[e.nid].removed then ns.RemoveNews(e.nid) end
         ok = true
       else
+        outcomeReason='unsupported_kind'
         ok = true      -- unknown kind from a newer companion
       end
+      if ns.FinishInboxOutcome then pcall(ns.FinishInboxOutcome,e,observation,ok,outcomeReason) end
       if ok then
         done[e.id] = now
         if not staleBridge and e.kind~="sync_helper" then applied = applied + 1 end
       else
         waiting = waiting + 1
       end
+    elseif type(e)=='table' and e.id and done[e.id] and ns.BeginInboxOutcome and ns.FinishInboxOutcome then
+      pcall(ns.FinishInboxOutcome,e,ObserveInbox(e),true,'already_handled')
     end
   end
   if applied > 0 then

@@ -1,4 +1,77 @@
+## 0.47.2
+
+- Camping now covers 26 separate blueprints, with named dungeon and boss sources across all twelve professions.
+- Correct misleading station names, locations and exceptional skill requirements; include source-review documentation and mark disputed alternate drops.
+- Preserve saved camping declarations without converting old ambiguous names into guessed learned recipes.
+- Fix the read-only Attune adapter: repeated provider step IDs no longer hide unrelated progress or independently stored percentages. Ambiguous chain counts remain unavailable.
+- Correct support/release metadata. Includes the earlier readable gold chart, XP and reputation features.
+- Full live acceptance remains incomplete. This patch does not change or bypass stable-promotion requirements.
+
+## 0.47.1
+
+- Simplify the Gold Tracker donut: remove crowded slice numbers and crossing leader lines.
+- Enlarge the ring, center the spending total, and use a clearer colored legend with wrapped labels, amounts and percentages.
+- Preserve exact hover/click details, tiny positive categories, financial totals and pooled widgets.
+- No saved-history, budget or transaction calculation changes. Existing 0.47.0 assets remain unchanged.
+
+## 0.47.0
+
+Unreleased candidate — personal reputation tracking.
+
+- Add Reputation to Member tools, tool search, personal Rep/PvP trackers and `/epu rep`.
+- Browse native categories, filter standings/tracked/changed factions, and sort by category, name, standing, closest goal or session gain.
+- Track private favorites, rank goals, notes and custom categories. Show observed gains/losses/net rate, goal ETA when supported and daily history with no automatic expiry.
+- Native changes establish baselines and remain unknown across unreadable gaps; no fabricated offline gains or guessed special-reputation goals.
+- Saved history/preferences stay private. Native watched factions, headers and war settings are unchanged. New files require a full WoW restart after installation.
+
+## 0.46.0
+
+Unreleased candidate — quest progress evidence.
+
+- Add Quest progress to Member tools, tool search, dungeon readiness and event preparation (`/epu questprogress`, `/epu readiness`).
+- Show game completion flags and turn-ins observed this login; optionally listen to Questie's supported callbacks without claiming historical coverage.
+- Explicitly read current-character Attune 16001-51 progress, labeled as provider-reported and potentially inferred. Unknown versions or unavailable data stay unknown.
+- Preserve manual readiness and signups. No provider writes, guild survey, Discord export or automatic attunement mapping.
+- New Lua files require a full WoW restart after installation. This source candidate is not a guild release; C09 live validation is pending.
+
 # Changelog
+
+## 0.45.1
+
+XP pilot follow-up, pending verification/publication.
+
+- Use verified region identity for Forever's realm-less characters; never show a blank scope label or assign unscoped historical XP to a guessed region.
+- Wrap and measure coverage/help text instead of clipping it. Space chart date labels using measured widths, keeping the final date without overlapping the previous label.
+- Gold/XP navigation switches between the two windows; existing unrelated windows remain alone.
+- Only existing Lua files change. Once 0.45.0 has been fully loaded, `/reload` can apply this code fix; the published 0.45.0 bytes are retained unchanged.
+
+## 0.45.0
+
+Unreleased XP history candidate.
+
+- Personal XP history by quest, creature kill, exploration and other/unclassified sources, using observed XP changes as the total authority.
+- Daily, weekly and monthly source charts with hover/click amounts, history navigation and same-realm character scope. Current-login rates and ETA remain separate from history/all-alt totals.
+- Bounded raw history folds into hourly detail, then permanent daily/source summaries. Unknown source attribution and unavailable archived hourly detail stay explicit; no historical backfill or guild/Discord sharing.
+- Open from Member tools, Find a tool, Gold Tracker or `/epu xp`. This separate candidate is not in the published 0.44.0 pilot. Full WoW restart required after eventual installation.
+
+## 0.44.0
+
+Published as an opt-in pilot on 2026-12-10; stable promotion/live acceptance remain pending.
+
+Unreleased expanded roadmap candidate; feasible source integration and automated checks are complete, with live validation and documented external adapter contracts pending. See [candidate notes](release-notes-0.44.0.md), [source status](docs/roadmap-status-2026-12.md), and [combined evidence](docs/build-lane-integration.md). **A full WoW restart is required after eventual installation.**
+
+- Discoverable real tool destinations, favorites, Today tasks, character filters/profiles and contextual walkthroughs.
+- Scoped readable fonts/contrast, textual recipe statuses and labeled gold graph history.
+- Gold history clear confirmation and explicit CSV/backup/rehearsal scope.
+- Combined mail preview/draft checks, stock evidence/ledger, item ambiguity warnings, advisory claims and recoverable recipient queue.
+- Reviewed pending kit requests and editable evidence-limited restock targets with partial-mail cycle/original-child guards.
+- Verified output-to-craft material calculations scoped to crafter, profession and observed client; missing or ambiguous sources remain visibly unknown.
+- Opt-in supply contracts with reviewed donation evidence and explicit bounded repair; no automatic stock reservation/payment.
+- Timezone/calendar-copy/source-conflict/waitlist/preparation controls, relevant reminders, availability polls and explicit mentor consent.
+- Guide/recipe coverage, per-metric market provenance, explicit profit assumptions and optional private sales/inventory/training review.
+- Gathering skip/avoid/session evidence and private EPU route review/import; unsupported external contracts remain explicit.
+- Helper diagnostics, private recovery, scoped importer observations/receipts, organizer fleet report, separate opt-in signed helper observations/withdrawal and connection wizard.
+- Opt-in pilot update/promotion source tooling; no release, live deployment or claimed native-client acceptance during this build.
 
 ## 0.43.3
 
@@ -182,9 +255,9 @@ A /reload is enough after updating: this version adds no new files.
 
 **Everyone:** if you used guild-paid auto-repair in 0.30.x or 0.31.x, it's now off until you turn it on again in **Travel, vendor and tooltips** (`/epu qol`).
 
-- **Needed mats.** Crafters can list the materials they still need (`/epu mats`, or the new **Professions → Needed mats** page in the main window). Everyone in the guild sees it on the item's tooltip, for example "Needed by: Tyler (x20), Ana", so the stack goes to a guildmate instead of a vendor or the auction house. Lists are per character, up to 40 materials, with an optional amount; an entry comes off by itself once that many have arrived in your bags. Officers can clear entries, and a list ages out after 30 days without its character logging in. Details: [docs/needed-mats.md](docs/needed-mats.md).
+- **Needed mats.** Crafters can list the materials they still need (`/epu mats`, or the new **Professions â†’ Needed mats** page in the main window). Everyone in the guild sees it on the item's tooltip, for example "Needed by: Tyler (x20), Ana", so the stack goes to a guildmate instead of a vendor or the auction house. Lists are per character, up to 40 materials, with an optional amount; an entry comes off by itself once that many have arrived in your bags. Officers can clear entries, and a list ages out after 30 days without its character logging in. Details: [docs/needed-mats.md](docs/needed-mats.md).
 - **Needed mats already in the bank.** **In the guild bank** on the Needed mats page (or `/epu mats bank`) lists every needed material the guild bank or a bank alt holds: how many, which guild bank tab, and who needs it. One button does the rest. At the open guild bank, **Pull** takes what you need straight into your bags, from tabs your rank can withdraw from and within today's withdrawal limit. Otherwise **Request** files a bank request for the bank managers. Officers and bank managers get the button on everyone's entries: Pull fills the member's request (approving it if it was waiting) and leaves it ready for **Mail it**. Details: [docs/needed-mats.md](docs/needed-mats.md#already-in-the-guild-bank).
-- **Needed mats are safe at vendors and the auction house.** Auto-sell never sells a material on anyone's needed mats list. When a vendor opens, EPU lists the needed mats in your bags and who needs them; selling one by hand names who needed it and points you to the Buyback tab; and putting one in the auction sell slot warns you before you post. Turn the warnings off in **Settings → Travel, vendor and tooltips** (`/epu qol`).
+- **Needed mats are safe at vendors and the auction house.** Auto-sell never sells a material on anyone's needed mats list. When a vendor opens, EPU lists the needed mats in your bags and who needs them; selling one by hand names who needed it and points you to the Buyback tab; and putting one in the auction sell slot warns you before you post. Turn the warnings off in **Settings â†’ Travel, vendor and tooltips** (`/epu qol`).
 - **Every tool opens from the main window.** **Member tools** has tiles for the **Zone guide**, **Leveling and dungeons** and **Gold and budget**. **Settings** has rows for the pop-out chat and log windows, **Info bars**, and **Travel, vendor and tooltips**. The slash commands still work.
 - **Release announcements wait for CurseForge.** The Discord companion now posts a new EPU version once CurseForge has approved its file, instead of as soon as the GitHub release appears, so the CurseForge app already offers the update when guildmates see the post. It checks every 30 minutes and only marks a version announced once it has posted it. It reads CurseForge's own API when `curseforge_api_key` and `curseforge_project_id` are set, and otherwise a public mirror of the project page (CFWidget). `"announce_after_curseforge": false` posts at once, as before. Details: [epu-discord/README.md](epu-discord/README.md).
 - **Daily guild needs post on Discord.** The Discord companion can post a short list once a day of the materials guildmates need, from their needed mats lists: most-wanted first, grouped by profession, with who needs each one and how many. `/neededmats` shows the same list privately any time. It's off until an officer turns it on in the bot's config.json (`guild_needs_post`, `guild_needs_channel_id`, `guild_needs_time`). Setup: [epu-discord/README.md](epu-discord/README.md#daily-guild-needs-post).
@@ -285,7 +358,7 @@ A /reload is enough after updating: this version adds no new files.
 
 ## 0.28.3
 
-- **Messages that mention you stand out.** In guild, officer, party and raid chat, a message with your name (any of your characters' first names) or one of your alert words is shown in its own color: gold by default, changeable in **Chat settings → Mentions → Mention color**. It works in EPU's chat and in the game's own chat windows (only the message text changes color; turn that part off with "In the game's chat too"). Your own messages are never colored.
+- **Messages that mention you stand out.** In guild, officer, party and raid chat, a message with your name (any of your characters' first names) or one of your alert words is shown in its own color: gold by default, changeable in **Chat settings â†’ Mentions â†’ Mention color**. It works in EPU's chat and in the game's own chat windows (only the message text changes color; turn that part off with "In the game's chat too"). Your own messages are never colored.
 
 ## 0.28.2
 
@@ -299,7 +372,7 @@ A /reload is enough after updating: this version adds no new files.
 ## 0.28.0
 
 - **Chat is now its own page, like a messenger.** It sits in the sidebar under Quests. Conversations are listed on the left (guild and officer chat pinned on top when you keep them, then one row per person you've whispered, newest first, with unread counts). The open conversation shows on the right with both sides, and a box to **reply** right there (Enter or Send). **New message** starts a whisper to any guildmate, and **Chat settings** has keep, clear and show-after-reload options. Opening Chat jumps to your latest conversation, and the sidebar badge counts unread whispers. Newest messages are on top with the reply box above them, and the conversation gets most of the page width.
-- **Pop out:** a small chat window of its own (Chat → Pop out, or `/epu messenger`). Drag it anywhere, resize it from the corner, switch conversations from its title, and **minimize** it to a small round bubble (like the Events bubble) that you can drag anywhere; a green badge counts new whispers and the bubble flashes when one arrives. Click it to open, right-click for the Chat page. It stays where you left it, and reopens after a reload if it was open.
+- **Pop out:** a small chat window of its own (Chat â†’ Pop out, or `/epu messenger`). Drag it anywhere, resize it from the corner, switch conversations from its title, and **minimize** it to a small round bubble (like the Events bubble) that you can drag anywhere; a green badge counts new whispers and the bubble flashes when one arrives. Click it to open, right-click for the Chat page. It stays where you left it, and reopens after a reload if it was open.
 - **Unread counts per conversation:** each person and guild/officer chat shows how many messages you haven't read, and opening one clears only that one. The chat bubble has two counters: green for whispers, blue for guild messages. The Chat sidebar badge counts both.
 - **Party and raid chat** are kept too (on by default; turn off in Chat settings) and pinned with guild and officer chat. You can read and reply in each.
 - **Tabs in the pop-out window:** Tells, Guild, Officer, Party and Raid, each with its unread count, so you can swap with one click. Tells goes back to the last person you were whispering.
@@ -328,14 +401,14 @@ A /reload is enough after updating: this version adds no new files.
 ## 0.27.2
 
 - **Bank managers.** Officers can now let a rank (or specific characters) run the bank side for the whole guild: publish bank contents, edit needs, approve and mail requests, record donations, and act as a verified sync source. Bank managers can't post announcements, write member notes, manage other people's events or use the Officer tab, and they can't add other bank managers.
-- Set it once under **Officer → Bank managers → Choose**. Unlike the officer ranks setting, it's shared with every guildmate's addon, so nobody has to change their own settings. Adding a character also adds its linked alts.
+- Set it once under **Officer â†’ Bank managers â†’ Choose**. Unlike the officer ranks setting, it's shared with every guildmate's addon, so nobody has to change their own settings. Adding a character also adds its linked alts.
 - Guildmates need 0.27.2 or newer to treat bank managers as verified.
 
 ## 0.27.1
 
 - **Quests page (new, in the sidebar under Guildmates):** your quest log with how many guildmates are on each quest (and how many are nearby), group quests flagged, and **Questing near you**: guildmates in your zone, most quests in common first. Click a quest to whisper or invite them, or **Ask for help with this** to post a quest help request with the quest filled in.
 - **Same quest nearby heads-up:** when a guildmate in your zone (and not on another layer) is on a quest you have, you both get one notification, after combat if you're fighting. It follows your notification settings (category: Same quest nearby).
-- **Quest sharing is now on by default.** EPU shares which quests are in your log and the zone you're in with online guildmates; nothing is saved or sent to Discord. Turn it off under Quests → Sharing. Sharing objective progress is still optional, per quest.
+- **Quest sharing is now on by default.** EPU shares which quests are in your log and the zone you're in with online guildmates; nothing is saved or sent to Discord. Turn it off under Quests â†’ Sharing. Sharing objective progress is still optional, per quest.
 - Quests in common also show on **Home** (Same quests as you), in the **Guildmates** table (Quests column) and on guildmates' tooltips.
 - **Chat history.** Your whispers are now saved on your PC, so they survive a /reload or logging out. After a reload, the last hour goes back into your chat windows (greyed header, clickable names). Turn on **guild chat** too if you like, and officers can keep **officer chat**. Open it with `/epu chat`, from Settings or Member tools: tabs for each channel, **Whisper back** buttons for recent people, and **Clear**. It is never shared with the guild. Messages the game hides in combat are saved as a placeholder.
 - Fixed "Interface action failed because of an AddOn" in combat. EPU read the guild message of the day when the roster updated mid-fight, which the game blocks. It now waits until combat ends.
@@ -348,14 +421,14 @@ A /reload is enough after updating: this version adds no new files.
   - Bank tabs are now Bank stock, Item requests, Bank needs, To buy and Donations.
   - Groups boards are now All groups and events, Dungeons and raids, Scheduled events, Quest help wanted, Groups forming now, Run requests (planned), Guildmates offering help and Starter kits. The filters are now **Only mine** and **Near my level**.
   - Create offers **Group or run · Scheduled event · Ask for quest help · Offer to help**, with **Activity** and **Going for** headings. "Either" is now **Quests or loot**.
-- **Run requests are easier to find.** The Groups button in the sidebar always opens on everything. In Create → Group, picking a day instead of **Now** turns it into a **Run request**, and the button changes to **Post run request**.
+- **Run requests are easier to find.** The Groups button in the sidebar always opens on everything. In Create â†’ Group, picking a day instead of **Now** turns it into a **Run request**, and the button changes to **Post run request**.
 - **Guildmates is a table:** name, level, zone, layer, group status, EPU and role. One **Show** menu picks who's listed: Online, Everyone, Near my level, Looking for a partner or On my layer.
 - **Looking for a partner:** click **I want a partner** and guildmates see it in their list and on your tooltip until you turn it off or log out. It also shows when a guildmate is in a group.
 - **Right-click a guildmate** to whisper, invite, set a waypoint to them (when they share their location) or ask to join their layer.
 - **Dungeons and raids board** on Groups: every dungeon and raid with its level range, how many guildmates are online in range, and open groups or run requests for it. Dungeons in your range are green, and **Near my level** shows only those. Click one to see who's in range, jump to its groups, or **Start a group now** / **Request a run** with the dungeon already filled in. Classic dungeons now have suggested level ranges.
-- **Raid picker** in Create → Group → Raid. Groups made from it use the raid's real size.
+- **Raid picker** in Create â†’ Group â†’ Raid. Groups made from it use the raid's real size.
 - **Groups button on the floating Events bubble:** click it to find a group, right-click to start one. The bubble's action list also has **Find a group**.
-- **Key bindings** (Options → Keybindings → AddOns → EPU Guild Tools): open the addon, open Groups, create a group, open Guildmates.
+- **Key bindings** (Options â†’ Keybindings â†’ AddOns â†’ EPU Guild Tools): open the addon, open Groups, create a group, open Guildmates.
 - Updating: **restart WoW once** (not just /reload) so the new key bindings load.
 
 ## 0.26.0
@@ -388,7 +461,7 @@ A /reload is enough after updating: this version adds no new files.
 
 ## 0.24.0
 
-- **Run requests.** Ask the guild "I want to run this dungeon, anyone else?" without scheduling an event. In **Guild activities → Run requests**, click **Request a run**:
+- **Run requests.** Ask the guild "I want to run this dungeon, anyone else?" without scheduling an event. In **Guild activities â†’ Run requests**, click **Request a run**:
   - pick the dungeon from the list
   - choose **Quests**, **Loot farming** or **Either**, and your role
   - pick up to three days (Today, Tomorrow or later this week) with a time range for each, in 30-minute steps
@@ -426,7 +499,7 @@ A /reload is enough after updating: this version adds no new files.
 
 - Discord `/chars` shows your verified links, legacy links and expected roles, with a button to get a link code. `/roles` explains skipped checks and scans that found everyone up to date. New class roles use WoW class colors.
 - Officers can use `/sync_health` to check the last WoW save, roster and bank snapshot times, and updates waiting for a reload.
-- **Officer → Bank fulfillment** groups approved requests by recipient and previews quantities that fit in the next mail.
+- **Officer â†’ Bank fulfillment** groups approved requests by recipient and previews quantities that fit in the next mail.
 - Event organizers can copy an event to up to three more weeks and set dungeon role slots. Going signups wait for organizer confirmation when role slots are set. Discord shows confirmed players and the waitlist.
 - Market craft details show the estimated up-front cost, a gold cap, and the deposit that could be lost if the batch goes unsold. Enter the deposit estimate from the auction house.
 - Role sync checks roster completeness before linking or assigning roles and deduplicates legacy Member-role mappings. Bank mail requires a quantity and protects reserved stock. Recipe sorting puts verified recipients first and labels unverified skill requirements.
@@ -440,7 +513,7 @@ A /reload is enough after updating: this version adds no new files.
 - **Class and rank roles in Discord.** Linked members get a role for each of their characters' classes and a rank role from their main. Only Veteran, Member and Initiate are automated by default; officer ranks stay manual. The bot only manages roles it created, and holds back large removals until an officer runs `/roles confirm`.
 - **Officer log.** An officers-only Discord channel can list joins, leaves, returns, promotions and demotions, level 60s, new links and link conflicts.
 - **New Discord commands:** `/whois`, `/chars`, `/main` and `/roles`.
-- **Sort the bank.** Bank → Sort lists who should get each recipe in the bank or mailbox (highest skill who doesn't know it), which materials give guildmates skill-ups or profitable crafts, and what to sell, by value. Each item has Mail to buttons.
+- **Sort the bank.** Bank â†’ Sort lists who should get each recipe in the bank or mailbox (highest skill who doesn't know it), which materials give guildmates skill-ups or profitable crafts, and what to sell, by value. Each item has Mail to buttons.
 - Bank toolbar dropdowns are a little narrower to make room for Sort.
 
 ## 0.22.3
@@ -544,7 +617,7 @@ A /reload is enough after updating: this version adds no new files.
 ## 0.18.0
 
 - Add `/guildinvite` in Discord with required first and last name fields, plus strict `Character: First Last` imports from a configured channel. Ignore chat, bot posts, quotes, code examples and ambiguous names; deduplicate requests, handle edits/deletions and expire old requests.
-- Alert only characters with the game's guild-invite permission. Add `/epu invites`, manual Invite and a copyable `/ginvite` command. Match native success messages or roster joins before reporting completion; return ✅ to the original Discord message. A button click alone never confirms an invitation.
+- Alert only characters with the game's guild-invite permission. Add `/epu invites`, manual Invite and a copyable `/ginvite` command. Match native success messages or roster joins before reporting completion; return âœ… to the original Discord message. A button click alone never confirms an invitation.
 - Add an officer-controlled, per-character sync-helper whitelist, including explicit alts. Helpers can import invites/new pending bank requests, but cannot change approvals, officer announcements or the whitelist.
 - Add a standalone Windows shared-folder helper with folder browsing, optional Windows startup, clear queued/exported/received status, authenticated packets, stale/replay guards and duplicate-safe imports.
 - Support OneDrive and Google Drive desktop folders, including mirrored copies for different volunteers. Keep the central Discord token private and transfer only filtered public guild data and verified receipts; preserve local officer inbox actions.

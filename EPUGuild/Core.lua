@@ -387,6 +387,9 @@ local HELP = {
   "|cffffd100/epu guides|r, |cffffd100calendar|r, |cffffd100quests|r, |cffffd100catchup|r, |cffffd100notifications|r - personal guild tools",
   "|cffffd100/epu zone [name]|r - open the Zone Visitor's Guide (defaults to your current zone)",
   "|cffffd100/epu leveling|r, |cffffd100dungeons|r, |cffffd100writs|r - Forever leveling advisor, dungeon readiness & 12-level XP guard, and Waylaid Crates/Writs",
+  "|cffffd100/epu rep|r - personal reputation categories, goals, favorites and observed history",
+  "|cffffd100/epu questprogress|r - current-character quest evidence and optional Attune progress",
+  "|cffffd100/epu xp|r - personal XP history by source, daily/weekly/monthly trends and this-login leveling rate",
   "|cffffd100/epu bar|r - show or hide the rate bar (XP per hour, time to level, gold per hour); /epu bar settings picks stats and size, /epu bar scale 1.2, lock, unlock, reset",
   "|cffffd100/epu ranks|r - action bar buttons still on an old spell rank after training, with one-click updates",
   "|cffffd100/epu levelboard|r - levels guildmates gained this week (/epu levelboard last for last week)",
@@ -528,6 +531,12 @@ SlashCmdList.EPUGUILD = function(msg)
     if ns.OpenWorldQoLSettings then ns.OpenWorldQoLSettings() end
   elseif cmd == "way" then
     if ns.HandleWayCommand then ns.HandleWayCommand(args) end
+  elseif cmd == "rep" or cmd == "reputation" or cmd == "reps" then
+    if ns.OpenReputationTracker then ns.OpenReputationTracker() end
+  elseif cmd == "questprogress" or cmd == "readiness" then
+    if ns.OpenQuestProgress then ns.OpenQuestProgress() end
+  elseif cmd == "xp" or cmd == "xphistory" or cmd == "experience" then
+    if ns.OpenXPHistory then ns.OpenXPHistory() end
   elseif cmd == "gold" or cmd == "budget" then
     if ns.OpenGoldTracker then ns.OpenGoldTracker() end
   elseif cmd == "trackers" or cmd == "lockouts" or cmd == "cds" or cmd == "rested" then

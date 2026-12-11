@@ -62,8 +62,9 @@ function ns.RequestBlockers(id)
       if (taken or 0)==0 then out[#out+1]="No accessible stack: tabs may be loading, locked or restricted" else out[#out+1]="Pull available stock from the guild bank" end
     end
   end
-  local shortage=ns.RequestRestock(id)
-  if shortage>0 then out[#out+1]="Waiting for restock: "..shortage.." after earlier reservations" end
+  local shortage,reason=ns.RequestRestock(id)
+  if shortage==nil then out[#out+1]=Safe(reason) and reason or "Restock demand is unknown; review craft output and material evidence."
+  elseif shortage>0 then out[#out+1]="Waiting for restock: "..shortage.." after earlier reservations" end
   if #out==0 then out[1]="Check bag stock, bank access and delivery address" end
   return out
 end
@@ -184,27 +185,72 @@ end
 
 function ns.SignupReconciliation(id)
   local g=ns.G() or {}; local by={}; local snap=ns.CalendarSignupSnapshot(id)
-  for _,r in pairs(g.eventResponses or {}) do
-    if r.event==id then by[r.who]={who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game",t=r.t} end
+  local evidence=ns.CalendarSignupEvidence and ns.CalendarSignupEvidence(id) or {state=snap and "fresh" or "missing"}
+  for _,r in ipairs(ns.AddonEventResponses(id)) do
+    by[r.who]={who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game",t=r.t}
   end
   -- Older records identify their event in the map key.
   for key,r in pairs(g.eventResponses or {}) do
-    if key:sub(1,#id+1)==id.."\030" then by[r.who]=by[r.who] or {who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game"} end
+    if type(key)=="string" and key:sub(1,#id+1)==id.."\030" and ns.Member(r.who) then
+      by[r.who]=by[r.who] or {who=r.who,epu=r.state,role=r.role,source=r.via=="discord" and "Discord imported" or "In game"}
+    end
   end
   if snap then for who,r in pairs(snap.rows) do
     by[who]=by[who] or {who=who}; by[who].calendar=r.state; by[who].conflict=by[who].epu and by[who].epu~=r.state or false
   end end
+  if evidence.state=="expired" then
+    for who,r in pairs(evidence.rows or {}) do
+      by[who]=by[who] or {who=who}; by[who].lastCalendar=r.state
+    end
+  end
   if ns.IsTrusted(ns.me) or ns.IsSyncHelper(ns.me) then
     for _,e in ipairs(ns.InboxEntries() or {}) do
       local guild=ns.GuildKey(); local validGuild=type(e.guild)=="string" and (e.guild==guild or guild:sub(1,#e.guild+3)==e.guild.." - ")
       if e.kind=="event_response" and e.event==id and Safe(e.who) and ns.Member(e.who) and not ((ns.db.inboxDone or {})[e.id])
         and ({going=true,tentative=true,declined=true})[e.state] and validGuild and type(e.t)=="number" and e.t<=ns.Now()+300 and ns.Now()-e.t<7*86400 then
-        by[e.who]=by[e.who] or {who=e.who}; by[e.who].pending=e.state
+        local row=by[e.who] or {who=e.who};by[e.who]=row
+        local revision=type(e.revision)=="number" and e.revision or 0
+        local pendingKey=type(e.id)=="string" and e.id or ""
+        -- Deterministic newest staged entry. Inbox order is not a timestamp.
+        if not row.pendingAt or e.t>row.pendingAt or (e.t==row.pendingAt and (revision>(row.pendingRevision or 0)
+          or (revision==(row.pendingRevision or 0) and pendingKey>(row.pendingKey or "")))) then
+          row.pending=e.state;row.pendingAt=e.t;row.pendingRevision=revision;row.pendingKey=pendingKey
+        end
       end
     end
   end
-  local rows={} for _,r in pairs(by) do rows[#rows+1]=r end; table.sort(rows,function(a,b) return a.who<b.who end)
-  return rows,snap
+  local rows={}
+  for _,r in pairs(by) do
+    r.effectiveState=r.calendar or r.epu
+    r.effectiveSource=r.calendar and "WoW calendar" or r.source
+    r.nativeStatus=evidence.state;r.nativeAgeSeconds=evidence.ageSeconds;r.nativeExpiresInSeconds=evidence.expiresInSeconds
+    r.observedConflict=r.lastCalendar and r.epu and r.lastCalendar~=r.epu or false
+    r.roleSource=r.role and r.source or nil
+    rows[#rows+1]=r
+  end
+  table.sort(rows,function(a,b) return a.who<b.who end)
+  return rows,snap,evidence
+end
+function ns.SignupEvidenceText(row)
+  local labels={going="Going",tentative="Tentative",declined="Can't make it"}
+  local text
+  if row.effectiveState then
+    text=(row.effectiveSource or "EPU").." wins: "..(labels[row.effectiveState] or row.effectiveState).."."
+  else text="No current response counted." end
+  if row.conflict then
+    text=text.." Disagrees with "..(row.source or "EPU").." "..(labels[row.epu] or row.epu).."."
+  end
+  if row.nativeStatus=="fresh" then
+    text=text.." WoW snapshot "..(row.nativeAgeSeconds or 0).."s old; expires in "..(row.nativeExpiresInSeconds or 0).."s."
+    if row.roleSource then text=text.." Role/note from "..row.roleSource.."." end
+  elseif row.nativeStatus=="expired" then
+    text=text.." WoW snapshot expired ("..(row.nativeAgeSeconds or 0).."s old); refresh attendees."
+    if row.lastCalendar then text=text.." Last observed WoW: "..(labels[row.lastCalendar] or row.lastCalendar).."; not counted." end
+  elseif row.nativeStatus=="mismatch" then
+    text=text.." WoW snapshot belongs to an earlier title/start; refresh the matching event."
+  else text=text.." No WoW attendee snapshot read here this session." end
+  if row.pending then text=text.." Discord "..(labels[row.pending] or row.pending).." awaiting import; not counted." end
+  return text
 end
 function ns.RunPreparation(id)
   local g=ns.G() or {}; local event=(g.guildEvents or {})[id]; local dungeon
@@ -240,6 +286,9 @@ local commands={
  {"Donations","Guild donation history","open:donations"}, {"Crafters","Guild profession directory","open:crafters"},
  {"Recipes","Guild crafting recipes and materials","open:recipes"}, {"Projects","Guild material projects","open:projects"},
  {"Settings","Addon preferences and options","open:settings"}, {"Getting started","Member onboarding checklist","open:onboarding"},
+ {"Reputation","Faction reputation categories standing goals favorites history rep per hour","rep"},
+ {"Quest progress","Quest completion evidence Questie Attune current character","questprogress"},
+ {"XP history","Experience sources daily weekly monthly and leveling rates","xp"},
  {"Gold and budget","Spending income and weekly budget","gold"}, {"Rate bar","XP gold and profession session rates","bar settings"},
  {"Flight timer","Travel timer preview position and settings","flight"}, {"Chat and log windows","Pop-out chat XP loot and server logs","logs"},
  {"Zone guide","Dungeon entrances trainers and vendors","zone"}, {"Leveling advisor","Suggested zones dungeons and milestones","leveling"},
@@ -251,42 +300,137 @@ local commands={
  {"Bank","Browse recorded bank stock and request items","bank"}, {"Guild bank view","Vault categories, tabs and placement","vault"},
  {"Gear for you","Weapons, armor and role comparisons","bankgear"}, {"Requests","Bank deliveries and approval","requests"},
  {"Fulfillment","Why a delivery is blocked","fulfilhelp"}, {"Group Finder players","Roles, classes and zones","lfglist"},
- {"Find missing roles","Filter for your current party","missingroles"}, {"Guild activities","Events and signups","calendar"},
+ {"Find missing roles","Filter for your current party","missingroles"}, {"Guild activities","Calendar events signups and per-event reminder snooze","calendar"},
  {"Preparation","Dungeon keys, consumables and lockouts","preparation"}, {"Guides","Leveling talents professions fishing","guides"},
  {"Market","Crafting gathering profit and auction evidence","market"}, {"Mail tools","Collect mail and AH gold","mailtools"},
  {"Personal trackers","Lockouts cooldowns consumables sessions","trackers"}, {"Spell ranks","Update trained spell ranks","ranks"},
  {"Guild invites","Discord recruitment requests","invites"}, {"Needed materials","Your profession shopping list","neededmats"},
  {"Quests","Find guildmates on your quests","quests"}, {"Map","Guild positions and minimap button","map"},
  {"Notification presets","Quiet, social or organiser alerts","noticepresets"}, {"Sync status","Addon versions and last guild sync","syncoverview"},
+ {"Today","Your active requests events materials and spell ranks","today"},
+ {"UI profiles","Review safe member officer helper UI settings","profiles"},
+ {"Reading text","Main window and Gold Tracker reading text size","readability"},
+ {"Why alerts go here","Explain quiet hours mutes and notification routing","alertswhy"},
+ {"Walkthroughs","Step-by-step request delivery and signup instructions","walkthrough"},
+ {"Plan a session","Choose useful activities for your available time","sessionplan"},
+ {"Availability polls","Suggest event times and record availability separately from signups","polls"},
+ {"Mentor matching","Opt into private helper or learner preferences","mentors"},
+ {"Deliveries","Recipient queue fresh mail review and recovery","deliveries"},
+ {"Recipe wishlist","Private missing recipes and observed source evidence","wishlist"},
+ {"Training plan","Review observed trainer costs and optional estimates","training"},
+ {"My other inventory","Explicit optional Syndicator item review across known characters","inventory"},
+ {"Personal sales","Compare your optional Journalator evidence with market estimates","sales"},
+ {"Sync save advice","Recorded pending-work advice and safe manual reload information","reloadadvice"},
+ {"Private sync timeline","Loaded current-character importer observations and receipt limits","timeline"},
+ {"Reusable kits","Review missing kit items and explicit pending requests","kits"},
+ {"My kit progress","Track current kit child requests and recorded deliveries","kitprogress"},
+ {"Restock targets","Officer review of private stock proposals and history limits","restock"},
+ {"Supply contracts","Opt-in quantity commitments deadlines and officer receipt review","supplies"},
+ {"Route exchange","Review export and explicitly save private EPU route text","routexchange"},
 }
 function ns.WorkflowCommands(query)
   query=(query or ""):lower(); local out={}
   for _,r in ipairs(commands) do if (r[1].." "..r[2].." "..r[3]):lower():find(query,1,true) then out[#out+1]=r end end
   return out
 end
+-- Favorites contain only a bounded allowlist of existing tool IDs. They live
+-- in the current character record, never in shared guild or helper payloads.
+local favoriteCommands={}
+for _,command in ipairs(commands) do favoriteCommands[command[3]]=command end
+local FAVORITE_LIMIT=12
+local function KnownFavorite(id)
+  return ns.IsReadableString(id) and favoriteCommands[id]~=nil
+end
+function ns.ToolFavoriteIds()
+  local saved=ns.cdb and ns.cdb.toolFavorites
+  local result,seen={},{}
+  if type(saved)~="table" or saved.version~=1 or type(saved.ids)~="table" then return result end
+  for index,id in ipairs(saved.ids) do
+    if index>128 then break end
+    if KnownFavorite(id) and not seen[id] then
+      result[#result+1]=id;seen[id]=true
+      if #result>=FAVORITE_LIMIT then break end
+    end
+  end
+  return result
+end
+function ns.IsToolFavorite(id)
+  if not KnownFavorite(id) then return false end
+  for _,value in ipairs(ns.ToolFavoriteIds()) do if value==id then return true end end
+  return false
+end
+function ns.SetToolFavorite(id,on)
+  if type(ns.cdb)~="table" or not KnownFavorite(id) or type(on)~="boolean" then return false,"Choose an existing tool." end
+  local saved=ns.cdb.toolFavorites
+  if type(saved)=="table" and saved.version~=1 then return false,"These favorites were saved by a different format; update the addon first." end
+  local ids,found={},false
+  for _,value in ipairs(ns.ToolFavoriteIds()) do
+    if value==id then found=true;if on then ids[#ids+1]=value end
+    else ids[#ids+1]=value end
+  end
+  if on and not found then
+    if #ids>=FAVORITE_LIMIT then return false,"You can pin up to 12 tools. Unpin one first." end
+    ids[#ids+1]=id
+  end
+  ns.cdb.toolFavorites={version=1,ids=ids}
+  return true
+end
+function ns.ToolLauncherCommands(query,favoritesOnly)
+  local favorites={};for index,id in ipairs(ns.ToolFavoriteIds()) do favorites[id]=index end
+  local indexed={}
+  for index,command in ipairs(ns.WorkflowCommands(query)) do
+    if not favoritesOnly or favorites[command[3]] then indexed[#indexed+1]={command=command,index=index,rank=favorites[command[3]] or math.huge} end
+  end
+  table.sort(indexed,function(a,b) if a.rank~=b.rank then return a.rank<b.rank end return a.index<b.index end)
+  local result={};for _,entry in ipairs(indexed) do result[#result+1]=entry.command end
+  return result
+end
 local launcher
 function ns.ShowToolLauncher()
   if not launcher then
     local w=ns.InterfaceWindow("EPUGuildToolLauncher",UIParent,"Find a tool",540,440); launcher=w
     w.search=ns.InterfaceInput(w,500,"Search tools: mail, talents, fishing..."); w.search:SetPoint("TOPLEFT",20,-42)
-    w.buttons={}; w.page=1
+    w.buttons={};w.pinButtons={};w.page=1;w.favoritesOnly=false
     function w:Refresh()
-      local rows=ns.WorkflowCommands(self.search:GetText()); local count=math.max(1,math.ceil(#rows/9)); self.page=math.min(self.page,count)
+      if self.favoriteCharacter~=ns.cdb then self.favoriteCharacter=ns.cdb;self.favoritesOnly=false;self.page=1 end
+      local rows=ns.ToolLauncherCommands(self.search:GetText(),self.favoritesOnly)
+      local count=math.max(1,math.ceil(#rows/9)); self.page=math.max(1,math.min(self.page,count))
+      self.favorites:SetLabel(self.favoritesOnly and "Favorites: On" or "Favorites: Off")
+      self.favorites:SetOn(self.favoritesOnly)
       for i=1,9 do
-        local b=self.buttons[i]
-        if not b then b=ns.InterfaceButton(self,"",500,30); b:SetPoint("TOPLEFT",20,-76-(i-1)*33); self.buttons[i]=b end
-        local r=rows[(self.page-1)*9+i]; b:SetShown(r~=nil)
-        if r then local cmd=r[3]; b:SetLabel(r[1].." - "..r[2]); b:SetScript("OnClick",function() w:Hide(); SlashCmdList.EPUGUILD(cmd) end) end
+        local b=self.buttons[i];local pin=self.pinButtons[i]
+        if not b then
+          b=ns.InterfaceButton(self,"",440,30);b:SetPoint("TOPLEFT",20,-106-(i-1)*33);self.buttons[i]=b
+          pin=ns.InterfaceButton(self,"Pin",55,30);pin:SetPoint("TOPLEFT",465,-106-(i-1)*33);self.pinButtons[i]=pin
+        end
+        local r=rows[(self.page-1)*9+i];b:SetShown(r~=nil);pin:SetShown(r~=nil)
+        b.toolID=r and r[3];pin.toolID=r and r[3]
+        if r then
+          local cmd=r[3];local favorite=ns.IsToolFavorite(cmd)
+          b:SetLabel(r[1].." - "..r[2]);b:SetScript("OnClick",function() w:Hide();SlashCmdList.EPUGUILD(cmd) end)
+          pin:SetLabel(favorite and "Unpin" or "Pin");pin:SetOn(favorite)
+          pin:SetScript("OnClick",function()
+            local ok,reason=ns.SetToolFavorite(cmd,not ns.IsToolFavorite(cmd))
+            if not ok then ns.Print(reason) end
+            w:Refresh()
+          end)
+        else b:SetScript("OnClick",nil);pin:SetScript("OnClick",nil) end
       end
-      self.counter:SetText(self.page.." / "..count.." pages - "..#rows.." tools")
+      self.counter:SetText(self.page.." / "..count.." pages - "..#rows..(self.favoritesOnly and " favorites" or " tools"))
+      self.empty:SetShown(#rows==0)
+      self.empty:SetText(self.favoritesOnly and "No matching favorites. Turn Favorites off and pin a tool." or "No matching tools. Try another search.")
     end
-    w.counter=ns.InterfaceFont(w,11,ns.InterfaceColors.muted); w.counter:SetPoint("BOTTOM",0,15)
-    local prev=ns.InterfaceButton(w,"Previous",80,22); prev:SetPoint("BOTTOMLEFT",20,12); prev:SetScript("OnClick",function() w.page=math.max(1,w.page-1); w:Refresh() end)
-    local next=ns.InterfaceButton(w,"Next",80,22); next:SetPoint("BOTTOMRIGHT",-20,12); next:SetScript("OnClick",function() if w.page*9<#ns.WorkflowCommands(w.search:GetText()) then w.page=w.page+1 end; w:Refresh() end)
-    w.search.onChange=function() w.page=1; w:Refresh() end
-    w.search.onEnter=function() local rows=ns.WorkflowCommands(w.search:GetText()); if #rows==1 then w:Hide(); SlashCmdList.EPUGUILD(rows[1][3]) end end
+    w.favorites=ns.InterfaceButton(w,"Favorites: Off",130,22);w.favorites:SetPoint("TOPLEFT",20,-76)
+    w.favorites:SetScript("OnClick",function() w.favoritesOnly=not w.favoritesOnly;w.page=1;w:Refresh() end)
+    w.hint=ns.InterfaceFont(w,11,ns.InterfaceColors.muted);w.hint:SetPoint("TOPLEFT",160,-81);w.hint:SetText("Pin up to 12 tools to keep them first.")
+    w.empty=ns.InterfaceFont(w,12,ns.InterfaceColors.muted);w.empty:SetPoint("TOPLEFT",20,-112);w.empty:SetWidth(500)
+    w.counter=ns.InterfaceFont(w,11,ns.InterfaceColors.muted);w.counter:SetPoint("BOTTOM",0,15)
+    w.previous=ns.InterfaceButton(w,"Previous",80,22);w.previous:SetPoint("BOTTOMLEFT",20,12);w.previous:SetScript("OnClick",function() w.page=math.max(1,w.page-1);w:Refresh() end)
+    w.next=ns.InterfaceButton(w,"Next",80,22);w.next:SetPoint("BOTTOMRIGHT",-20,12);w.next:SetScript("OnClick",function() if w.page*9<#ns.ToolLauncherCommands(w.search:GetText(),w.favoritesOnly) then w.page=w.page+1 end;w:Refresh() end)
+    w.search.onChange=function() w.page=1;w:Refresh() end
+    w.search.onEnter=function() local rows=ns.ToolLauncherCommands(w.search:GetText(),w.favoritesOnly);if #rows==1 then w:Hide();SlashCmdList.EPUGUILD(rows[1][3]) end end
   end
-  launcher:Show(); launcher:Refresh(); launcher.search:SetFocus()
+  launcher:Show();launcher:Refresh();launcher.search:SetFocus()
 end
 
 function ns.ApplyNotificationPreset(name)
@@ -316,6 +460,32 @@ function ns.FillWorkflowDetails(kind,key,det)
     return true
   elseif kind=="runprep" then
     det:Reset(nil,nil,"Dungeon preparation",key)
+    local preparation=ns.EventPreparation(key)
+    det:Section("Your preparation")
+    for _,step in ipairs(preparation.steps) do
+      det:Section(step.title.." · "..step.state)
+      det:Text(step.text)
+      det:Text("Source: "..tostring(step.source).." · observed "..(step.observedAt and (date("%Y-%m-%d %H:%M",step.observedAt).." your local time") or "time unknown"))
+      if step.bank then
+        if step.bank.uncertain then
+          det:Text("Bank snapshot: "..step.bank.physical.." physical; "..step.bank.requested.." known request deductions; available unknown because craft requirements are unresolved. Not allocated to you.")
+        else det:Text("Bank snapshot: "..step.bank.physical.." physical - "..step.bank.requested.." requested = "..step.bank.available.." available. Not allocated to you.") end
+        if not step.bank.reconciled then det:Text("Bank accounting needs review before acting.") end
+        for _,text in ipairs(step.bank.evidence or {}) do det:Text(text) end
+      end
+      for _,expires in ipairs(step.expires or {}) do
+        det:Text("Recorded lockout reset: "..date("%Y-%m-%d %H:%M",expires).." local; event: "..date("%Y-%m-%d %H:%M",step.eventStarts).." local.")
+      end
+      local actions={}
+      for _,action in ipairs(step.actions) do
+        local stepID,actionID=step.id,action.id
+        actions[#actions+1]={action.label,function()
+          if not ns.OpenEventPreparationAction(key,stepID,actionID) then ns.Print("That preparation action changed. Refresh the activity.") end
+        end}
+      end
+      if #actions>0 then det:Buttons(actions) end
+    end
+    det:Section("Group overview")
     for _,r in ipairs(ns.RunPreparation(key)) do det:Section(r.title); det:Text(r.text) end
     det:Buttons({{"Readiness",function() SlashCmdList.EPUGUILD("dungeons") end},{"Personal trackers",function() SlashCmdList.EPUGUILD("trackers") end}})
     return true
@@ -344,7 +514,7 @@ ns.AddPersonalActions=function(kind,key,det)
   if personal then personal(kind,key,det) end
   if kind=="item" or kind=="request" then
     local r=kind=="request" and (ns.G().requests or {})[key]; local item=r and r.item or tonumber(key)
-    if item then det:Section("Stock confidence"); for _,text in ipairs(ns.BankStockEvidence(item)) do det:Text(text) end end
+    if item and not (det.stockEvidenceShown and det.stockEvidenceShown[item]) then det:Section("Stock confidence"); for _,text in ipairs(ns.BankStockEvidence(item)) do det:Text(text) end end
     if r and not r.crafter and ns.IsBankTrusted(ns.me) then det:Section("Delivery blockers"); for _,text in ipairs(ns.RequestBlockers(key)) do det:Text(text) end end
   elseif kind=="fulfillment" then det:Buttons({{"Explain blockers",function() Open("fulfilhelp","all") end}})
   elseif kind=="noticeform" then det:Buttons({{"Use a preset",function() Open("noticepresets","all") end}}) end
@@ -358,6 +528,10 @@ SlashCmdList.EPUGUILD=function(text)
   if view and allowed[view] then return View(view)
   elseif cmd=="bank" or cmd=="requests" then return View(cmd)
   elseif cmd=="syncoverview" then return View("sync")
+  elseif cmd=="readability" and ns.OpenReadabilitySettings then return ns.OpenReadabilitySettings()
+  elseif cmd=="alertswhy" then return Open("noticerouting","all")
+  elseif cmd=="training" and ns.OpenTrainingPlanner then return ns.OpenTrainingPlanner()
+  elseif cmd=="inventory" and ns.OpenPersonalInventory then return ns.OpenPersonalInventory()
   elseif cmd=="tools" or cmd=="findtool" then return ns.ShowToolLauncher()
   elseif cmd=="missingroles" then return ns.FindMissingPlayers()
   elseif cmd=="fulfilhelp" then return Open("fulfilhelp","all")

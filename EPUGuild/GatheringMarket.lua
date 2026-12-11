@@ -50,9 +50,28 @@ local SLOW_DAYS = 3                          -- more than this many days of stoc
 local STALE_SECONDS = 6 * 3600
 local SKILL_CHANCE = {o = 1, y = .75}        -- rough skill-up odds for orange and yellow recipes
 local highlightLabels = {
-  profit = "Top profit", roi = "Top %", volume = "Top seller", opportunity = "Top pick",
+  profit = "Top profit", roi = "Top %", volume = "Top seller", opportunity = "Demand rank",
   price = "Top price", score = "Cheapest skill-up",
 }
+-- A small trial policy, not an estimate of a player's market share or sales.
+-- Never alter the explicit batch input or turn market-wide demand into income.
+function ns.MarketDemandReview(row,crafts)
+  if type(row)~="table" then return {known=false} end
+  local quantity,volume=row.quantity,row.volume
+  if (issecretvalue and (issecretvalue(volume) or issecretvalue(quantity) or issecretvalue(crafts))) then return {known=false} end
+  if quantity==nil then quantity=1 end
+  crafts=tonumber(crafts) or 1
+  if type(quantity)~="number" or quantity<1 or quantity%1~=0 or quantity~=quantity or quantity==math.huge
+      or crafts<1 or crafts~=crafts or crafts==math.huge then return {known=false} end
+  crafts=math.floor(crafts)
+  local output=crafts*quantity
+  if output==math.huge then return {known=false} end
+  if type(volume)~="number" or volume<=0 or volume~=volume or volume==math.huge then return {known=false,output=output} end
+  local ceiling=math.min(3,math.floor(volume*.01/quantity))
+  return {known=true,marketUnitsPerDay=volume,output=output,marketSharePct=output/volume*100,
+    trialCrafts=ceiling,trialSharePct=1,trialMaxCrafts=3,aboveTrial=crafts>ceiling}
+end
+
 local tagColors = {
   ["Sells now"] = "6fdc8c", Slow = "ffb347", ["Thin margin"] = "ffb347",
   ["No listings"] = "ff8a65", Loss = "ff6b6b",
@@ -172,20 +191,71 @@ local function Call(fn, ...)
   if ok and Readable(value) then return value end
 end
 
-local function AuctionatorAPI()
-  return Auctionator and Auctionator.API and Auctionator.API.v1
+local function OptionalValue(capability, ...)
+  local ok, value = ns.CallOptionalAddon(capability, ...)
+  if ok then return value end
 end
 
 local function Available(source)
-  if source == "ledger" then return AHledgerAPI and type(AHledgerAPI.GetPrice) == "function" end
-  if source == "tsm" then return TSM_API and type(TSM_API.GetCustomPriceValue) == "function" end
-  local api = AuctionatorAPI()
-  return api and type(api.GetAuctionPriceByItemID) == "function"
+  local capability = ({ledger="ledger.price", tsm="tsm.price", auctionator="auctionator.price"})[source]
+  return capability and ns.OptionalAddonAvailable(capability) or false
 end
 
 local function VendorPrice(item)
   local price = ns.VENDOR_PRICES and ns.VENDOR_PRICES[item]
   if type(price) == "number" and price > 0 then return price end
+end
+
+-- Evidence is per metric. A price timestamp is never reused for demand or
+-- sell-through, and querying an API now does not make its underlying data fresh.
+local function MetricEvidence(source, value, scope, info, timestamp, ageDays)
+  return {available = value ~= nil, source = source, scope = scope,
+    sourceAt = type(timestamp) == "number" and timestamp or nil,
+    sourceDate = type(timestamp) == "string" and timestamp or nil,
+    ageDays = ageDays, snapshot = info.snapshot == true, queriedAt = ns.Now()}
+end
+
+local function IngredientEvidence(recipe, costs)
+  local out = {}
+  for i = 1, #recipe.reagents, 2 do
+    local item = recipe.reagents[i]
+    local cached = costs[item]
+    out[#out + 1] = {item = item, quantity = recipe.reagents[i + 1],
+      metric = type(cached) == "table" and cached.evidence or nil,
+      unitPrice = type(cached) == "table" and cached.price or nil}
+  end
+  return out
+end
+
+-- Read-only presentation contract for the shared market tooltip owner.
+function ns.MarketEvidenceLines(row, now)
+  local lines = {}
+  if type(row) ~= "table" then return lines end
+  now = Number(now, 1, 5e9) or ns.Now()
+  local function describe(label, metric)
+    if type(metric) ~= "table" or not metric.available then
+      lines[#lines + 1] = label .. " evidence: unavailable"
+      return
+    end
+    local freshness = "source age unknown"
+    if metric.timeless then freshness = "reference table; current vendor availability unconfirmed"
+    elseif metric.sourceAt then
+      local age = now - metric.sourceAt
+      if age < -300 then freshness = "source timestamp is in the future; freshness unconfirmed"
+      else freshness = string.format("source age %d minutes%s", math.floor(math.max(0, age) / 60), age > STALE_SECONDS and " (stale)" or "") end
+    elseif metric.ageDays then freshness = string.format("scan age %.1f days%s", metric.ageDays, metric.ageDays >= 1 and " (stale)" or "")
+    elseif metric.sourceDate then freshness = "source date supplied; precise age unknown" end
+    if metric.snapshot then freshness = "bundled snapshot; " .. freshness end
+    lines[#lines + 1] = label .. " evidence: " .. metric.source .. " / " .. metric.scope .. " / " .. freshness
+  end
+  local evidence = row.metricEvidence or {}
+  describe("Price", evidence.price)
+  describe("Units/day", evidence.volume)
+  describe("Sell-through", evidence.sellThrough)
+  for _, ingredient in ipairs(row.ingredientEvidence or {}) do
+    describe("Ingredient " .. tostring(ingredient.item), ingredient.metric)
+  end
+  return lines
 end
 
 -- Returns the unit price and a table describing where it came from.
@@ -194,7 +264,16 @@ end
 local function Market(source, item, reagent)
   local price, info = nil, {}
   if source == "ledger" then
-    local row = Call(AHledgerAPI and AHledgerAPI.GetPrice, item)
+    local row = OptionalValue("ledger.price", item)
+    if type(row) == "table" then
+      -- An API can return a table with incompatible/throwing field access.
+      -- Snapshot the fields this consumer uses before doing market arithmetic.
+      local read, fields = pcall(function()
+        return {minBuyout=row.minBuyout, median=row.median, soldPerDay=row.soldPerDay,
+          quantity=row.quantity, market=row.market, updated=row.updated, snapshot=row.snapshot}
+      end)
+      if read then row=fields else ns.OptionalAddonDeferredFailure("ledger.price"); row=nil end
+    end
     if type(row) == "table" then
       local low, median = Number(row.minBuyout, 1, 1e12), Number(row.median, 1, 1e12)
       if reagent then
@@ -213,28 +292,40 @@ local function Market(source, item, reagent)
       info.snapshot = Readable(row.snapshot) and row.snapshot == true
     end
   elseif source == "tsm" then
-    local read = TSM_API and TSM_API.GetCustomPriceValue
     local key = "i:" .. item
     if reagent then
-      price = Call(read, "dbregionmarketavg", key)
+      price = OptionalValue("tsm.price", "dbregionmarketavg", key)
     else
-      price = Number(Call(read, "dbminbuyout", key), 1, 1e12)
+      price = Number(OptionalValue("tsm.price", "dbminbuyout", key), 1, 1e12)
       info.basis = price and "low" or "average"
-      price = price or Call(read, "dbregionsaleavg", key)
-      info.volume = Number(Call(read, "dbregionsoldperday", key), 0, 1e9)
-      info.rate = Number(Call(read, "dbregionsalerate", key), 0, 1)
+      price = price or OptionalValue("tsm.price", "dbregionsaleavg", key)
+      info.volume = Number(OptionalValue("tsm.price", "dbregionsoldperday", key), 0, 1e9)
+      info.rate = Number(OptionalValue("tsm.price", "dbregionsalerate", key), 0, 1)
     end
   else
-    local api = AuctionatorAPI()
-    price = Call(api and api.GetAuctionPriceByItemID, ADDON, item)
+    price = OptionalValue("auctionator.price", ADDON, item)
     if not reagent then info.basis = "low" end
-    info.ageDays = Number(Call(api and api.GetAuctionAgeByItemID, ADDON, item), 0, 100000)
+    info.ageDays = Number(OptionalValue("auctionator.age", ADDON, item), 0, 100000)
   end
   price = Number(price, 1, 1e12)
   if not price then info.basis = nil end
   if reagent then
     local vendor = VendorPrice(item)
     if vendor and (not price or vendor <= price) then price, info.vendor = vendor, true end
+  end
+  local title = source == "ledger" and "AHledger" or source == "tsm" and "TSM" or "Auctionator"
+  local priceScope = source == "tsm" and (reagent or info.basis == "average") and "regional average"
+    or source == "tsm" and "realm listing"
+    or source == "auctionator" and "your scanned market"
+    or "source market; realm/region scope unconfirmed"
+  info.metricEvidence = {
+    price = MetricEvidence(title, price, priceScope, info, info.updated, info.ageDays),
+    volume = MetricEvidence(title, info.volume, source == "tsm" and "regional estimate" or "source market estimate; scope unconfirmed", info),
+    sellThrough = MetricEvidence(title, info.rate, source == "tsm" and "regional estimate" or "source market estimate; scope unconfirmed", info),
+  }
+  if info.vendor then
+    info.metricEvidence.price = MetricEvidence("EPU vendor table", price, "reference vendor cost", {})
+    info.metricEvidence.price.timeless = true
   end
   return price, info
 end
@@ -288,6 +379,7 @@ function ns.GatheringMarketRows(source, skill, profession)
         item = item, name = ns.ItemName(item, true), skill = required, price = price, gatherProfession = profession,
         volume = info.volume, rate = info.rate, market = info.market, updated = info.updated, snapshot = info.snapshot,
         basis = info.basis, listed = info.listed, ageDays = info.ageDays, supplyDays = SupplyDays(info), score = score,
+        metricEvidence = info.metricEvidence,
         unconfirmed = catalog.thresholds and required == nil or nil,
       }
       row.tag = Verdict(row)
@@ -301,8 +393,11 @@ local function RecipeCost(source, recipe, reagentPrice, costs)
   local cost = 0
   for i = 1, #recipe.reagents, 2 do
     local reagent, quantity = recipe.reagents[i], recipe.reagents[i + 1]
-    if costs[reagent] == nil then costs[reagent] = Market(source, reagent, reagentPrice) or false end
-    local unit = costs[reagent]
+    if costs[reagent] == nil then
+      local price, info = Market(source, reagent, reagentPrice)
+      costs[reagent] = {price = price, evidence = info.metricEvidence.price}
+    end
+    local unit = costs[reagent].price
     if not unit then return nil end
     cost = cost + unit * quantity
   end
@@ -348,6 +443,7 @@ function ns.CraftingMarketRows(source, professions, buySort, pendingItems, skill
               item = item, name = ns.ItemName(item, true), price = price, volume = volume, rate = info.rate, market = info.market,
               updated = info.updated, snapshot = info.snapshot, basis = info.basis, listed = info.listed, ageDays = info.ageDays,
               supplyDays = SupplyDays(info), diff = diff,
+              metricEvidence = info.metricEvidence, ingredientEvidence = IngredientEvidence(recipe, costs),
               profession = name, skill = skill, quantity = recipe.quantity, cost = cost, revenue = revenue, recipe = recipe,
               score = profit, payout = payout, profit = profit, buySort = buySort,
               roi = profit and cost > 0 and profit / cost * 100 or nil,
@@ -435,6 +531,7 @@ function ns.GuildCraftingRows(source, buySort, pendingItems)
             item = item, name = ns.ItemName(item, true), price = price, volume = volume, rate = market.rate,
             market = market.market, updated = market.updated, snapshot = market.snapshot, basis = market.basis,
             listed = market.listed, ageDays = market.ageDays, supplyDays = SupplyDays(market),
+            metricEvidence = market.metricEvidence, ingredientEvidence = IngredientEvidence(recipe, costs),
             profession = e.prof, skill = best, quantity = quantity, cost = cost, revenue = price and price * quantity,
             recipe = recipe, payout = payout, profit = profit, score = profit, buySort = buySort, guild = true,
             crafters = crafters, roi = profit and cost > 0 and profit / cost * 100 or nil,
@@ -572,6 +669,92 @@ function ns.CraftingMaterialPlan(source, row, crafts, professions)
   return {direct=direct, base=base, steps=steps, buyCost=buyCost, baseCost=baseCost, buyStale=buyStale, baseStale=baseStale}
 end
 
+-- D05: a hypothetical batch, not a source-verified fee or sales forecast.
+-- Direct missing-material cash remains separate from the quoted value of ALL
+-- ingredients, including owned ones. No purchase/ranking/budget is changed.
+function ns.MarketProfitScenario(row, crafts, plan, assumptions)
+  row, plan = type(row) == "table" and row or {}, type(plan) == "table" and plan or {}
+  assumptions = type(assumptions) == "table" and assumptions or {}
+  local max = 9007199254740991
+  local function whole(value, low, high)
+    value = Number(value, low, high)
+    return value and value % 1 == 0 and value or nil
+  end
+  crafts = whole(crafts, 1, 1000000)
+  local quantity = whole(row.quantity, 1, 1000000)
+  if not crafts or not quantity or crafts * quantity > max then return {valid = false, reason = "Choose whole positive batch and output quantities."} end
+  local out = {valid = true, output = crafts * quantity, crafts = crafts,
+    cashBasis = "missing direct ingredients only", feeOrigin = "user assumption; not source-verified",
+    vendorOrigin = "hypothetical discount on quoted vendor-reference ingredients only"}
+  local fee = Number(assumptions.feePct, 0, 99.99)
+  local deposit = whole(assumptions.depositCopper, 0, max)
+  local relists = assumptions.failedListings == nil and 0 or whole(assumptions.failedListings, 0, 1000)
+  local discount = assumptions.vendorDiscountPct == nil and 0 or Number(assumptions.vendorDiscountPct, 0, 100)
+  if not relists or not discount then return {valid = false, reason = "Choose a nonnegative whole failed-listing count and a vendor discount from 0 to 100%."} end
+  out.feePct, out.depositCopper, out.failedListings, out.vendorDiscountPct = fee, deposit, relists, discount
+  local material = whole(row.cost, 0, max / crafts)
+  local cash = whole(plan.buyCost, 0, max)
+  material = material and material * crafts
+  local materialDiscount, cashDiscount = 0, 0
+  if discount > 0 then
+    if type(row.ingredientEvidence) ~= "table" or #row.ingredientEvidence == 0 or type(plan.direct) ~= "table" then
+      materialDiscount, cashDiscount = nil, nil
+    else
+      local cashSeen = {}
+      for _, ingredient in ipairs(row.ingredientEvidence) do
+        local metric = ingredient.metric
+        if type(metric) ~= "table" or not metric.available then materialDiscount, cashDiscount = nil, nil; break end
+        if metric.timeless and metric.source == "EPU vendor table" then
+          local unit, count = whole(ingredient.unitPrice, 0, max), whole(ingredient.quantity, 1, max / crafts)
+          local missing = whole(plan.direct[ingredient.item] or 0, 0, max)
+          if not unit or not count or not missing then materialDiscount, cashDiscount = nil, nil; break end
+          local unitDiscount = unit - math.floor(unit * (100 - discount) / 100)
+          materialDiscount = materialDiscount + unitDiscount * count * crafts
+          if not cashSeen[ingredient.item] then cashDiscount = cashDiscount + unitDiscount * missing; cashSeen[ingredient.item] = true end
+          if materialDiscount > max or cashDiscount > max then materialDiscount, cashDiscount = nil, nil; break end
+        end
+      end
+    end
+  end
+  if material and materialDiscount and materialDiscount > material then materialDiscount = nil end
+  if cash and cashDiscount and cashDiscount > cash then cashDiscount = nil end
+  out.vendorAdjustmentKnown = materialDiscount ~= nil and cashDiscount ~= nil
+  out.materialCost = material and materialDiscount and material - materialDiscount or nil
+  out.cashMaterials = cash and cashDiscount and cash - cashDiscount or nil
+  out.materialDiscount, out.cashDiscount = materialDiscount, cashDiscount
+  out.failedListingLoss = relists == 0 and 0 or deposit and deposit <= max / relists and deposit * relists or nil
+  local price = assumptions.salePriceCopper == nil and row.price or assumptions.salePriceCopper
+  price = whole(price, 0, max / out.output)
+  out.unitSalePrice = price
+  local payoutUnit = price and fee and math.floor(price * (100 - fee) / 100)
+  out.payout = payoutUnit and payoutUnit * out.output
+  local function profit(cost)
+    if not out.payout or not cost or not out.failedListingLoss or cost + out.failedListingLoss > max then return end
+    return out.payout - cost - out.failedListingLoss
+  end
+  out.economicProfit, out.cashSurplus = profit(out.materialCost), profit(out.cashMaterials)
+  out.roi = out.economicProfit and out.materialCost > 0 and out.economicProfit / out.materialCost * 100 or nil
+  if out.cashMaterials and deposit and out.cashMaterials + deposit <= max then out.initialCash = out.cashMaterials + deposit end
+  if out.cashMaterials and deposit and deposit <= (max - out.cashMaterials) / (relists + 1) then
+    out.cashBeforeSale = out.cashMaterials + deposit * (relists + 1)
+  end
+  local function breakEven(cost)
+    if not cost or not fee or not out.failedListingLoss or cost + out.failedListingLoss > max then return end
+    local required = math.ceil((cost + out.failedListingLoss) / out.output)
+    local price = math.ceil(required * 100 / (100 - fee))
+    if price > max then return end
+    -- Resolve floating-point boundary rounding against the payout rule itself.
+    while math.floor(price * (100 - fee) / 100) < required do
+      if price >= max then return end
+      price = price + 1
+    end
+    while price > 0 and math.floor((price - 1) * (100 - fee) / 100) >= required do price = price - 1 end
+    return price
+  end
+  out.breakEvenUnitPrice, out.cashBreakEvenUnitPrice = breakEven(out.materialCost), breakEven(out.cashMaterials)
+  return out
+end
+
 function ns.MarketBatchBudget(row, crafts, plan, cap, deposit)
   local spend, stale = plan.buyCost, plan.buyStale
   if not row.buySort and not row.guild and plan.baseCost and (not spend or plan.baseCost < spend) then
@@ -589,6 +772,30 @@ end
 
 local frame, activeSource, craftMode, skillOnly, routeOrder, zoneOnly, buySort, professionFilter, gatherFilter, craftSort
 local guildScope, guildProfession
+local marketPreferencesReady=false
+local function CaptureMarketFilters()
+  return {source=activeSource and activeSource.key,craftMode=craftMode,skillOnly=skillOnly,
+    routeOrder=routeOrder,zoneOnly=zoneOnly,buySort=buySort,craftSort=craftSort,
+    professionFilter=professionFilter,gatherFilter=gatherFilter,guildScope=guildScope==true,
+    guildProfession=guildProfession}
+end
+local function SaveMarketFilters()
+  if marketPreferencesReady and ns.SavePageFilters then ns.SavePageFilters("market",CaptureMarketFilters()) end
+end
+local function RestoreMarketFilters()
+  if marketPreferencesReady or not ns.cdb then return end
+  local saved={}
+  if ns.LoadPageFilters and ns.LoadPageFilters("market",saved) then
+    craftMode,skillOnly,routeOrder,zoneOnly=saved.craftMode,saved.skillOnly,saved.routeOrder,saved.zoneOnly
+    buySort,craftSort,professionFilter,gatherFilter=saved.buySort,saved.craftSort,saved.professionFilter,saved.gatherFilter
+    guildScope,guildProfession=saved.guildScope,saved.guildProfession
+    for _,source in ipairs(sources) do
+      if source.key==saved.source and Available(source.key) then activeSource=source; break end
+    end
+  end
+  marketPreferencesReady=true
+end
+ns.On("PLAYER_LOGOUT",SaveMarketFilters)
 local points, listRows, detailRows = {}, {}, {}
 
 -- For the bank sorter. The price source picked in Market, else the first
@@ -640,6 +847,28 @@ end
 
 local function ProfitPercent(roi)
   return roi and (string.format("%+.1f", roi):gsub("%.0$", "") .. "%") or "—"
+end
+
+function ns.MarketProfitScenarioLines(scenario)
+  if type(scenario) ~= "table" or not scenario.valid then
+    return {"Scenario unavailable: choose valid whole batch/output quantities and nonnegative listing assumptions."}
+  end
+  local s = scenario
+  local fee = s.feePct and tostring(s.feePct) .. "%" or "unknown"
+  return {
+    "Hypothetical sale of all " .. s.output .. " output items, after " .. s.failedListings .. " failed whole-batch listings; not a sales forecast.",
+    "Assumptions: fee " .. fee .. " (not source-verified), batch deposit " .. Gold(s.depositCopper)
+      .. ", vendor-reference discount " .. tostring(s.vendorDiscountPct) .. "%.",
+    "All-material quoted value (includes owned): " .. Gold(s.materialCost)
+      .. ". Cash to buy missing direct materials: " .. Gold(s.cashMaterials) .. ".",
+    "Economic batch profit: " .. Gold(s.economicProfit) .. " (" .. ProfitPercent(s.roi)
+      .. "). Cash surplus: " .. Gold(s.cashSurplus) .. "; cash surplus excludes owned-material value.",
+    "Break-even sale price per item: " .. Gold(s.breakEvenUnitPrice)
+      .. " economic / " .. Gold(s.cashBreakEvenUnitPrice) .. " cash only.",
+    "Initial cash including deposit: " .. Gold(s.initialCash)
+      .. ". Cash needed through all assumed relists before sale: " .. Gold(s.cashBeforeSale) .. ".",
+    "Model: fee rounded down per output item; each failure loses one batch deposit, final sale refunds its deposit. Verify actual fees/deposits. Missing source/input values stay unavailable.",
+  }
 end
 
 local function HighlightTop(rows, field)
@@ -766,13 +995,14 @@ local function Tooltip(button)
     local now = row.basis == "low"
     GameTooltip:AddLine("Price used: " .. basisText[row.basis], now and .6 or 1, now and .9 or .6, now and .6 or .3)
   end
-  GameTooltip:AddLine("Units sold/day: " .. (row.volume and Sales(row.volume) or "Unavailable"), 1, 1, 1)
+  GameTooltip:AddLine("Market units/day (source estimate): " .. (row.volume and Sales(row.volume) or "Unavailable"), 1, 1, 1)
   if row.listed then
     GameTooltip:AddLine("Listed now: " .. Sales(row.listed)
       .. (row.supplyDays and (" · about " .. Sales(row.supplyDays) .. " days of supply") or ""), 1, 1, 1)
   end
   GameTooltip:AddLine("Sell-through: " .. (row.rate and string.format("%.1f%%", row.rate * 100) or "Unavailable"), 1, 1, 1)
   if row.market then GameTooltip:AddLine(row.market) end
+  for _, line in ipairs(ns.MarketEvidenceLines(row)) do GameTooltip:AddLine(line, .7, .7, .7, true) end
   if row.gph then GameTooltip:AddLine("Gross at your route yield: " .. Gold(row.gph) .. "/hr") end
   local age = DataAge(row)
   if age then GameTooltip:AddLine(age) end
@@ -782,6 +1012,14 @@ local function Tooltip(button)
     GameTooltip:AddLine("Profit per craft after 5% AH cut: " .. Gold(row.profit))
     GameTooltip:AddLine("The listing deposit comes back when it sells; an unsold listing loses it.", .7, .7, .7, true)
     GameTooltip:AddLine("Return on ingredient cost: " .. ProfitPercent(row.roi))
+    local demand=ns.MarketDemandReview(row,frame and frame.crafts and frame.crafts:GetText() or 1)
+    GameTooltip:AddLine("Market demand is shared by all sellers; your sales capacity is unconfirmed.",1,.8,.3,true)
+    if demand.known then
+      GameTooltip:AddLine(string.format("This batch: %.2f%% of estimated market units/day.",demand.marketSharePct),1,1,1,true)
+      GameTooltip:AddLine("Trial ceiling: "..demand.trialCrafts.." crafts (1% of reported demand, at most 3 crafts). Policy only, not a sales forecast.",.7,.7,.7,true)
+      if demand.aboveTrial then GameTooltip:AddLine("Above the small-trial ceiling. Check demand and competition before buying materials.",1,.6,.3,true) end
+    else GameTooltip:AddLine("Trial ceiling unavailable: no positive market-volume evidence.",.7,.7,.7,true) end
+    if row.opportunity then GameTooltip:AddLine("Demand rank uses profit per unit, market volume and listed supply. It is a comparison score, not your expected gold/day.",.7,.7,.7,true) end
     if row.guild then GameTooltip:AddLine("Crafters: " .. CrafterNames(row, 6), 1, 1, 1, true) end
     if SKILL_CHANCE[row.diff] then
       GameTooltip:AddLine("Skill-up: " .. (row.diff == "o" and "orange, every craft" or "yellow, most crafts"))
@@ -909,6 +1147,7 @@ local function Refresh()
   frame.professions = professions
   frame.professionChoices = options
   if not learned[professionFilter] then professionFilter = nil end
+  SaveMarketFilters()
   frame.professionFilter:SetShown(craftMode)
   frame.professionFilter:SetText(guild and (guildProfession or "All guild professions")
     or professionFilter and learned[professionFilter].name or "All my professions")
@@ -1008,6 +1247,7 @@ local function Refresh()
   local filtered = query~="" or guild and guildProfession or craftMode and (not guild and professionFilter or skillUps)
     or not craftMode and (routable and zoneActive or skillOnly and skill and gatherCatalogs[gatherID].thresholds)
   local function ClearFilters()
+    if ns.ClearPageFilters then ns.ClearPageFilters("market",{}) end
     if craftMode then
       if guild then guildProfession=nil else professionFilter=nil; craftSort="profit" end
     else
@@ -1023,7 +1263,7 @@ local function Refresh()
   frame.chart:SetShown(gatheringOverview and #rows > 0)
   local shown = not craftMode and Plot(rows)
   local label = (activeSource.key == "tsm" and "Price × sell-through per item")
-    or (activeSource.key == "ledger" and "Estimated market gold/day") or "Listing price per item"
+    or (activeSource.key == "ledger" and "Market turnover score (not your gold/day)") or "Listing price per item"
   frame.context:ClearAllPoints()
   frame.context:SetPoint("TOPLEFT", 12, -64 - offset)
   frame.context:SetPoint("RIGHT", -12, 0)
@@ -1131,10 +1371,10 @@ local function Refresh()
         .. (row.diff == "o" and "orange" or "yellow") .. " skill-up · " .. row.profession
     elseif row.guild then
       summary = Gold(row.profit) .. "/craft · " .. ProfitPercent(row.roi)
-        .. (row.volume and (" · " .. Sales(row.volume) .. " sold/day") or "") .. " · " .. CrafterNames(row, 2)
+        .. (row.volume and (" · " .. Sales(row.volume) .. " market units/day") or "") .. " · " .. CrafterNames(row, 2)
     elseif craftMode then
       summary = Gold(row.profit) .. "/craft · " .. ProfitPercent(row.roi)
-        .. (row.volume and (" · " .. Sales(row.volume) .. " sold/day") or "") .. " · " .. row.profession
+        .. (row.volume and (" · " .. Sales(row.volume) .. " market units/day") or "") .. " · " .. row.profession
     else
       summary = Gold(row.price) .. " · " .. Sales(row.volume) .. "/day"
         .. (routeOrder and row.gph and (" · " .. Gold(row.gph) .. "/hr") or "")
@@ -1193,6 +1433,8 @@ RenderDetail = function()
   frame.detailScroll:SetShown(craftMode)
   local routable = ns.GatheringRouteProfession(row.gatherProfession)
   frame.startTarget:SetShown(routable)
+  frame.scenario:SetShown(craftMode and row.recipe~=nil)
+  frame.detailScroll:SetPoint("BOTTOMRIGHT",-20,craftMode and 58 or 29)
   frame.markTarget:SetShown(routable)
   frame.yieldLabel:SetShown(not craftMode)
   frame.yieldInput:SetShown(not craftMode)
@@ -1210,7 +1452,7 @@ RenderDetail = function()
       or "See Profession guides for gathering locations."
     local mates = #GuildGatherers(row)
     if mates > 0 then location = location .. string.format(" · %d guildmate%s can gather this", mates, mates == 1 and "" or "s") end
-    frame.detailText:SetText(string.format("%s\n%s · %s sold/day\n%s\nYour gross estimate %s",
+    frame.detailText:SetText(string.format("%s\n%s · %s market units/day\n%s\nYour gross estimate %s",
       requirement, Gold(row.price), Sales(row.volume), location,
       row.gph and Gold(row.gph) .. "/hr" or "—"))
     local yields = ns.cdb.herbYield and ns.cdb.herbYield[map]
@@ -1242,6 +1484,8 @@ RenderDetail = function()
     frame.zonePreview:SetShown(count>0 and ns.UI:GetHeight()>=480)
     return
   end
+  frame.scenario:Show()
+  frame.detailScroll:SetPoint("BOTTOMRIGHT",-20,58)
   local crafts = math.min(999, math.max(1, math.floor(tonumber(frame.crafts:GetText()) or 1)))
   frame.detailScroll:SetPoint("TOPLEFT",frame.detailText,"BOTTOMLEFT",0,-6)
   local plan = ns.CraftingMaterialPlan(activeSource.key, row, crafts, frame.professions)
@@ -1262,7 +1506,7 @@ RenderDetail = function()
     frame.detailText:SetText(string.format("Makes %d · sale %s\nProfit after AH cut %s (%s)\nBuy the ingredients %s\nCrafters: %s",
       crafts * row.quantity, sale, Gold(budget.profit), ProfitPercent(row.roi), Gold(plan.buyCost), CrafterNames(row, 4)))
   elseif buySort then
-    frame.detailText:SetText(string.format("Makes %d · %s sold/day%s\nSale %s\nProfit after AH cut %s (%s)\nBuy missing ingredients %s",
+    frame.detailText:SetText(string.format("Makes %d · %s market units/day%s\nSale %s\nProfit after AH cut %s (%s)\nBuy missing ingredients %s",
       crafts * row.quantity, Sales(row.volume), row.listed and (" · " .. Sales(row.listed) .. " listed") or "", sale,
       Gold(budget.profit), ProfitPercent(row.roi), Gold(plan.buyCost)))
   else
@@ -1398,11 +1642,21 @@ local function Create(parent, footer, sectionTabs)
   end)
   frame.openProfession = Button("Open to scan", 120, 173, -61, function(self)
     ns.OpenMenu(self, frame.professionChoices, nil, function(id)
-      if not Call(C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill, id) then
-        ns.Print("Open this profession from your spellbook to scan its learned recipes.")
-      end
+      local ok, message=ns.RequestMarketProfessionScan(id)
+      if not ok then ns.Print(message) end
     end)
   end)
+  frame.openProfession:SetScript("OnEnter",function(self)
+    GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+    GameTooltip:SetText("Recipe profitability coverage")
+    for _, line in ipairs(ns.MarketRecipeCoverageLines(ns.MarketRecipeCoverage(frame.professions))) do
+      GameTooltip:AddLine(line,.8,.8,.8,true)
+    end
+    GameTooltip:AddLine("Click to choose a detected profession to open and refresh its scan.",1,.8,.3,true)
+    GameTooltip:Show()
+  end)
+  frame.openProfession:SetScript("OnLeave",function() GameTooltip:Hide() end)
+  frame.openProfession:SetScript("OnHide",function() GameTooltip:Hide() end)
   skillOnly = true
   frame.skill = Button("My skill: On", 96, 12, -34, function()
     skillOnly = not skillOnly
@@ -1550,6 +1804,17 @@ local function Create(parent, footer, sectionTabs)
     button:SetScript("OnClick", click)
     return button
   end
+  frame.personalSales=DetailButton("Personal sales",120,"BOTTOMLEFT",128,28,function()
+    local row=frame.selected
+    if row and type(ns.ShowPersonalSaleEvidence)=="function" then ns.ShowPersonalSaleEvidence(row.item,row) end
+  end)
+  frame.scenario=DetailButton("Profit scenario",120,"BOTTOMLEFT",0,28,function()
+    local row=frame.selected
+    if not row or not craftMode or not row.recipe then return end
+    local crafts=math.min(999,math.max(1,math.floor(tonumber(frame.crafts:GetText()) or 1)))
+    local plan=ns.CraftingMaterialPlan(activeSource.key,row,crafts,frame.professions)
+    ns.OpenMarketProfitScenario(row,crafts,plan)
+  end)
   frame.startTarget = DetailButton("Start route", 128, "TOPLEFT", 0, -181, function()
     if ns.GatheringRouteCommand("start", frame.selected.item, frame.selected.gatherProfession) then ns.UI:Hide() end
   end,"accent")
@@ -1590,6 +1855,7 @@ function ns.SetGatheringMarketVisible(visible, parent, footer, sectionTabs)
     return
   end
   if not frame then Create(parent, footer, sectionTabs) end
+  RestoreMarketFilters()
   if not activeSource then
     for _, source in ipairs(sources) do
       if Available(source.key) then activeSource = source; break end

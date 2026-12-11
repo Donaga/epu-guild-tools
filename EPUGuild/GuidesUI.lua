@@ -44,8 +44,14 @@ ns.CommunityRows=function(g,q,state,bar)
       out[#out+1]={key="guidechoice:"..key,title=choice.title,sub=choice.hint,right="Open",onClick=function() Open("guidechoice",key) end}
     end
   end
-  if #out==1 then
-    local hint=professions and q=="" and not s.savedOnly and "Learn a profession to see its guide here." or "Clear the search or turn off Saved to see your topics."
+  local noChoices=#out==1
+  local gaps=ns.GuideCoverage(p,professions)
+  for _,gap in ipairs(gaps) do
+    local key=gap.key
+    out[#out+1]={key="guide:coverage:"..key,title=gap.title,sub=gap.message,right="Why?",onClick=function() Open("guidecoverage",key) end}
+  end
+  if noChoices and (#gaps==0 or q~="" or s.savedOnly) then
+    local hint=(q~="" or s.savedOnly) and "Clear the search or turn off Saved to see your topics. Coverage messages describe your character before these filters." or "No guide topic fits your current character. Check coverage above or refresh your information in Options."
     out[#out+1]={key="guide:none",title=s.savedOnly and "No saved guides match" or "No matching guides",sub=hint}
   end
   return out
@@ -57,7 +63,15 @@ ns.CommunityFooter=function(kind)
 end
 local details=ns.FillCommunityDetails
 ns.FillCommunityDetails=function(kind,key,det)
-  if kind=="guidechoice" or kind=="guidesources" then
+  if kind=="guidecoverage" then
+    local gap
+    for _,item in ipairs(ns.GuideCoverage(nil,key=="professions")) do if item.key==key then gap=item; break end end
+    det:Reset(nil,nil,gap and gap.title or "Coverage changed","For this character")
+    det:Text(gap and gap.message or "This gap no longer applies. Return to the guide list for current recommendations.")
+    det:Text("Coverage is checked before search and Saved filters. Hidden or removed sources keep their private bookmarks and notes.",C.muted)
+    det:Buttons({{"Options",function() Open("guideoptions","options") end},
+      {"Find a guild helper",function() UI.state.activities.kind="helpers"; UI:CloseDetails(); UI:SetView("activities") end}})
+  elseif kind=="guidechoice" or kind=="guidesources" then
     local choice,p=ns.GuideChoice(key)
     if not choice then UI:CloseDetails(); UI:Refresh(); return true end
     local r=choice.recommended; local s=ns.GuideState()
@@ -77,6 +91,8 @@ ns.FillCommunityDetails=function(kind,key,det)
         det:Buttons({{"Choose playstyle",function() Open("guideoptions","options") end}})
       end
       det:Text("Start here",C.gold)
+      det:Text(ns.GuideReviewLabel(r),C.muted)
+      det:Text("Source status reflects editorial review, not live client validation. Review due means age, not proof the advice is wrong.",C.muted)
       if r.notice then det:Text(r.notice,C.gold) end
       det:Text(r.summary)
       det:Buttons({{"Copy guide link",function() ns.ShowGuideLink(r.id) end,accent=true}})
@@ -117,6 +133,8 @@ ns.FillCommunityDetails=function(kind,key,det)
       if not p.focus then det:Text("Choose a talent focus in Options for specialization-specific sources. Class-wide guides can contain several alternative paths.",C.muted) end
     end
     det:Text(ns.GuideReviewLabel(r),C.gold)
+    det:Text("Catalog coverage: level "..(r.minLevel or 1).."–"..(r.maxLevel or 60)..((r.spec or r.focus) and (" · "..(r.spec or r.focus)) or " · class-wide / profession reference"),C.muted)
+    det:Text("Source status reflects editorial review, not live client validation. Review due means age, not proof the advice is wrong.",C.muted)
     det:Text("Publisher update: "..(r.updated or "not stated").."\nEdition: WoW Forever"..(r.dataBuild and ("\nSource data snapshot: "..r.dataBuild) or ""),C.muted)
     if r.status=="beta" or r.status=="prelaunch" then det:Text("This source retains pre-launch assumptions. Compare live tooltips and current patch notes before following exact talent or material numbers.",C.gold) end
     det:Buttons({{"Read full guide",function() ns.ShowGuideLink(key) end,accent=true},

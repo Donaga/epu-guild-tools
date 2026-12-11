@@ -22,13 +22,25 @@ function ns.BankHistory(snapshot,items,holder)
 end
 function ns.BankCatalog()
   local catalog={}; local g=ns.G(); if not g then return catalog end
-  for holder,s in pairs(g.bank) do for id in pairs(ns.BankHistory(s,nil,holder)) do catalog[id]=true end end
+  -- This call owns its totals: no cache survives a stock, retirement, donation,
+  -- metadata, or guild change. Donation history is folded once below, rather
+  -- than rescanned for every holder. Physical counts still exclude retirees.
+  local held={}
+  for _,s in pairs(g.bank) do
+    for id in pairs(ns.BankHistory(s)) do catalog[id]=true end
+    if not s.retired then
+      for id,n in pairs(s.items or {}) do
+        local count=tonumber(n)
+        if count then held[id]=(held[id] or 0)+count end
+      end
+    end
+  end
   -- Donation records can predate the new persistent history field.
   for _,d in pairs(g.donations) do
     if (g.bank[d.to] or d.to==ns.GB_KEY) and ns.PositiveInt(d.item) and (tonumber(d.n) or 0)>0 then catalog[d.item]=true end
   end
   for id in pairs(catalog) do
-    if ns.BankCount(id)<=0 then
+    if (held[id] or 0)<=0 then
       local class=HistoricalItemClass(id)
       -- Keep the history for future restocking, but do not advertise sold-out
       -- gear. Unknown historical items wait for item metadata to load.
@@ -40,20 +52,40 @@ end
 function ns.CanBankRequest(id)
   return ns.PositiveInt(id) and ns.BankCatalog()[id]==true
 end
-function ns.BankRequestStock(id)
-  local held,asked=ns.BankCount(id),0
-  for _,r in pairs((ns.G() or {}).requests or {}) do
+local function RequestDemand()
+  local demand,unknown={},{}
+  for rid,r in pairs((ns.G() or {}).requests or {}) do
     if ns.IsActiveRequest(r) then
-      if not r.crafter and r.item==id then asked=asked+ns.Remaining(r)
-      elseif r.crafter and r.status=='approved' and r.mats=='bank' then
-        for _,m in ipairs(ns.MatsFor(r.key)) do if m.id==id then asked=asked+m.n*ns.Remaining(r) end end
+      if not r.crafter and r.item then demand[r.item]=(demand[r.item] or 0)+ns.Remaining(r)
+      elseif r.crafter and r.status=='approved' and r.mats=='bank' and ns.Remaining(r)>0 then
+        local plan=ns.CraftMaterialPlan(r)
+        if not plan.known then unknown[#unknown+1]={id=rid,key=r.key,reason=plan.reason}
+        else for _,m in ipairs(plan.materials) do demand[m.id]=(demand[m.id] or 0)+m.n end end
       end
     end
   end
-  return held,asked,math.max(0,held-asked)
+  return demand,unknown
+end
+local function ReadDemand(id,demand,unknown)
+  local held,asked=ns.BankCount(id),demand[id] or 0
+  return held,asked,#unknown>0 and 0 or math.max(0,held-asked),unknown
+end
+function ns.BankRequestStock(id)
+  -- Final decisions always recompute; no cross-refresh or persistent cache.
+  local demand,unknown=RequestDemand();return ReadDemand(id,demand,unknown)
+end
+function ns.BankRequestReader()
+  -- Explicit read-only snapshot for one synchronous many-item presentation.
+  -- Never captured by mail/withdraw/approval actions; those use the fresh API.
+  local demand,unknown=RequestDemand();local guild,character,g=ns.GuildKey(),ns.cdb,ns.G()
+  return function(id)
+    if guild~=ns.GuildKey() or character~=ns.cdb or g~=ns.G() then return ns.BankRequestStock(id) end
+    return ReadDemand(id,demand,unknown)
+  end
 end
 function ns.BankRequestAvailability(id)
-  local held,asked,free=ns.BankRequestStock(id)
+  local held,asked,free,unknown=ns.BankRequestStock(id)
+  if #unknown>0 then return held..' recorded in bank · available quantity UNKNOWN: approved craft output/material evidence is missing' end
   return held..' in bank · '..free..' available'..(asked>0 and (' · '..asked..' already requested') or '')..(held==0 and ' · Out of stock; requests wait for restock' or '')
 end
 function ns.RequestRestock(rid)
@@ -63,7 +95,9 @@ function ns.RequestRestock(rid)
   for id,v in pairs(g.requests) do
     if ns.IsActiveRequest(v) and not v.crafter and v.item==r.item then queue[#queue+1]={id=id,r=v}
     elseif v.crafter and v.status=='approved' and v.mats=='bank' then
-      for _,m in ipairs(ns.MatsFor(v.key)) do if m.id==r.item then pool=math.max(0,pool-m.n*ns.Remaining(v)) end end
+      local plan=ns.CraftMaterialPlan(v)
+      if not plan.known and ns.Remaining(v)>0 then return nil,plan.reason end
+      for _,m in ipairs(plan.materials) do if m.id==r.item then pool=math.max(0,pool-m.n) end end
     end
   end
   table.sort(queue,function(a,b)
@@ -223,6 +257,7 @@ function ns.BankSortPlan()
     if not s.retired then for id, n in pairs(type(s.items) == "table" and s.items or {}) do add(id, n, alt) end end
   end
   for id, n in pairs(ns.InboxItems and ns.InboxItems() or {}) do add(id, n, ns.me .. "'s mailbox") end
+  local readStock=ns.BankRequestReader()
   local users = SkillUpUsers()
   local uses = ns.ProfitableUses and ns.ProfitableUses() or {}
   local payout = (ns.FACTION_PAYOUT or 95) / 100
@@ -232,11 +267,11 @@ function ns.BankSortPlan()
     local ah, info = nil, {}
     if ns.ItemMarketValue then ah, info = ns.ItemMarketValue(id) end
     local unit = math.max(ah and math.floor(ah * payout) or 0, tonumber(vendor) or 0)
-    local _, asked = ns.BankRequestStock(id)
-    local surplus = math.max(0, count - Keep(g, id) - (asked or 0))
+    local _, asked, _, uncertainty = readStock(id)
+    local surplus = #uncertainty>0 and 0 or math.max(0, count - Keep(g, id) - (asked or 0))
     local base = {item = id, name = name or ns.ItemName(id, true), count = count, holders = holders[id], quality = quality,
       ah = ah, basis = info and info.basis, vendor = tonumber(vendor) or 0, unit = unit, surplus = surplus,
-      isRecipe = classID == RECIPE}
+      isRecipe = classID == RECIPE, availabilityUnknown = #uncertainty>0}
     local placed = false
     if classID == RECIPE and name then
       local prof, need = ns.RecipeRequirement(id)
@@ -297,7 +332,8 @@ function ns.BankSortMailLimit(item)
   local g = ns.G()
   if not g then return 0 end
   local have = ns.ItemCount(item)
-  local _, asked = ns.BankRequestStock(item)
+  local _, asked, _, uncertainty = ns.BankRequestStock(item)
+  if #uncertainty>0 then return 0,"Available surplus is unknown because an approved craft lacks paired output evidence." end
   return math.max(0, have - Keep(g, item) - (asked or 0))
 end
 
@@ -309,7 +345,8 @@ function ns.MailBankItem(target, item, qty)
   if have <= 0 then return ns.Print("This character isn't carrying " .. ns.ItemName(item, true) .. ". Log in on whoever holds it and take it out of the bank first.") end
   if not ns.MailboxOpen() then return ns.Print("Open a mailbox first, then click Mail again.") end
   if not ns.MailIsEmpty() then return end
-  local available = ns.BankSortMailLimit(item)
+  local available,why = ns.BankSortMailLimit(item)
+  if why then return ns.Print(why.." The current mail draft was not changed.") end
   if qty > available then
     return ns.Print("Only " .. available .. " available from your bags after keeping needs and open requests. Choose a smaller quantity; use the request's mail helper to fulfill a reserved request.")
   end
@@ -374,12 +411,12 @@ end
 function ns.StvPlan()
   local g = ns.G()
   local finished = Done(ns.STV_FINAL_QUEST)
-  local plan = { chapters = {}, finished = finished, target = ns.STV_TARGET, targetsSet = g ~= nil }
+  local plan = { chapters = {}, finished = finished, target = ns.STV_TARGET, targetsSet = g ~= nil };local readStock=ns.BankRequestReader()
   for _, ch in ipairs(ns.STV_CHAPTERS) do
     local c = { name = ch.name, quest = ch.quest, done = finished or Done(ch.quest), pages = {}, sets = math.huge, short = {} }
     for _, n in ipairs(ch.pages) do
       local id = ns.StvPageItem(n)
-      local held, asked, free = ns.BankRequestStock(id)
+      local held, asked, free, uncertainty = readStock(id)
       local holders = {}
       for alt, s in pairs(g and g.bank or {}) do
         local k = not s.retired and type(s.items) == "table" and tonumber(s.items[id] or s.items[tostring(id)])
@@ -390,11 +427,11 @@ function ns.StvPlan()
       local need = g and g.needs and g.needs.list and g.needs.list[id]
       need = type(need) == "table" and tonumber(need.q) or tonumber(need)
       if need ~= ns.STV_TARGET then plan.targetsSet = false end
-      local p = { page = n, item = id, held = held, asked = asked, free = free, holders = holders, mine = mine,
+      local p = { page = n, item = id, held = held, asked = asked, free = free, availabilityUnknown = #uncertainty>0, holders = holders, mine = mine,
         missing = not c.done and mine == 0, target = need }
       c.pages[#c.pages + 1] = p
       c.sets = math.min(c.sets, free)
-      if free == 0 then c.short[#c.short + 1] = n end
+      if #uncertainty>0 then c.availabilityUnknown=true elseif free == 0 then c.short[#c.short + 1] = n end
     end
     c.sets = c.sets == math.huge and 0 or c.sets
     plan.chapters[#plan.chapters + 1] = c
@@ -432,7 +469,7 @@ function ns.RequestStvPages(pages, chapter)
   end
   if #skipped > 0 then
     ns.Print("Not requested: page" .. (#skipped > 1 and "s " or " ") .. table.concat(skipped, ", ")
-      .. " (none free in the bank, or you hit the guild's open-request limit).")
+      .. " (none verified free, craft supply is unknown, or you hit the guild's open-request limit).")
   end
   return made
 end

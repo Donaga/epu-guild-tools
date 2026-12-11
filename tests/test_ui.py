@@ -363,6 +363,7 @@ tick_until(lambda: F.ev('#__ns.RecipeIndex()') == 2 and F.ev('__ns.IsDesignated(
 check("late joiner gets recipes and guild crafters", F.ev('#__ns.RecipeIndex()') == 2 and F.ev('__ns.IsDesignated("Tyler Baker", "Tailoring")') == True)
 
 # ===================== 0.7.0 crafting features =====================
+for c in clients.values(): c.ex("GetBuildInfo=function() return '1.60.1','60001','synthetic',16001 end;WOW_PROJECT_ID=1;GetTradeSkillNumMade=function() return 1,1 end")
 # Tyler rescans: Linen Bag is orange for him, the bolt is gray; reagents come along.
 B.ex('__TS = { { "Cloth", "header" }, { "Bolt of Linen Cloth", "trivial", 2996 }, { "Linen Bag", "optimal", 30001 }, { "BoP Robe", "easy", 30002 } }')
 B.ex('__TSR = { [2] = { {2589, 2} }, [3] = { {2996, 3}, {2589, 1} } }')
@@ -546,7 +547,7 @@ check("Sync list shows a short status and neutral version without a known releas
       A.ev("""(function()
         local r=__ns.UI.rows[1]
         return r.icon:IsShown() and r.data.pill=="sync_ok" and not r.data.sub:find("signups",1,true)
-          and r.data.rightColor==__ns.InterfaceColors.muted
+          and __ns.Canonical(r.data.rightColor)==__ns.Canonical(__ns.InterfaceColors.muted)
       end)()"""))
 check("Sync uses the reported member's class icon and keeps their online dot",
       A.ev("""(function()
@@ -569,7 +570,7 @@ __ns.SeenSync("Tyler Baker",{asked=__ns.Now()})
 __ns.UI:Refresh()
 """)
 check("Sync marks a recent request and compares versions against a published release",
-      A.ev('__ns.UI.rows[1].data.pill=="sync_wait" and __ns.UI.rows[1].data.rightColor==__ns.InterfaceColors.red'))
+      A.ev('__ns.UI.rows[1].data.pill=="sync_wait" and __ns.Canonical(__ns.UI.rows[1].data.rightColor)==__ns.Canonical(__ns.InterfaceColors.red)'))
 A.ex("""local u=__ns.UI
 u:CloseDetails(); u.search:SetText("")
 u.bars.sync.status:Click()
@@ -580,7 +581,7 @@ check("Sync status menu filters to members with older versions",
         local ns, tyler=__ns,false
         for _,r in ipairs(ns.UI.rows) do
           if r:IsShown() then
-            if r.data.rightColor~=ns.InterfaceColors.red then return false end
+            if ns.Canonical(r.data.rightColor)~=ns.Canonical(ns.InterfaceColors.red) then return false end
             if r.data.name=="Tyler Baker" then tyler=true end
           end
         end

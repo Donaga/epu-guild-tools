@@ -47,6 +47,54 @@ local function ValidPlaces(r)
   end
   return true
 end
+-- Injective poll identity: no hash, truncation, chosen time or finalizer clock.
+-- EP: is reserved; normal SaveGuildEvent creates E: identifiers.
+function ns.PollActivityIdentity(poll,owner)
+  if type(poll)~='string' or not Text(owner,80,true) or #poll>179 then return end
+  local prefix=owner.."\031P:"
+  if poll:sub(1,#prefix)~=prefix then return end
+  local stamp,nonce,serial=poll:sub(#prefix+1):match('^(%d+):(%d+):(%d+)$')
+  local a,b,c=tonumber(stamp),tonumber(nonce),tonumber(serial)
+  if not a or not ns.StampOK(a) or not Int(b,100000,999999) or not Int(c,1,1000000)
+    or stamp~=tostring(a) or nonce~=tostring(b) or serial~=tostring(c) then return end
+  return owner.."\031EP:"..stamp..":"..nonce..":"..serial,a
+end
+local function ParsePollOrigin(id,owner,origin)
+  if type(origin)~='table' or origin.schema~=1 or ns.Member(owner)~=owner then return end
+  local key,created=ns.PollActivityIdentity(origin.poll,owner)
+  if key~=id or created~=origin.created or not Int(origin.created,1,ns.Now()+300)
+    or not Int(origin.approvedAt,origin.created,ns.Now()+300) or not Int(origin.generation,1,999999)
+    or origin.revision~=origin.generation+1 or not Text(origin.title,80,true)
+    or origin.title:find('[%c|]') or not Int(origin.minutes,15,480) or not Int(origin.capacity,2,40)
+    or type(origin.proposed)~='table' or #origin.proposed<2 or #origin.proposed>5 or Count(origin.proposed)~=#origin.proposed then return end
+  local proposed,found={},false
+  for i,instant in ipairs(origin.proposed) do
+    if not Int(instant,origin.created+60,origin.created+28*DAY) or i>1 and instant<=origin.proposed[i-1] then return end
+    proposed[i]=instant; if instant==origin.starts then found=true end
+  end
+  if not found or not Int(origin.starts,origin.approvedAt+60,origin.created+28*DAY) then return end
+  return {schema=1,poll=origin.poll,created=origin.created,approvedAt=origin.approvedAt,revision=origin.revision,
+    generation=origin.generation,title=origin.title,starts=origin.starts,minutes=origin.minutes,capacity=origin.capacity,proposed=proposed}
+end
+local function PollOrigin(id,owner,origin)
+  local ok,result=pcall(ParsePollOrigin,id,owner,origin); if ok then return result end
+end
+local function SamePollOrigin(a,b)
+  if a==nil or b==nil then return a==b end
+  if type(a)~='table' or type(b)~='table' or type(a.proposed)~='table' or type(b.proposed)~='table' then return false end
+  for _,key in ipairs({'schema','poll','created','approvedAt','revision','generation','title','starts','minutes','capacity'}) do
+    if a[key]~=b[key] then return false end
+  end
+  if #a.proposed~=#b.proposed then return false end
+  for i,v in ipairs(a.proposed) do if v~=b.proposed[i] then return false end end
+  return true
+end
+local function ValidPollEvent(id,r)
+  local reserved=id:sub(1,#r.who+4)==r.who.."\031EP:"
+  if not reserved then return r.pollOrigin==nil end
+  local origin=PollOrigin(id,r.who,r.pollOrigin)
+  return origin and r.created==origin.approvedAt
+end
 local function ValidEvent(id,r)
   return Revision(r) and Text(r.who,80,true) and Text(r.by,80,true)
     and #id<=180 and id:sub(1,#r.who+1)==r.who.."\031" and Text(r.title,80,true) and Text(r.note,500) and Text(r.zone,80)
@@ -57,7 +105,7 @@ local function ValidEvent(id,r)
     and (r.dungeon==nil or (r.kind=="dungeon" and Text(r.dungeon,80,true)))
     and (r.minLevel==nil or Int(r.minLevel,1,100))
     and (r.maxLevel==nil or Int(r.maxLevel,r.minLevel or 1,100))
-    and ValidPlaces(r)
+    and ValidPlaces(r) and ValidPollEvent(id,r)
 end
 local function ValidResponse(id,r)
   return Revision(r) and Text(r.event,180,true) and Text(r.who,80,true) and ns.Member(r.who)
@@ -93,6 +141,7 @@ function ns.SaveGuildEvent(opts,id)
   local r={who=ns.me,by=ns.me,title=Clean(opts.title,80),note=Clean(opts.note,500),zone=Clean(opts.zone,80),
     starts=starts,ends=starts+minutes*60,slots=tonumber(opts.slots) or 5,status="scheduled",created=cur and cur.created or ns.Now(),t=cur and cur.t or ns.Now(),
     kind=opts.kind or (cur and cur.kind) or "other",minLevel=tonumber(opts.minLevel) or (cur and cur.minLevel) or 1,maxLevel=tonumber(opts.maxLevel) or (cur and cur.maxLevel) or 60}
+  if cur and cur.pollOrigin then r.pollOrigin=PollOrigin(id,cur.who,cur.pollOrigin) end
   if r.kind == 'dungeon' then r.dungeon = opts.dungeon end
   if r.kind=="dungeon" and opts.places~=false and (opts.places or cur and cur.places) then
     r.places=opts.places or cur.places
@@ -119,6 +168,52 @@ function ns.SaveGuildEvent(opts,id)
   ns.FollowUpdates("event",id,true)
   if not cur then ns.RespondGuildEvent(id,"going",r.kind=="dungeon" and (((ns.ProfileOf(ns.me) or {}).roles or "d"):match("[thd]") or "d") or "g","") end
   return id
+end
+-- Read approval from the poll store, not caller-supplied event options.
+local function CurrentPollOrigin(poll,expected)
+  local approval=ns.ActivityPollApproval and ns.ActivityPollApproval(poll,expected)
+  if not approval then return nil,nil,'Poll approval changed, is missing or conflicted.' end
+  local id=ns.PollActivityIdentity(poll,approval.owner)
+  local origin=id and PollOrigin(id,approval.owner,approval)
+  if not origin then return nil,nil,'Invalid owned poll identity or approval evidence.' end
+  return origin,id,nil,approval.owner
+end
+function ns.ActivityPollFinalizationStatus(poll,expected)
+  local origin,id,reason,owner=CurrentPollOrigin(poll,expected)
+  if not origin then return {state='blocked',reason=reason} end
+  local g=ns.CasualStore(); local cur=g and g.guildEvents[id]
+  if not cur then return {state='pending',event=id} end
+  if cur.who~=owner or cur.created~=origin.approvedAt or not SamePollOrigin(cur.pollOrigin,origin) then
+    return {state='blocked',event=id,reason='Canonical activity exists with conflicting creation evidence.'}
+  end
+  return {state='recorded',event=id,status=cur.status}
+end
+function ns.CreateGuildEventFromPoll(poll,expected)
+  local origin,id,reason,owner=CurrentPollOrigin(poll,expected)
+  if not origin then return nil,reason end
+  if owner~=ns.me or ns.Member(owner)~=owner then return nil,'Only the poll organizer can create its activity.' end
+  local g=ns.CasualStore(); if not g then return nil,'Guild membership is required.' end
+  local cur=g.guildEvents[id]
+  if cur then
+    if cur.who~=owner or cur.created~=origin.approvedAt or not SamePollOrigin(cur.pollOrigin,origin) then
+      return nil,'Canonical activity exists with conflicting creation evidence; nothing was overwritten.'
+    end
+    return id,'Existing activity retained, including any later edits or cancellation.'
+  end
+  if not Int(origin.starts,ns.Now()+60,ns.Now()+28*DAY) then return nil,'Choose a future start within 28 days.' end
+  local upcoming=0
+  for _,event in pairs(g.guildEvents) do if event.who==owner and event.status=='scheduled' and event.ends>ns.Now() then upcoming=upcoming+1 end end
+  if upcoming>=10 or Count(g.guildEvents)>=500 then return nil,'Close an existing event first; you can have ten upcoming events.' end
+  local event={who=owner,by=owner,title=origin.title,note='',zone='',starts=origin.starts,ends=origin.starts+origin.minutes*60,
+    slots=origin.capacity,status='scheduled',created=origin.approvedAt,t=ns.Now(),kind='other',minLevel=1,maxLevel=60,pollOrigin=origin}
+  if not ValidEvent(id,event) then return nil,'Activity failed event validation.' end
+  -- One assignment is the local commit. There is no second poll-to-event map
+  -- whose loss can generate a different event ID on retry/reload.
+  g.guildEvents[id]=event
+  Publish('guildEvents',id,event)
+  -- No automatic organizer RSVP, chat, native calendar or external API call.
+  if ns.RefreshActivityPolls then ns.RefreshActivityPolls() end
+  return id,'Activity recorded locally; guild delivery is not confirmed.'
 end
 function ns.RepeatGuildEventWeekly(id, occurrences)
   local g=ns.CasualStore(); local event=g and g.guildEvents[id]
@@ -158,6 +253,55 @@ function ns.EventPlaceStatus(event,reply)
     local place=event.confirmed and event.confirmed[reply.who]
     return place and place.role==reply.role and place.at==reply.t and "Confirmed" or "Waitlist"
   end
+end
+
+-- EPU-only queue evidence. Native attendee snapshots remain a separate,
+-- expiring authority and are never silently converted to confirmed places.
+function ns.EventWaitlistEvidence(id)
+  local event=(ns.CasualStore() or {}).guildEvents
+  event=event and event[id]
+  if not event or not event.places then return {} end
+  local replies=ns.AddonEventResponses(id)
+  table.sort(replies,function(a,b)
+    local at=type(a.t)=="number" and a.t or math.huge
+    local bt=type(b.t)=="number" and b.t or math.huge
+    if at~=bt then return at<bt end
+    return a.who<b.who
+  end)
+  local used={t=0,h=0,d=0};local positions={t=0,h=0,d=0};local queue=0;local out={}
+  for _,reply in ipairs(replies) do
+    if ns.EventPlaceStatus(event,reply)=="Confirmed" and used[reply.role] then used[reply.role]=used[reply.role]+1 end
+  end
+  for _,reply in ipairs(replies) do
+    local place=event.confirmed and event.confirmed[reply.who]
+    local status=ns.EventPlaceStatus(event,reply)
+    local row={who=reply.who,role=reply.role,state=reply.state,status=status or reply.state,
+      source=reply.via=="discord" and "Discord imported" or "In game",responseAt=reply.t,
+      queueBasis="Current EPU response time, then character name; updates may move the queue.",
+      roleCapacity=event.places[reply.role],roleConfirmed=used[reply.role],
+      openRoleSlots=event.places[reply.role] and math.max(0,event.places[reply.role]-(used[reply.role] or 0)),
+      nativeBasis="EPU places only; fresh WoW responses are shown separately."}
+    if status=="Confirmed" then row.reason="Organiser confirmed this exact response and role."
+    elseif reply.state~="going" then row.reason="Not Going; no active confirmed place."
+    elseif event.places[reply.role]==nil or event.places[reply.role]==0 then
+      row.reason="No "..(ns.EVENT_ROLES[reply.role] or reply.role).." slots are configured; choose another role or ask the organiser to adjust the group."
+    elseif place and place.role~=reply.role then
+      row.reason="Role changed from "..(ns.EVENT_ROLES[place.role] or place.role).."; previous confirmation released. Organiser must confirm the new role."
+    elseif place and place.at~=reply.t then
+      row.reason="Response changed since confirmation; organiser must reconfirm."
+    else row.reason="Awaiting organiser confirmation; an open slot does not automatically confirm you." end
+    if status=="Waitlist" then
+      queue=queue+1;positions[reply.role]=(positions[reply.role] or 0)+1
+      row.position=queue;row.rolePosition=positions[reply.role]
+    end
+    out[#out+1]=row
+  end
+  return out
+end
+function ns.EventWaitlistText(row)
+  local label=row.status
+  if row.position then label="Waitlist #"..row.position.." ("..(ns.EVENT_ROLES[row.role] or row.role).." #"..row.rolePosition..")." end
+  return label.." "..row.reason
 end
 
 function ns.ConfirmEventPlace(id,who,confirm)
@@ -231,7 +375,7 @@ end
 function ns.MergeCommunity(sender,b,trusted)
   local g=ns.CasualStore(); if not g then return false end
   local changed=false
-  local definitions={guildEvents={valid=ValidEvent,cap=500,keys={"who","by","title","note","zone","starts","ends","slots","status","created","t","kind","minLevel","maxLevel","dungeon","places","confirmed"}},
+  local definitions={guildEvents={valid=ValidEvent,cap=500,keys={"who","by","title","note","zone","starts","ends","slots","status","created","t","kind","minLevel","maxLevel","dungeon","places","confirmed","pollOrigin"}},
     eventResponses={valid=ValidResponse,cap=5000,keys={"who","event","state","role","note","t","via","bridgeBy","sourceID","sourceRevision"}},
     runRequests={valid=function(id,r) return ns.ValidRunRequest(id,r) end,cap=300,keys={"who","t","created","dungeon","purpose","note","role","windows","status","event","by"}},
     runInterest={valid=function(id,r) return ns.ValidRunInterest(id,r) end,cap=3000,keys={"who","t","request","state","role","windows","note"}}}
@@ -246,11 +390,16 @@ function ns.MergeCommunity(sender,b,trusted)
           local allowed=true
           if cur and f=="guildEvents" then
             allowed=r.who==cur.who and r.created==cur.created and (cur.status~="cancelled" or r.status=="cancelled")
+            if not SamePollOrigin(cur.pollOrigin,r.pollOrigin) then
+              allowed=false
+              if cur.pollOrigin and ns.FlagActivityPollConflict then ns.FlagActivityPollConflict(cur.pollOrigin.poll) end
+            end
           elseif cur and f=="runRequests" then
             allowed=r.who==cur.who and r.created==cur.created
           end
           if allowed and (cur or size<d.cap) and ns.Newer(r,cur,"t") then
             local copy={} for _,k in ipairs(d.keys) do copy[k]=r[k] end
+            if f=='guildEvents' and r.pollOrigin then copy.pollOrigin=PollOrigin(id,r.who,r.pollOrigin) end
             g[f][id]=copy; if not cur then size=size+1 end; changed=true
           end
         end
@@ -265,15 +414,6 @@ function ns.MergeCommunity(sender,b,trusted)
   return changed
 end
 
--- Local wall-clock input is round-tripped to reject invalid dates and DST gaps.
-function ns.ParseEventLocal(value)
-  local y,m,d,h,min=tostring(value or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$")
-  if not y then return end
-  y,m,d,h,min=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(min)
-  if not Int(y,2000,2100) or not Int(m,1,12) or not Int(d,1,31) or not Int(h,0,23) or not Int(min,0,59) then return end
-  local ok,epoch=pcall(time,{year=y,month=m,day=d,hour=h,min=min,sec=0})
-  if ok and epoch and date("%Y-%m-%d %H:%M",epoch)==value then return epoch end
-end
 -- Convert calendar wall fields to an epoch-like number without the PC timezone.
 local function Civil(c)
   local y,m,d=c.year,c.month,c.monthDay
@@ -283,6 +423,56 @@ local function Civil(c)
   local doy=math.floor((153*(m+(m>2 and -3 or 9))+2)/5)+d-1
   local days=era*146097+yo*365+math.floor(yo/4)-math.floor(yo/100)+doy-719468
   return days*DAY+c.hour*3600+c.minute*60
+end
+-- Resolve local wall clocks against the computer timezone without silently
+-- choosing one occurrence of a repeated autumn clock time. Nearby offsets are
+-- observed from the host; no realm or named-zone/DST rule is invented here.
+function ns.EventLocalChoices(value)
+  local y,m,d,h,min=tostring(value or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$")
+  if not y then return "invalid",{} end
+  y,m,d,h,min=tonumber(y),tonumber(m),tonumber(d),tonumber(h),tonumber(min)
+  local wall=Civil({year=y,month=m,monthDay=d,hour=h,minute=min})
+  if not wall then return "invalid",{} end
+  local ok,base=pcall(time,{year=y,month=m,day=d,hour=h,min=min,sec=0})
+  if not ok or type(base)~="number" then return "invalid",{} end
+  local offsets,seen,candidates={},{},{}
+  -- Two days cover transitions near this wall time; six-month probes also
+  -- discover the other seasonal offset when the host normalises a gap.
+  for _,delta in ipairs({0,-2*DAY,2*DAY,-180*DAY,180*DAY}) do
+    local good,fields=pcall(date,"*t",base+delta)
+    if good and type(fields)=="table" then
+      local localWall=Civil({year=fields.year,month=fields.month,monthDay=fields.day,hour=fields.hour,minute=fields.min})
+      if localWall then
+        local offset=localWall-(base+delta-(fields.sec or 0))
+        if math.abs(offset)<=14*3600 then offsets[offset]=true end
+      end
+    end
+  end
+  for offset in pairs(offsets) do
+    local candidate=wall-offset
+    local good,text=pcall(date,"%Y-%m-%d %H:%M",candidate)
+    if good and text==value and not seen[candidate] then
+      seen[candidate]=true; candidates[#candidates+1]=candidate
+    end
+  end
+  table.sort(candidates)
+  if #candidates==0 then
+    -- Impossible calendar dates also fail this round trip. A matching wall
+    -- date with a normalised different clock is a local DST gap.
+    local good,day=pcall(date,"%Y-%m-%d",base)
+    local requested=string.format("%04d-%02d-%02d",y,m,d)
+    return good and day==requested and "gap" or "invalid",candidates
+  end
+  return #candidates>1 and "ambiguous" or "unique",candidates
+end
+function ns.ParseEventLocal(value,occurrence)
+  local status,choices=ns.EventLocalChoices(value)
+  if status=="unique" then return choices[1] end
+  if status=="ambiguous" then
+    if occurrence=="earlier" then return choices[1] end
+    if occurrence=="later" then return choices[#choices] end
+  end
+  return nil
 end
 function ns.ServerClockOffset()
   if not C_DateAndTime or not C_DateAndTime.GetCurrentCalendarTime then return end
@@ -297,6 +487,19 @@ function ns.EventTimes(epoch)
   local localTime=date("%Y-%m-%d %H:%M",epoch)
   local offset=ns.ServerClockOffset()
   return localTime,offset and date("!%Y-%m-%d %H:%M",epoch+offset) or "Unavailable"
+end
+
+-- Preview is derived from the stored instant for this viewer. The realm offset
+-- is explicitly an observation from now, not a claim about future realm DST.
+function ns.EventTimePreview(epoch)
+  if type(epoch)~="number" or epoch~=epoch or epoch==math.huge or epoch==-math.huge then return end
+  local good,localTime=pcall(date,"%Y-%m-%d %H:%M",epoch)
+  local utcOK,utc=pcall(date,"!%Y-%m-%d %H:%M",epoch)
+  if not good or not utcOK then return end
+  local offset=ns.ServerClockOffset()
+  local server=offset and date("!%Y-%m-%d %H:%M",epoch+offset) or "Unavailable"
+  return {instant=epoch,viewerLocal=localTime,utc=utc.." UTC",server=server,
+    serverBasis="Current realm offset; future DST may differ",serverOffset=offset}
 end
 
 function ns.CatchupEntries()

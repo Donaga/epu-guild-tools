@@ -1,8 +1,12 @@
 # EPU Discord companion
 
+For a role-based starting point and current artifact names, see the [install/support guide](https://github.com/Donaga/epu-guild-tools/blob/fix/gold-chart-labels/docs/install-and-support.md). Published stable is **0.43.3** as checked 2026-12-10; the **0.47.1 roadmap build remains an unreleased candidate**. Keep its source validation separate from a live bot/volunteer rollout.
+
+`start.bat` in a clean Git clone on `main` enables the existing supervised stable-release updater. A ZIP/Python launch does not gain that behavior. The optional **EPU Discord bot** task starts at Windows **user logon**, not before sign-in as a service; do not create a second bot/token for volunteers. Details remain under [Updates and starting at logon](#updates-and-starting-at-logon).
+
 ## Daily guild needs post
 
-Once a day the bot can post a short **Guild needs** list: the materials guildmates are collecting with EPU's [needed mats](../docs/needed-mats.md), most-wanted first, grouped by profession, with who needs each one and how many. For example, under *Tailoring*: **Linen Cloth** x30: Tyler Baker (20), Pip Baker (10). It's off until you turn it on:
+Once a day the bot can post a short **Guild needs** list: the materials guildmates are collecting with EPU's [needed mats](https://github.com/Donaga/epu-guild-tools/blob/main/docs/needed-mats.md), most-wanted first, grouped by profession, with who needs each one and how many. For example, under *Tailoring*: **Linen Cloth** x30: Tyler Baker (20), Pip Baker (10). It's off until you turn it on:
 
 - `"guild_needs_post": true` turns it on (default `false`).
 - `"guild_needs_channel_id"`: where it goes. Blank means the milestones channel (`feed_channel_id`, which itself falls back to the request channel).
@@ -45,7 +49,7 @@ The bot reads the last day of the Discord channel linked to guild chat in game (
 
 ## Shared-folder volunteers and guild invitations (0.18)
 
-See [guild invite setup](../docs/guild-invites.md) and [helper instructions](../sync-helper/README.md). Set `invite_requests_channel_id` and keep `sync_helpers` credentials in the private config. Each helper can have OneDrive and/or Google Drive folder locations; volunteers run the standalone Windows helper, not another copy of this bot. Privileged actions remain on the officer bridge, except on helpers marked `"officer": true`: then any officer running the helper carries Discord approvals and announcements while you're away (see [officer helpers](../docs/guild-invites.md#officer-helpers-any-officers-pc-can-carry-discord)).
+See [guild invite setup](https://github.com/Donaga/epu-guild-tools/blob/main/docs/guild-invites.md) and [helper instructions](https://github.com/Donaga/epu-guild-tools/blob/main/sync-helper/README.md). Set `invite_requests_channel_id` and keep `sync_helpers` credentials in the private config. Each helper can have OneDrive and/or Google Drive folder locations; volunteers run the standalone Windows helper, not another copy of this bot. Privileged actions remain on the officer bridge, except on helpers marked `"officer": true`: then any officer running the helper carries Discord approvals and announcements while you're away (see [officer helpers](https://github.com/Donaga/epu-guild-tools/blob/main/docs/guild-invites.md#officer-helpers-any-officers-pc-can-carry-discord)).
 
 ## 0.10 identity and recovery changes
 
@@ -206,3 +210,7 @@ If the new requirements won't install or the new code won't load, it puts `main`
 - `Install-Autostart.ps1`: starts the bot at logon (run once)
 - `epu_core.py`: reads and writes the addon's files (no Discord code)
 - `state.json`: created automatically; holds linked characters, which Discord message belongs to which request, and queued Discord actions. Back it up if you move PCs.
+
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.47.1 chart patch candidate in this checkout is not published and is not part of that pilot.
+
+The 0.47.0 pilot is already published; this checkout contains the separate unreleased 0.47.1 chart patch candidate.

@@ -1,0 +1,11 @@
+# Independent E11 boundary review
+
+Reviewed `fix/pilot-live-gate-profile` at `9fb255efe7467d1b72d6d88c0d75593bba13e708`, without workflow dispatch, network mutation, private files or executable launch. Source/asset/profile/promotion paths were inspected read-only; the E11 owner retains those files.
+
+One reproducible malformed-input gap was found in the helper release selector: missing/null draft or prerelease flags were treated as published stable. Official-shaped asset metadata could therefore become eligible without the prerelease manifest path when release status was unknown. Normal GitHub responses provide boolean flags; this is **API-shape fail-closed hardening, not evidence of an actual GitHub release, TLS or authorization bypass**.
+
+The focused fix accepts only `draft is False` and an actual boolean `prerelease`. Stable default still rejects true prereleases; explicit pilot still requires its manifest. Legacy valid stable responses remain eligible without pilot-only IDs. Missing/null/numeric/string/container flags stop the actual check before download, staging or health execution. Only `sync-helper/app_update.py` changes at runtime; no profile, workflow, helper GUI, shared bridge, automatic opt-in or new release behavior is introduced.
+
+The reviewed promotion path binds reviewed profile hash/required scope, source commit/tag, release ID, exact asset IDs/names/sizes/digests, manifest digest and evidence record; it rechecks retained bytes and identities before metadata promotion. Foundation-only or reduced/unknown profiles fail closed. Stable preference remains default; GUI prevents changing channels mid-check and clears its pending candidate when consent changes. No additional concrete asset/source/profile/gate-binding bypass was established in this review. Human live evidence truth, protected environment configuration and real provider/client execution remain external acceptance requirements, not inferred PASS.
+
+Tests use inert in-memory metadata, disposable directories and injected fetch/health doubles. No URLs are fetched and no binaries are executed. Existing pilot selection/opt-in/update/rollback regressions are retained. Exact final check results belong in the focused draft PR. Live helper install, actual GitHub workflows, stable promotion and CurseForge publication remain NOT RUN.

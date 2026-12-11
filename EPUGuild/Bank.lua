@@ -318,19 +318,20 @@ end
 -- keep a copy as items are attached, in case Send clears them before we look
 ns.On("MAIL_SEND_INFO_UPDATE", function() attached = ReadAttachments() end)
 
+local materialDraft=false -- session intent only; never a receipt or shared field
 AfterCall("SendMail", function(to)
   local items = ReadAttachments()
   if #items == 0 then items = attached end
-  outgoing = (#items > 0) and { to = to, items = items, requestID=ns.mailRequestID, requestIDs=ns.mailRequestIDs } or nil
+  outgoing = (#items > 0) and { to = to, items = items, requestID=ns.mailRequestID, requestIDs=ns.mailRequestIDs,materialsOnly=materialDraft and not ns.mailRequestID and not ns.mailRequestIDs } or nil
 end)
 ns.On("MAIL_SEND_SUCCESS", function()
   local o = outgoing
-  outgoing, attached = nil, {}
-  if o then ns.AutoFillFor(o.to, o.items, o.requestIDs or o.requestID) end
+  outgoing, attached, materialDraft = nil, {}, false
+  if o and not o.materialsOnly then ns.AutoFillFor(o.to, o.items, o.requestIDs or o.requestID) end
   ns.mailRequestID,ns.mailRequestIDs = nil,nil
 end)
 ns.On("MAIL_FAILED", function() outgoing = nil end)
-ns.On("MAIL_CLOSED", function() outgoing, attached, ns.mailRequestID, ns.mailRequestIDs = nil, {}, nil,nil end)
+ns.On("MAIL_CLOSED", function() outgoing, attached, ns.mailRequestID, ns.mailRequestIDs,materialDraft = nil, {}, nil,nil,false end)
 
 local tradeSnap
 ns.On("TRADE_ACCEPT_UPDATE", function()
@@ -386,7 +387,7 @@ end
 
 local function StartMail(to, subject)
   if not ns.MailIsEmpty() then return false end
-  ns.mailRequestID,ns.mailRequestIDs=nil,nil
+  ns.mailRequestID,ns.mailRequestIDs=nil,nil;materialDraft=false
   if MailFrameTab2 and not SendMailFrame:IsShown() then MailFrameTab2:Click() end
   if SendMailNameEditBox then SendMailNameEditBox:SetText(to) end
   if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(subject) end
@@ -426,21 +427,45 @@ end
 
 -- Send a craft request's materials to the crafter: officers when the bank
 -- pays, or the requester when they said they'd send them.
-function ns.MailCraftMats(rid)
+local materialReviews=setmetatable({},{__mode="k"})
+local function MaterialActor(r)
+  return r and ns.IsActiveRequest(r) and ((r.who==ns.me and r.mats=="me") or (ns.IsBankTrusted(ns.me) and r.mats=="bank"))
+end
+local function MaterialFingerprint(r)
+  local fields={}
+  for _,key in ipairs({"who","crafter","key","item","spell","qty","delivered","status","mats","t","u","to"}) do fields[key]=r[key] end
+  fields.plan=ns.CraftMaterialPlan(r);return ns.Canonical(fields)
+end
+function ns.CraftMaterialReview(rid)
+  local r=(ns.G() or {}).requests and ns.G().requests[rid]
+  if not r or not r.crafter or not MaterialActor(r) then return nil end
+  local token={};materialReviews[token]={id=rid,who=ns.me,guild=ns.GuildKey(),character=ns.cdb,at=ns.Now(),fingerprint=MaterialFingerprint(r)}
+  return token
+end
+function ns.MailCraftMats(rid,expected)
   local g = ns.G()
   local r = g and g.requests[rid]
   if not r or not r.crafter then return end
-  local mine = r.who == ns.me
-  if not mine and not ns.IsBankTrusted(ns.me) then return ns.Print("Only the requester or an officer sends the materials.") end
+  if not ns.IsActiveRequest(r) then return ns.Print("This craft request is no longer active. No materials were attached.") end
+  if not MaterialActor(r) then return ns.Print("Only the current requester supplying their own materials, or a current bank manager for bank-funded materials, can prepare this mail.") end
+  if expected then
+    local review=materialReviews[expected]
+    if not review or review.id~=rid or review.who~=ns.me or review.guild~=ns.GuildKey() or review.character~=ns.cdb or ns.Now()<review.at or ns.Now()-review.at>180 or review.fingerprint~=MaterialFingerprint(r) then
+      return ns.Print("The request, supplier, crafter or recipe evidence changed. Refresh the material review before preparing mail.")
+    end
+  end
   if not ns.MailboxOpen() then return ns.Print("Open a mailbox first, then click Mail materials again.") end
-  local mats = ns.MatsFor(r.key)
-  if #mats == 0 then return ns.Print("The materials for this recipe haven't been shared yet. Ask " .. r.crafter .. " what they need.") end
+  local plan=ns.CraftMaterialPlan(r)
+  if not plan.known then return ns.Print("Exact materials unavailable: "..plan.reason.." Review requirements with "..r.crafter.."; rescan if missing/outdated, otherwise arrange inputs manually. The current draft was not changed.") end
+  local mats=plan.materials
   local remaining=ns.Remaining(r)
   if remaining<=0 then return ns.Print("This craft request has no remaining quantity.") end
-  if not StartMail(r.crafter, "Mats for " .. ns.RequestName(r, true) .. " x" .. remaining) then return end
+  if not StartMail(r.crafter, "Mats for " .. ns.RequestName(r, true) .. " x" .. remaining.." ("..plan.crafts.." crafts)") then return end
+  materialDraft=true;if expected then materialReviews[expected]=nil end
+  ns.Print("Observed yield "..plan.yield.." per craft; "..plan.crafts.." fresh crafts cover "..remaining.." remaining "..plan.unit.." ("..plan.extra.." extra output). "..plan.caution)
   local slotIndex, short = 1, {}
   for _, m in ipairs(mats) do
-    local want = m.n * remaining
+    local want = m.n
     local got
     got, slotIndex = ns.AttachExactMailItem(m.id, want, slotIndex)
     if got < want then short[#short + 1] = ns.ItemLink(m.id) .. " x" .. (want - got) end

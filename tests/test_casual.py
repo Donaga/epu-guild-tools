@@ -58,6 +58,7 @@ check('kit template reaches members',tick_until(lambda:B.ev('__ns.CasualStore().
 check('unknown recipients rejected',A.ev("__ns.LaunchStarterKit(kit,'Stranger',{[1]='Tyler Baker'})") is None)
 check('missing craft recipe fails before creating any requests',A.ev("__ns.LaunchStarterKit(kit,'Pip Baker',{[1]='Tyler Baker'})") is None)
 A.ex("__ns.G().recipes['Tyler Baker']={t=__now,profs={Tailoring={items={30001},rank=150}}}; __ns.G().mats['item:30001']={t=__now,r={2589,6}}; __ns.recipeIndex=nil")
+fixed_output_fixture(A,'Tyler Baker','Tailoring','item:30001',{2589:6})
 project=A.ev("__ns.LaunchStarterKit(kit,'Pip Baker',{[1]='Tyler Baker'})")
 put('project',project)
 check('mixed kit becomes one project with two real requests',project is not None and A.ev('#__ns.G().projects[project].tasks')==2)

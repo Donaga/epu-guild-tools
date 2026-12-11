@@ -2,6 +2,8 @@
 
 Prepared **2026-12-10**. Reviewed baseline: **0.43.3**, main commit `00a34c965bdc84e96671e377848f958903517415`.
 
+Implementation started with user authorization on **2026-12-10**. See [current build progress and validation state](build-progress-2026-12.md); the item descriptions below remain a plan, not a claim of shipped completion.
+
 ## Scope and recommendation
 
 **60 distinct items in five areas, 12 in each: 40 improvements to existing features and 20 additions.** Finish workflow reliability and explainability first, then add optional integrations. This document is a proposal; it does not authorize or claim implementation of the backlog.

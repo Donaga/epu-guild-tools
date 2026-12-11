@@ -2,25 +2,32 @@
 ## Title: EPU Guild Tools
 ## Notes: Guild bank wish list, item requests, donation log, crafter directory and recipe lookup for E Pluribus Unum.
 ## Author: Chris Baker
-## Version: 0.43.3
+## Version: 0.47.2
 ## SavedVariables: EPUGuildDB
 ## SavedVariablesPerCharacter: EPUGuildCharDB
-## OptionalDeps: AHledger, TradeSkillMaster, Auctionator, GatherMate2, EPUGuild_Inbox
+## OptionalDeps: AHledger, TradeSkillMaster, Auctionator, GatherMate2, Syndicator, WhatsTraining, Questie, Attune, EPUGuild_Inbox
 ## IconTexture: Interface\AddOns\EPUGuild\Media\logo
 
 Libs/Libraries.xml
 
 Core.lua
+FilterPreferences.lua
+OptionalAddons.lua
 WidgetPool.lua
 Comm.lua
 Data.lua
+ItemEvidence.lua
+RecipeReview.lua
+RecipeCoverage.lua
 Alts.lua
 Guild.lua
 Safety.lua
+CraftMaterials.lua
 Planning.lua
 Casual.lua
 CasualUI.lua
 Community.lua
+ActivityPolls.lua
 InviteRequests.lua
 InvitePresence.lua
 EventBridge.lua
@@ -44,11 +51,17 @@ LogWindows.lua
 InfoBars.lua
 WorldQoL.lua
 GoldTracker.lua
+XPHistory.lua
+XPHistoryUI.lua
 RestedXP.lua
 PersonalTrackers.lua
+PersonalInventory.lua
 SpellRanks.lua
+TrainingPlanner.lua
 GatheringMarket.lua
+MarketScenarios.lua
 GatheringSpots.lua
+GatheringSession.lua
 GatheringRoute.lua
 NeededMats.lua
 QuestMatching.lua
@@ -59,9 +72,11 @@ MemberMail.lua
 MailTools.lua
 GuildBank.lua
 BankCatalog.lua
+ImportOutcomes.lua
 Discord.lua
 Inbox.lua
 UI.lua
+ActivityPollsUI.lua
 NeededMatsUI.lua
 NeededMatsBank.lua
 BankGear.lua
@@ -72,3 +87,49 @@ EventBubble.lua
 GuildMap.lua
 LFGList.lua
 WorkflowTools.lua
+BankLedger.lua
+RestockTargets.lua
+RestockTargetsUI.lua
+EventPreparation.lua
+ProfileSettings.lua
+NoticeRoutingUI.lua
+Readability.lua
+TodayTasks.lua
+TodayTasksUI.lua
+EventReminders.lua
+EventReminderUI.lua
+ReloadAdvice.lua
+ReloadAdviceUI.lua
+Walkthroughs.lua
+WalkthroughsUI.lua
+MentorMatching.lua
+MentorMatchingUI.lua
+PersonalInventoryUI.lua
+SessionPlanner.lua
+SessionPlannerUI.lua
+DeliveryClaims.lua
+DeliveryClaimsUI.lua
+FulfillmentQueue.lua
+FulfillmentQueueUI.lua
+TrainingPlannerUI.lua
+RecipeWishlist.lua
+RecipeWishlistUI.lua
+PersonalSaleEvidence.lua
+ActivityReviewUI.lua
+GatheringRouteEligibility.lua
+RouteExchange.lua
+RouteExchangeUI.lua
+ReviewedRequests.lua
+KitBuilder.lua
+KitBuilderUI.lua
+SyncTimeline.lua
+SyncTimelineUI.lua
+SupplyContracts.lua
+SupplyContractsUI.lua
+
+QuestEvidence.lua
+AttuneProgress.lua
+QuestProgressUI.lua
+
+ReputationTracker.lua
+ReputationTrackerUI.lua

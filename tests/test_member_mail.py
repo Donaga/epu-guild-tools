@@ -60,7 +60,7 @@ check('retrying a failed draft retains its selected requests',I.ev('__ns.G().req
 J=setup();J.ex("MailFrame._shown=false; __ns.MailMemberRequests('Tyler Baker')")
 check('combined mail requires the mailbox',J.ev('__attached()')==0)
 K=setup();K.ex("__ns.UI:Show(); __ns.UI:OpenDetails('membermail','Tyler Baker')")
-check('combined draft preview renders without errors',(K.ev('__errors') or 0)==0 and K.ev('__ns.UI.details.title:GetText()')=='Fill mail for member')
+check('combined draft preview renders without errors',(K.ev('__errors') or 0)==0 and K.ev('__ns.UI.details.title:GetText()')=='Delivery preview')
 K.ex("__ns.UI:OpenDetails('fulfillment','all')")
 check('officer fulfillment groups approved work and lists pending review',
       K.ev("#__ns.BankFulfillmentQueue().ready==2 and #__ns.BankFulfillmentQueue().review==1")

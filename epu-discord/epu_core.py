@@ -14,6 +14,7 @@ import glob
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -338,8 +339,10 @@ def inbox_addon_toc(wow_path: str) -> str:
             "Inbox.lua\n")
 
 
-def inbox_drop_text(entries: list, chat: list | None = None) -> str:
+def inbox_drop_text(entries: list, chat: list | None = None, import_evidence: dict | None = None) -> str:
     drop = {"v": 1, "entries": entries}
+    if import_evidence is not None:
+        drop["importEvidence"] = import_evidence
     if chat is not None:
         drop["chat"] = chat
     return INBOX_DROP_HEADER + "EPUGuildInboxDrop = " + lua_value(drop) + "\n"
@@ -371,7 +374,7 @@ def read_legacy_inbox(wow_path: str) -> list:
     return [e for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)]
 
 
-def write_inbox_files(wow_path: str, entries: list, chat: list | None = None, seen_at: float = 0) -> str:
+def write_inbox_files(wow_path: str, entries: list, chat: list | None = None, seen_at: float = 0, import_evidence: dict | None = None) -> str:
     """Write the Discord inbox where the installed EPU reads it.
 
     An EPU that loads EPUGuild_Inbox gets it there. WoW only finds a new addon
@@ -390,7 +393,7 @@ def write_inbox_files(wow_path: str, entries: list, chat: list | None = None, se
     try:
         os.makedirs(folder, exist_ok=True)
         _write_text(toc, inbox_addon_toc(wow_path))
-        _write_text(inbox_drop_path(wow_path), inbox_drop_text(entries, chat))
+        _write_text(inbox_drop_path(wow_path), inbox_drop_text(entries, chat, import_evidence))
     except PermissionError:
         write_inbox(inbox_path(wow_path), entries, chat)
         return "denied"
@@ -438,6 +441,18 @@ def category_of(class_id: int | None, subclass_id: int | None = 0) -> str:
         return _TRADE.get(subclass_id, "Other Trade Goods")
     return {0: "Consumables", 5: "Reagents", 1: "Bags", 11: "Bags", 2: "Weapons & Armor", 4: "Weapons & Armor",
             9: "Recipes"}.get(class_id, "Other")
+
+
+def game_client_context(value):
+    """Allowlisted observed client/export context, never a server-build assertion."""
+    if not isinstance(value,dict) or set(value)-{'api','version','build','interface','project'} or value.get('api')!='GetBuildInfo': return None
+    def whole(v,maximum): return type(v) in (int,float) and 0<v<=maximum and math.isfinite(v) and v==int(v)
+    if any(not isinstance(value.get(k),str) or not 0<len(value[k])<=40 or any(ord(c)<32 for c in value[k]) for k in ('version','build')) or not whole(value.get('interface'),10000000): return None
+    out=dict(api='GetBuildInfo',version=value['version'],build=value['build'],interface=int(value['interface']))
+    if 'project' in value:
+        if not whole(value['project'],1000): return None
+        out['project']=int(value['project'])
+    return out
 
 
 def status_of(r: dict) -> str:
@@ -727,6 +742,110 @@ class GuildData:
         r = list(r.values()) if isinstance(r, dict) else list(r)
         return [(int(r[i]), int(r[i + 1])) for i in range(0, len(r) - 1, 2)]
 
+    def craft_output_evidence(self, key, crafter, now=None):
+        """Exact selected-character/profession proof; legacy mats/market are not proof."""
+        def unknown(reason): return dict(known=False, reason=reason)
+        def whole(value, maximum=1000000):
+            return type(value) in (int,float) and 0 < value <= maximum and math.isfinite(value) and value == int(value)
+        if not isinstance(key,str) or not 0 < len(key) <= 180 or not isinstance(crafter,str) or not 0<len(crafter)<=80 or crafter not in self.members:
+            return unknown('Choose a current guild crafter and recipe.')
+        if (self.g.get('unconf') or {}).get('recipes',{}).get(crafter):
+            return unknown('Recipe source is unconfirmed; wait for the crafter/officer sync.')
+        record=(self.g.get('recipes') or {}).get(crafter) or {}
+        if not isinstance(record,dict): return unknown('Recipe proof record is malformed.')
+        profs=record.get('profs') or {}
+        if not isinstance(profs,dict) or len(profs)>32: return unknown('Profession proof scope is unavailable.')
+        now=time.time() if now is None else now
+        result=None
+        contexts=self.db.get('recipeClientContexts') or {}
+        if not isinstance(contexts,dict): return unknown('Recipe source-client context is malformed.')
+        current_context=contexts[crafter] if crafter in contexts else self.db.get('gameClientContext')
+        current_context=game_client_context(current_context)
+        for profession,p in profs.items():
+            if not isinstance(p,dict): continue
+            if not isinstance(profession,str) or not 0<len(profession)<=80: return unknown('Profession proof identity is malformed.')
+            items=p.get('items') or {}; spells=p.get('spells') or {}
+            if not isinstance(items,(dict,list,tuple)) or not isinstance(spells,(dict,list,tuple)): return unknown('Recipe membership evidence is malformed.')
+            items=list(items.values()) if isinstance(items,dict) else items
+            spells=list(spells.values()) if isinstance(spells,dict) else spells
+            match=re.fullmatch(r'item:(\d+)',key)
+            has=(int(match[1]) in items) if match else key.startswith('spell:') and key[6:] in spells
+            if not has: continue
+            e=p.get('outputEvidence')
+            if not isinstance(e,dict) or type(e.get('version')) is not int or e['version']!=1 or e.get('who')!=crafter or e.get('profession')!=profession or e.get('guild')!=self.key or e.get('at')!=p.get('at') or not whole(e.get('at'),10**12) or e['at']>now+300:
+                return unknown('Matching character/profession/guild scan evidence is missing or outdated; ask this crafter to rescan.')
+            if current_context is None or game_client_context(e.get('client')) is None or game_client_context(e['client'])!=current_context:
+                return unknown('Observed client build/interface/project is missing or differs; rescan on the current client.')
+            entries=e.get('recipes'); proof=entries.get(key) if isinstance(entries,dict) and len(entries)<=512 else None
+            if not isinstance(proof,dict) or proof.get('key')!=key:
+                return unknown('Paired output evidence was not shared; ask the crafter to reopen this profession.')
+            if proof.get('source') not in ('trade','craft','modern'):
+                return unknown('Unknown recipe observation source.')
+            state=proof.get('state'); service=key.startswith('spell:'); quantity=proof.get('quantity')
+            if state not in ('fixed','service'):
+                label={'variable':'variable','ambiguous':'ambiguous','options':'optional ingredient choices','unknown':'unknown'}.get(state,'unknown') if isinstance(state,str) else 'unknown'
+                return unknown(f'Recipe output/ingredients are {label}; exact material quantities are unavailable.')
+            if not (whole(proof.get('recipeID'),100000000) or isinstance(proof.get('name'),str) and 0<len(proof['name'])<=160):
+                return unknown('Observed recipe identity is unavailable.')
+            if (state=='service')!=service or not whole(quantity,1000) or service and quantity!=1:
+                return unknown('Output units do not match the selected item/service recipe.')
+            materials=proof.get('reagents')
+            if not isinstance(materials,dict) or not 0<len(materials)<=32:
+                return unknown('The paired ingredient evidence is incomplete or malformed.')
+            normalized={}
+            for item,n in materials.items():
+                m=re.fullmatch(r'item:([1-9]\d*)',item) if isinstance(item,str) else None
+                if not m or not whole(int(m[1])) or not whole(n):
+                    return unknown('The paired ingredient evidence is malformed.')
+                normalized[int(m[1])]=int(n)
+            current=dict(known=True,quantity=int(quantity),reagents=normalized,unit='service applications' if service else 'output items',crafter=crafter,profession=profession,observedAt=e['at'],source=proof['source'])
+            if result and (result['quantity']!=current['quantity'] or result['reagents']!=current['reagents']):
+                return unknown('This crafter knows conflicting same-output recipes; exact material planning is unavailable.')
+            if result:
+                current['profession']=result['profession']+' / '+profession
+                current['observedAt']=min(current['observedAt'],result['observedAt'])
+            result=current
+        return result or unknown('This crafter has not shared the selected recipe.')
+
+    def craft_material_plan(self, request, now=None):
+        """Request quantities/deliveries are output items, never craft operations."""
+        r=request if isinstance(request,dict) else {}; key=r.get('key') or ''
+        output=re.fullmatch(r'item:(\d+)',key) if isinstance(key,str) else None
+        service=key[6:] if isinstance(key,str) and key.startswith('spell:') else None
+        if output and r.get('item')!=int(output[1]) or service and (r.get('item') is not None or r.get('spell')!=service) or not output and not service:
+            return dict(known=False,reason='Request output identity does not match its recipe key.',materials=[])
+        qty=r.get('qty'); delivered=r.get('delivered') or 0
+        if type(qty) not in (int,float) or not 0<qty<=1000000 or not math.isfinite(qty) or qty!=int(qty) or type(delivered) not in (int,float) or not 0<=delivered<=qty or not math.isfinite(delivered) or delivered!=int(delivered):
+            return dict(known=False,reason='Requested or delivered output quantity is invalid.',materials=[])
+        evidence=self.craft_output_evidence(key,r.get('crafter'),now)
+        if not evidence['known']: return dict(evidence,materials=[])
+        units=int(qty-delivered); q=evidence['quantity']; crafts=(units+q-1)//q
+        return dict(known=True,units=units,unit=evidence['unit'],yieldQuantity=q,crafts=crafts,output=crafts*q,extra=crafts*q-units,
+                    perCraft=sorted(evidence['reagents'].items()),materials=sorted((i,n*crafts) for i,n in evidence['reagents'].items()),
+                    crafter=evidence['crafter'],profession=evidence['profession'],observedAt=evidence['observedAt'],source=evidence['source'],
+                    caution='Fresh-craft calculation from observed API base yield (specialization/proc/optional extras are not guaranteed); existing outputs, already supplied materials and consumption are unknown. Confirm with the crafter.')
+
+    def bank_request_stock_evidence(self,item_id,queued=()):
+        held,asked,unknown=self.bank_count(item_id),0,[]
+        for rid,r in self.bank_request_records(queued).items():
+            if status_of(r) not in ('pending','approved'): continue
+            remaining=max(0,int(r.get('qty') or 0)-int(r.get('delivered') or 0))
+            if not is_craft(r) and r.get('item')==item_id: asked+=remaining
+            elif is_craft(r) and status_of(r)=='approved' and r.get('mats')=='bank' and remaining>0:
+                plan=self.craft_material_plan(r)
+                if not plan['known']: unknown.append(dict(id=rid,key=r.get('key'),reason=plan['reason']))
+                else: asked+=sum(n for i,n in plan['materials'] if i==item_id)
+        return dict(held=held,requested=asked,available=0 if unknown else max(0,held-asked),availabilityKnown=not unknown,unknownMaterials=unknown)
+
+    def bank_availability_text(self,item_id,queued=()):
+        return self._bank_availability_text(self.bank_request_stock_evidence(item_id,queued))
+
+    @staticmethod
+    def _bank_availability_text(evidence):
+        if not evidence['availabilityKnown']:
+            return f"{evidence['held']} recorded in bank; available quantity UNKNOWN: approved craft output/material evidence is missing"
+        return f"{evidence['held']} in bank, {evidence['available']} available after open requests"
+
     def request_name(self, r: dict) -> str:
         if r.get("itemName"):
             return r["itemName"]
@@ -768,22 +887,14 @@ class GuildData:
         return records
 
     def bank_request_stock(self, item_id, queued=()):
-        held, asked = self.bank_count(item_id), 0
-        for r in self.bank_request_records(queued).values():
-            if status_of(r) not in ('pending', 'approved'):
-                continue
-            remaining = max(0, int(r.get('qty') or 0) - int(r.get('delivered') or 0))
-            if not is_craft(r) and r.get('item') == item_id:
-                asked += remaining
-            elif is_craft(r) and status_of(r) == 'approved' and r.get('mats') == 'bank':
-                asked += sum(n * remaining for i, n in self.mats_for(r.get('key')) if i == item_id)
-        return held, asked, max(0, held - asked)
+        e=self.bank_request_stock_evidence(item_id,queued)
+        return e['held'],e['requested'],e['available']
 
     def requestable_items(self, queued=()):
         out = []
         for item_id, name in self.bank_catalog().items():
-            held, asked, free = self.bank_request_stock(item_id, queued)
-            out.append(dict(id=item_id, name=name, count=held, requested=asked, available=free))
+            evidence=self.bank_request_stock_evidence(item_id,queued)
+            out.append(dict(id=item_id,name=name,count=evidence['held'],requested=evidence['requested'],available=evidence['available'],availabilityKnown=evidence['availabilityKnown'],availabilityText=self._bank_availability_text(evidence)))
         return sorted(out, key=lambda r: (r['available'] == 0, r['count'] == 0, r['name'].lower(), r['id']))
 
     def request_restock(self, rid, request=None, queued=()):
@@ -801,17 +912,24 @@ class GuildData:
             if not is_craft(value) and value.get('item') == r.get('item'):
                 queue.append((status_of(value) != 'approved', value.get('t') or 0, key, need))
             elif is_craft(value) and status_of(value) == 'approved' and value.get('mats') == 'bank':
-                pool = max(0, pool - sum(n * need for i, n in self.mats_for(value.get('key')) if i == r.get('item')))
+                plan=self.craft_material_plan(value)
+                if not plan['known'] and need>0: return None
+                pool=max(0,pool-sum(n for i,n in plan['materials'] if i==r.get('item')))
         for _, _, key, need in sorted(queue):
             if key == rid:
                 return max(0, need - pool)
             pool = max(0, pool - need)
         return 0
 
+    def shopping_uncertainty(self):
+        return [dict(id=rid,key=r.get('key'),reason=plan['reason']) for rid,r in self.requests.items()
+                if status_of(r)=='approved' and is_craft(r) and r.get('mats')=='bank'
+                for plan in [self.craft_material_plan(r)] if not plan['known']]
+
     def shopping_list(self) -> list[dict]:
         """Same rule as the addon's Shopping tab: need target plus approved
         requests, minus what's banked."""
-        demand: dict = {}
+        demand: dict = {};unknown=[]
         for row in self.needs():
             demand.setdefault(row["id"], {"need": 0, "req": 0})["need"] = row["target"]
         for r in self.requests.values():
@@ -819,8 +937,10 @@ class GuildData:
                 continue
             if is_craft(r):
                 if r.get("mats") == "bank":       # the bank supplies the materials
-                    for item_id, n in self.mats_for(r.get("key")):
-                        demand.setdefault(item_id, {"need": 0, "req": 0})["req"] += n * max(0, int(r.get("qty") or 1) - int(r.get("delivered") or 0))
+                    plan=self.craft_material_plan(r)
+                    if not plan["known"]: unknown.append(dict(key=r.get("key"),reason=plan["reason"]))
+                    else:
+                        for item_id,n in plan["materials"]: demand.setdefault(item_id,{"need":0,"req":0})["req"]+=n
             elif r.get("item"):
                 demand.setdefault(r["item"], {"need": 0, "req": 0})["req"] += max(0, int(r.get("qty") or 0) - int(r.get("delivered") or 0))
         rows = []
@@ -828,7 +948,7 @@ class GuildData:
             have = self.bank_count(item_id)
             buy = max(0, d["need"] + d["req"] - have)
             if buy > 0:
-                rows.append({"id": item_id, "name": self.item_name(item_id), "buy": buy, "have": have, **d})
+                rows.append({"id": item_id, "name": self.item_name(item_id), "buy": buy, "have": have, "uncertain":bool(unknown), **d})
         rows.sort(key=lambda r: (-r["buy"], r["name"]))
         return rows
 

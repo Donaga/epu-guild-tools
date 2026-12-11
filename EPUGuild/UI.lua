@@ -31,7 +31,40 @@ local C = {
   redBg  = { 0.23, 0.09, 0.09 },
   blue   = { 0.43, 0.66, 1.00 },
 }
-ns.InterfaceColors=C
+-- Exported controls keep an independent standard palette. Main semantic role
+-- arrays retain identity so PILL and existing owned painters never go stale.
+ns.InterfaceColors={}
+for role,rgb in pairs(C) do ns.InterfaceColors[role]={unpack(rgb)} end
+local Contrast={paint=setmetatable({}, {__mode='k'}),roles={}}
+for role,rgb in pairs(C) do Contrast.roles[rgb]=role end
+function Contrast:Color(widget,c,kind,alpha)
+  local role=self.roles[c]
+  if widget.epuCustomFont then role=nil end
+  self.paint[widget]=role and {role=role,kind=kind,alpha=alpha} or nil
+  local rgb=c
+  if kind=='text' then widget:SetTextColor(rgb[1],rgb[2],rgb[3],alpha or 1)
+  else widget:SetColorTexture(rgb[1],rgb[2],rgb[3],alpha or 1) end
+end
+function Contrast:Apply()
+  local high=ns.ReadabilityContrast and ns.ReadabilityContrast()=='high'
+  local overrides=high and {bg={0,0,0},panel={.025,.025,.025},panel2={.06,.06,.06},
+    hover={.09,.09,.09},input={0,0,0},line={.7,.7,.7},text={1,1,1},muted={.85,.85,.85},
+    disabledText={.7,.7,.7},selected={.10,.10,.10},selectedHover={.14,.14,.14}} or {}
+  for role,rgb in pairs(C) do
+    local source=overrides[role] or ns.InterfaceColors[role]
+    for i=1,3 do rgb[i]=source[i] end
+  end
+  local n=0
+  for widget,spec in pairs(self.paint) do
+    if not widget.epuCustomFont and not (widget.IsProtected and widget:IsProtected()) then
+      local rgb=C[spec.role]
+      if spec.kind=='text' then widget:SetTextColor(rgb[1],rgb[2],rgb[3],spec.alpha or 1)
+      else widget:SetColorTexture(rgb[1],rgb[2],rgb[3],spec.alpha or 1) end
+      n=n+1
+    end
+  end
+  self.visits=n;self.passes=(self.passes or 0)+1
+end
 local PILL = {
   pending  = { "Pending",  C.goldBg,  C.gold },
   sync_wait   = { "Requested",   C.goldBg, C.gold },
@@ -60,7 +93,10 @@ local function PillKey(r) return (r.crafter and "craft_" or "") .. (r.status or 
 
 -- Skill-up colors: orange always gives a point, yellow usually, green sometimes.
 local DIFF = { o = { "ff8040", "orange" }, y = { "ffff00", "yellow" }, g = { "40c040", "green" } }
-local function SkillMark(d) return DIFF[d] and ("|cff" .. DIFF[d][1] .. "+|r") or "" end
+local function SkillMark(d)
+  local labels={o="always",y="usually",g="sometimes"}
+  return DIFF[d] and (" [skill-up: "..labels[d].."]") or ""
+end
 local locale=GetLocale and GetLocale()
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local fallbackFont = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
@@ -72,7 +108,7 @@ local HEADER_H, TOOLBAR_H, COMPOSER_H, FOOTER_H, ROW_H, DETAILS_W = 36, 34, 36, 
 
 local function Tex(parent, layer, c, a)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND")
-  t:SetColorTexture(c[1], c[2], c[3], a or 1)
+  Contrast:Color(t,c,"texture",a or 1)
   return t
 end
 
@@ -92,28 +128,57 @@ local function Edges(f, c)
 end
 
 local function EdgeColor(f, c)
-  for _, t in ipairs(f.edges or {}) do t:SetColorTexture(c[1], c[2], c[3], 1) end
+  for _, t in ipairs(f.edges or {}) do Contrast:Color(t,c,"texture",1) end
 end
 
-local function Font(parent, size, c, layer, heading)
+-- Only widgets explicitly created/adopted by this main window participate.
+-- Weak keys and original design sizes avoid a second owner/cache or compounding.
+local readableFonts=setmetatable({}, {__mode='k'})
+local readableControls=setmetatable({}, {__mode='k'})
+local function ReadingSize(base) return ns.ReadabilityFontSize and ns.ReadabilityFontSize(base) or base end
+local function ReadingDelta() return ReadingSize(12)-12 end
+local function ApplyReadingFont(fs)
+  local spec=readableFonts[fs]
+  if not spec or fs.epuCustomFont or (fs.IsProtected and fs:IsProtected()) then return end
+  if fs:SetFont(spec.path,ReadingSize(spec.base),spec.flags or '')==false then
+    fs:SetFont(fallbackFont,ReadingSize(spec.base),spec.flags or '')
+  end
+end
+local function RegisterReadingFont(fs,base,path)
+  if not readableFonts[fs] then
+    local actual,_,flags=fs:GetFont()
+    readableFonts[fs]={base=base,path=actual or path or FONT,flags=flags or ''}
+  end
+  ApplyReadingFont(fs)
+end
+local function RegisterReadingControl(w,base)
+  readableControls[w]=readableControls[w] or base
+  w:SetHeight(readableControls[w]+2*ReadingDelta())
+end
+local function Font(parent, size, c, layer, heading, external)
   local fs = parent:CreateFontString(nil, layer or "OVERLAY")
   if fs:SetFont(heading and HEADING or FONT, size or 12, "") == false then
     fs:SetFont(fallbackFont, size or 12, "")
   end
-  fs:SetTextColor((c or C.text)[1], (c or C.text)[2], (c or C.text)[3])
+  if not external then RegisterReadingFont(fs,size or 12,heading and HEADING or FONT) end
+  Contrast:Color(fs,c or (external and ns.InterfaceColors.text or C.text),"text")
   fs:SetJustifyH("LEFT")
   fs:SetWordWrap(false)
   return fs
 end
-ns.InterfaceFont = Font
+-- Independent chat/log/rate panels retain their own font policies.
+ns.InterfaceFont = function(parent,size,c,layer,heading) return Font(parent,size,c,layer,heading,true) end
 
-local function SetColor(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
+local function SetColor(fs, c)
+  Contrast:Color(fs,fs.epuCustomFont and (ns.InterfaceColors[Contrast.roles[c]] or c) or c,"text")
+end
 local function TextWidth(fs)
   return (fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or fs:GetStringWidth() or 0
 end
 
 -- style: nil (plain), "accent" (gold), "chip" (rounded-ish filter chip)
-local function Btn(parent, label, w, h, style)
+local function Btn(parent, label, w, h, style, external)
+  local C=external and ns.InterfaceColors or C
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(w or 80, h or 22)
   b.style = style
@@ -122,7 +187,8 @@ local function Btn(parent, label, w, h, style)
   Edges(b, C.line)
   b.mark = Tex(b, "BORDER", C.gold)
   b.mark:SetPoint("BOTTOMLEFT",1,1); b.mark:SetPoint("BOTTOMRIGHT",-1,1); b.mark:SetHeight(2)
-  b.text = Font(b, 12, C.text)
+  b.text = Font(b, 12, C.text,nil,nil,external)
+  if not external then RegisterReadingControl(b,h or 22) end
   b.text:SetPoint("LEFT",5,0); b.text:SetPoint("RIGHT",-5,0)
   b.text:SetJustifyH("CENTER")
   b.text:SetText(label or "")
@@ -130,7 +196,7 @@ local function Btn(parent, label, w, h, style)
     local off, on, accent = self.disabled, self.on == true, self.style == "accent"
     local bg = off and C.disabled or on and (self.hovered and C.selectedHover or C.selected)
       or accent and C.gold or self.hovered and C.hover or C.panel
-    self.bg:SetColorTexture(bg[1],bg[2],bg[3],1)
+    Contrast:Color(self.bg,bg,"texture",1)
     EdgeColor(self, not off and (on or accent) and C.gold or C.line)
     SetColor(self.text,off and C.disabledText or on and C.gold or accent and C.bg or C.text)
     self.mark:SetShown(on and not off)
@@ -188,9 +254,10 @@ local function Btn(parent, label, w, h, style)
   Paint(b)
   return b
 end
-ns.InterfaceButton = Btn
+ns.InterfaceButton = function(parent,label,w,h,style) return Btn(parent,label,w,h,style,true) end
 
 function ns.InterfaceWindow(name, parent, heading, width, height)
+  local C=ns.InterfaceColors
   local frame=CreateFrame("Frame",name,parent)
   frame:SetSize(width,height)
   frame:SetPoint("CENTER")
@@ -199,10 +266,10 @@ function ns.InterfaceWindow(name, parent, heading, width, height)
   frame:EnableMouse(true)
   Tex(frame,"BACKGROUND",C.bg):SetAllPoints()
   Edges(frame,C.line)
-  frame.TitleText=Font(frame,16,C.white)
+  frame.TitleText=Font(frame,16,C.white,nil,nil,true)
   frame.TitleText:SetPoint("TOPLEFT",14,-10)
   frame.TitleText:SetText(heading)
-  local close=Btn(frame,"×",24,22)
+  local close=Btn(frame,"×",24,22,nil,true)
   close:SetPoint("TOPRIGHT",-7,-6)
   close:SetScript("OnClick",function() frame:Hide() end)
   local rule=Tex(frame,"BORDER",C.line)
@@ -223,7 +290,7 @@ local function IconBtn(parent, texture, tip, size)
   b.icon:SetTexture(texture)
   b.tip = tip
   b:SetScript("OnEnter", function(self)
-    self.bg:SetColorTexture(C.hover[1], C.hover[2], C.hover[3], 1)
+    Contrast:Color(self.bg,C.hover,"texture",1)
     if self.tip then
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
       GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
@@ -231,25 +298,27 @@ local function IconBtn(parent, texture, tip, size)
     end
   end)
   b:SetScript("OnLeave", function(self)
-    self.bg:SetColorTexture(C.panel[1], C.panel[2], C.panel[3], 1)
+    Contrast:Color(self.bg,C.panel,"texture",1)
     GameTooltip_Hide()
   end)
   return b
 end
 
 local UI   -- forward
-local function Box(parent, w, placeholder, numeric)
+local function Box(parent, w, placeholder, numeric, external)
+  local C=external and ns.InterfaceColors or C
   local e = CreateFrame("EditBox", nil, parent)
   e:SetSize(w or 120, 22)
   e:SetAutoFocus(false)
   if e:SetFont(FONT, 12, "") == false then e:SetFont(fallbackFont, 12, "") end
-  e:SetTextColor(C.white[1], C.white[2], C.white[3])
+  Contrast:Color(e,C.white,"text")
   e:SetTextInsets(6, 6, 0, 0)
   if numeric then e:SetNumeric(true) end
   e.bg = Tex(e, "BACKGROUND", C.input)
   e.bg:SetAllPoints()
   Edges(e, C.line)
-  e.ph = Font(e, 11, C.muted)
+  if not external then RegisterReadingFont(e,12,FONT); RegisterReadingControl(e,22) end
+  e.ph = Font(e, 11, C.muted,nil,nil,external)
   e.ph:SetPoint("LEFT", 6, 0)
   e.ph:SetPoint("RIGHT", -6, 0)
   e.ph:SetJustifyH("LEFT")
@@ -280,7 +349,7 @@ local function Box(parent, w, placeholder, numeric)
   e:HookScript("OnMouseDown", function(self) TakeCursorItem(self) end)
   return e
 end
-ns.InterfaceInput = Box
+ns.InterfaceInput = function(parent,w,placeholder,numeric) return Box(parent,w,placeholder,numeric,true) end
 
 local function Money(c)
   c = math.floor(tonumber(c) or 0)
@@ -375,7 +444,8 @@ local function OpenMenu(anchor, items, current, onPick)
       Menu.rows[i] = r
     end
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 22); r:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * 22)
+    r:SetHeight(22+2*ReadingDelta())
+    r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * (22+2*ReadingDelta())); r:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * (22+2*ReadingDelta()))
     r.value = it.value
     r.header = it.header
     local on = it.value ~= nil and it.value == current
@@ -389,7 +459,7 @@ local function OpenMenu(anchor, items, current, onPick)
   for i = #items + 1, #Menu.rows do Menu.rows[i]:Hide() end
   Menu.onPick = onPick
   Menu:SetScale(UI and UI:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1)
-  Menu:SetSize(w, #items * 22 + 2)
+  Menu:SetSize(w, #items * (22+2*ReadingDelta()) + 2)
   Menu:ClearAllPoints()
   Menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
   Menu:Show()
@@ -788,7 +858,7 @@ local function HomePlacer(width)
   end
   local place = {}
   function place.Height(d)
-    return d.section and 28 or d.tile and 52 or d.compact and 44 or 58
+    return (d.section and 28 or d.tile and 52 or d.compact and 44 or 58)+ReadingDelta()*6
   end
   function place.Next(d)
     local h = place.Height(d)
@@ -834,7 +904,7 @@ local function ShowRows(data, width, viewIcon)
     r:SetPoint("TOPLEFT", x, -top)
     r.card:SetShown(home and not d.section)
     local cardColor = d.featured and C.goldBg or C.panel
-    r.card:SetColorTexture(cardColor[1], cardColor[2], cardColor[3], 1)
+    Contrast:Color(r.card,cardColor,"texture",1)
     r.sep:SetShown(not home)
     r.sub:ClearAllPoints()
     r.sub:SetPoint("TOPLEFT", 48, home and (d.compact and -24 or -30) or -22)
@@ -845,7 +915,7 @@ local function ShowRows(data, width, viewIcon)
       r.icon:SetTexture(icon); r.icon:Show()
       r.icon:SetTexCoord(unpack(d.iconCoords or {0.08, 0.92, 0.08, 0.92}))
       local q = d.qcolor or C.line
-      r.qb:SetColorTexture(q[1], q[2], q[3], 1); r.qb:Show()
+      Contrast:Color(r.qb,q,"texture",1); r.qb:Show()
     else
       r.icon:Hide(); r.qb:Hide()
     end
@@ -854,7 +924,7 @@ local function ShowRows(data, width, viewIcon)
       r.dot:ClearAllPoints()
       if icon then r.dot:SetPoint("BOTTOMRIGHT", r.qb, "BOTTOMRIGHT", 1, -1)
       else r.dot:SetPoint("LEFT", 21, 0) end
-      r.dot:SetColorTexture(c[1], c[2], c[3], 1); r.dot:Show()
+      Contrast:Color(r.dot,c,"texture",1); r.dot:Show()
     else
       r.dot:Hide()
     end
@@ -881,7 +951,7 @@ local function ShowRows(data, width, viewIcon)
       local p = PILL[d.pill] or { d.pill, C.panel2, C.text }
       r.pill.text:SetText(p[1])
       SetColor(r.pill.text, p[3])
-      r.pill.bg:SetColorTexture(p[2][1], p[2][2], p[2][3], 1)
+      Contrast:Color(r.pill.bg,p[2],"texture",1)
       r.pill:SetWidth((r.pill.text:GetStringWidth() or 40) + 14)
       r.pill:ClearAllPoints()
       r.pill:SetPoint("RIGHT", r, "RIGHT", -rightEdge - 4, 0)
@@ -916,6 +986,10 @@ local function ShowRows(data, width, viewIcon)
       rightEdge=140
     end
     local textW = math.max(60, rowWidth - 48 - rightEdge - 6)
+    r.barBg:ClearAllPoints(); r.barBg:SetPoint("TOPLEFT",48,-24)
+    r.title:SetWordWrap(ReadingDelta()>0 and not home)
+    r.sub:SetWordWrap(ReadingDelta()>0 and not home)
+    r.title:SetHeight(0); r.sub:SetHeight(0)
     r.title:SetWidth(textW)
     r.title:SetText(d.title or "")
     SetColor(r.title, d.titleColor or C.text)
@@ -927,7 +1001,7 @@ local function ShowRows(data, width, viewIcon)
       local w = math.max(40, rowWidth - 48 - rightEdge - 6)
       r.barBg:SetWidth(w); r.barBg:Show()
       local c = d.barColor or C.green
-      r.bar:SetColorTexture(c[1], c[2], c[3], 1)
+      Contrast:Color(r.bar,c,"texture",1)
       r.bar:SetWidth(math.max(1, w * math.min(1, d.frac)))
       r.bar:SetShown(d.frac > 0)
     else
@@ -990,6 +1064,18 @@ local function ShowRows(data, width, viewIcon)
       r.sub:SetWidth(math.max(20, rowWidth - 54))
     end
 
+    if ReadingDelta()>0 then
+      r.pill:SetHeight(math.max(16,ReadingSize(10)+6))
+      if not home then
+        local th=math.max(ReadingSize(12)+2,r.title:GetStringHeight() or 0)
+        local sh=r.sub:IsShown() and math.max(ReadingSize(11)+2,r.sub:GetStringHeight() or 0) or 0
+        height=math.max(ROW_H,th+sh+16)
+        r.title:ClearAllPoints(); r.title:SetPoint('TOPLEFT',48,-6)
+        r.sub:ClearAllPoints(); r.sub:SetPoint('TOPLEFT',48,-10-th)
+        if d.frac then r.barBg:ClearAllPoints(); r.barBg:SetPoint('TOPLEFT',48,-th-12); height=math.max(height,th+26) end
+        r:SetHeight(height); y=y+height-ROW_H
+      end
+    else r.pill:SetHeight(16) end
     local selected = UI.selected ~= nil and UI.selected.key ~= nil and UI.selected.key == d.key
     r.hl:SetShown(selected)
     r.selectedMark:SetShown(selected)
@@ -1097,6 +1183,7 @@ det.used = { text = 0, box = 0, btn = 0, label = 0, rule = 0, progress = 0 }
 
 function det:Reset(icon, quality, titleText, subtitle, iconCoords)
   self.casualDraft=nil
+  self.stockEvidenceShown={}
   self.textFont=nil
   for k in pairs(self.used) do
     for i = 1, #self.pools[k] do self.pools[k][i]:Hide() end
@@ -1117,6 +1204,17 @@ function det:Reset(icon, quality, titleText, subtitle, iconCoords)
   self.subtitle:SetText(subtitle or "")
   self.y = -math.max(52, 27 + self.title:GetStringHeight()
     + (subtitle and subtitle~="" and self.subtitle:GetStringHeight() or 0))
+end
+
+function det:StockEvidence(item)
+  if not item or not ns.BankStockEvidence then return end
+  self.stockEvidenceShown=self.stockEvidenceShown or {}
+  if self.stockEvidenceShown[item] then return end
+  self.stockEvidenceShown[item]=true
+  self:Section("Stock check")
+  self:Text(ns.BankRequestAvailability(item),C.muted)
+  for _,line in ipairs(ns.BankStockEvidence(item)) do self:Text(line,C.muted) end
+  self:Text("Recorded quantities are estimates; final preparation rechecks your bags or the open bank.",C.muted)
 end
 
 function det:ShowItemSummary(icon, free, held, reserved)
@@ -1168,9 +1266,9 @@ function det:Text(str, color)
   if tf then
     if fs:SetFont(tf[1], tf[2], tf[3] or "") == false then fs:SetFont(fallbackFont, tf[2], tf[3] or "") end
     fs.epuCustomFont = true
-  elseif fs.epuCustomFont then
-    if fs:SetFont(FONT, 11, "") == false then fs:SetFont(fallbackFont, 11, "") end
+  else
     fs.epuCustomFont = nil
+    ApplyReadingFont(fs)
   end
   fs:SetText(str)
   SetColor(fs, color or C.text)
@@ -1186,30 +1284,37 @@ function det:Field(label, value, width, numeric)
   l:SetText(label)
   local b = self:Take("box", function() return Box(self.body, 100, "") end)
   b:SetNumeric(numeric == true)
-  b:SetWidth(math.min(width or 150, self.panelWidth - 90 - 14))
-  b:SetPoint("TOPLEFT", 90, self.y)
+  local left=ReadingDelta()>0 and math.min(self.panelWidth*.45,math.max(90,TextWidth(l)+24)) or 90
+  l:SetWidth(left-20); l:SetWordWrap(ReadingDelta()>0)
+  b:SetWidth(math.min(width or 150, self.panelWidth - left - 14))
+  RegisterReadingControl(b,22)
+  b:SetPoint("TOPLEFT", left, self.y)
   b:SetText(value or "")
   b.onChange, b.onEnter = nil, nil
-  self.y = self.y - 28
+  self.y = self.y - math.max(28,b:GetHeight()+6,(ReadingDelta()>0 and (l:GetStringHeight() or 0)+12 or 0))
   return b
 end
 
 function det:Buttons(specs)
-  local x = 12
+  local x,rowH = 12,22+2*ReadingDelta()
   for _, s in ipairs(specs) do
     local b = self:Take("btn", function() return Btn(self.body, "", 80, 22) end)
     b.style = s.accent and "accent" or nil
+    b:SetEnabled(true) -- pooled buttons may have been disabled in the previous panel
     b:SetOn(s.on == true)
     b:SetLabel(s[1])
     local w = math.max(56, (b.text:GetStringWidth() or 40) + 18)
-    b:SetWidth(w)
-    if x + w > self.panelWidth - 16 then x = 12; self.y = self.y - 28 end
+    if ReadingDelta()>0 then w=math.min(w,self.panelWidth-28) end
+    b:SetWidth(w); b.text:SetWordWrap(ReadingDelta()>0)
+    if x + w > self.panelWidth - 16 then x = 12; self.y = self.y - rowH-6; rowH=22+2*ReadingDelta() end
+    local bh=math.max(22+2*ReadingDelta(),ReadingDelta()>0 and (b.text:GetStringHeight() or 0)+8 or 0)
+    b:SetHeight(bh); rowH=math.max(rowH,bh)
     b:SetPoint("TOPLEFT", x, self.y)
     b.tip = s.tip
     b:SetScript("OnClick", s[2])
     x = x + w + 6
   end
-  self.y = self.y - 30
+  self.y = self.y - rowH-8
 end
 
 function det:Gap(n) self.y = self.y - (n or 6) end
@@ -1287,7 +1392,7 @@ UI.state = {
   needs = { filter = "all" },
   bank = { cat = nil, stock = 'all', quality = nil, mode = nil, sort = 'category', where = nil },
   crafters = { filter = "all", prof = nil },
-  recipes = { level = nil, usable = false, category = nil, prof = nil, online = false, designated = false, crafter = nil, skillup = false },
+  recipes = { showExcluded = false, level = nil, usable = false, category = nil, prof = nil, online = false, designated = false, crafter = nil, skillup = false },
   roster = { filter = "online", role = nil, review = nil },
   sync = { filter = "guild", status = "all", sort = "recent" },
 }
@@ -1391,23 +1496,24 @@ Views.shopping = {
     bar.export.disabledTip = "Load Auctionator to send your shopping list to it."
   end,
   rows = function(g, q)
-    local out = {}
-    for _, r in ipairs(ns.ShoppingList()) do
+    local out = {};local shopping,unknown=ns.ShoppingList()
+    for _, r in ipairs(shopping) do
       local name = ns.ItemName(r.id, true)
       if Match(q, name) then
         local id = r.id
         out[#out + 1] = {
           key = "item:" .. id, item = id, icon = ns.ItemIcon(id), qcolor = QColor(Quality(id)), titleColor = QColor(Quality(id)),
-          title = name, sub = "need " .. r.need .. "  ·  approved requests " .. r.req,
+          title = name, sub = "need "..r.need.." · known approved requests "..r.req..(r.uncertain and " · known minimum only; other craft demand UNKNOWN" or ""),
           stock=tostring(r.have), right=tostring(r.buy), rightColor=C.gold,
           onClick = function() UI:OpenDetails("item", id) end,
         }
       end
     end
+    if #unknown>0 then table.insert(out,1,{key="shopping-unknown",title="Additional craft material demand UNKNOWN",sub=unknown[1].reason,titleColor=C.gold}) end
     if #out>0 then table.insert(out,1,{key="shopping-columns",title="Item",stock="On hand",right="To buy",titleColor=C.muted,rightColor=C.muted}) end
     return out
   end,
-  footer = function() return ns.HasAuctionator() and "Shortfalls plus approved requests the bank can't cover." or "Install Auctionator to send this list to the auction house." end,
+  footer = function() local _,unknown=ns.ShoppingList();if #unknown>0 then return "Listed quantities are known minimums only. Review recipe evidence; rescan missing/outdated sources or arrange unsupported inputs manually." end;return ns.HasAuctionator() and "Shortfalls plus verified approved request materials." or "Install Auctionator to send this list to the auction house." end,
   empty = "Nothing to buy. Every need is stocked and every approved request is covered.",
 }
 
@@ -1560,6 +1666,7 @@ Views.bank = {
     if UI.state.bank.mode == 'sort' then return UI.BankSortRows(q) end
     if UI.state.bank.mode == 'stv' then return UI.StvRows(q) end
     local st = UI.state.bank
+    local readStock=ns.BankRequestReader()
     local totals, holders = {}, {}
     for id in pairs(ns.BankCatalog()) do totals[id]=0 end
     for alt, s in pairs(g.bank) do
@@ -1612,7 +1719,7 @@ Views.bank = {
         local okc, cat = pcall(ns.ItemCategory, id)
         cat = (okc and type(cat) == "string") and cat or "Other"
         local stock=st.stock or 'all'
-        local held,asked,free=ns.BankRequestStock(id)
+        local held,asked,free,uncertainty=readStock(id)
         local stockMatch=stock=='all' or (stock=='stocked' and held>0) or (stock=='available' and free>0) or (stock=='restock' and (held==0 or asked>held))
         local _, _, quality, ilvl = GetItemInfo(id)
         local wanted=st.quality
@@ -1625,6 +1732,7 @@ Views.bank = {
           local function Row(placeN, placeTab)
             local misplaced = MisplacedText(id, placeTab or (onlyPlace and onlyPlace.kind == "tab" and onlyPlace.order) or nil)
             local subs = {}
+            if #uncertainty>0 then subs[#subs+1]="Available quantity unknown: craft output evidence missing" end
             if c==0 then subs[#subs + 1] = "Out of stock · requests wait for restock" elseif asked>0 then subs[#subs + 1] = asked.." requested" end
             if several and not placeTab and c > 0 then subs[#subs + 1] = PlaceText(id) end
             if misplaced then subs[#subs + 1] = misplaced end
@@ -1632,7 +1740,7 @@ Views.bank = {
             return {
               key = "item:" .. id .. (placeTab and (":" .. placeTab) or ""), item = id, icon = ns.ItemIcon(id), qcolor = QColor(Quality(id)), titleColor = QColor(Quality(id)),
               title = name, sub = #subs > 0 and table.concat(subs, "  ·  ") or nil,
-              stock=tostring(n), right=tostring(free), rightColor=free>0 and C.green or C.muted, count=n, sort=name,
+              stock=tostring(n), right=#uncertainty>0 and "Unknown" or tostring(free), rightColor=#uncertainty>0 and C.gold or free>0 and C.green or C.muted, count=n, sort=name,
               quality=quality or 1, ilvl=tonumber(ilvl) or 0, cat=cat, catOrder=order[cat] or 99,
               onClick = function() UI:OpenDetails("item", id) end,
             }
@@ -1807,6 +1915,7 @@ function UI.StvRows(q)
     local status = c.done and "|cff4ade80you've finished this chapter|r"
       or ((c.sets > 0 and (c.sets .. " full set" .. (c.sets == 1 and "" or "s") .. " in the bank") or "no full set in the bank")
       .. (#c.short > 0 and ("  ·  short on page" .. (#c.short > 1 and "s " or " ") .. table.concat(c.short, ", ")) or ""))
+    if c.availabilityUnknown and not c.done then status="Available sets UNKNOWN: approved craft output evidence missing" end
     out[#out + 1] = { key = "cat:stv" .. i, title = "|cfff2c14e" .. c.name .. "|r  ·  pages " .. table.concat(nums, ", "), sub = status,
       right = c.done and "Done" or nil, onClick = function() UI:OpenDetails("stvchapter", i) end }
     for _, p in ipairs(c.pages) do
@@ -1819,7 +1928,7 @@ function UI.StvRows(q)
         elseif p.missing then parts[#parts + 1] = "|cffffb347you need this|r" end
         out[#out + 1] = { key = "stv:" .. p.page, item = p.item, icon = ns.ItemIcon(p.item),
           titleColor = p.held > 0 and QColor(1) or C.muted, title = name, sub = table.concat(parts, "  ·  "),
-          right = tostring(p.free), onClick = function() UI:OpenDetails("stvchapter", i) end }
+          right = p.availabilityUnknown and "Unknown" or tostring(p.free), onClick = function() UI:OpenDetails("stvchapter", i) end }
       end
     end
   end
@@ -1898,8 +2007,8 @@ Views.requests = {
         if r.to and r.to ~= r.who then table.insert(parts, 1, "|cfff2c14eMail to " .. r.to .. "|r") end
         parts[#parts + 1] = Ago(r.t)
         if not r.crafter then
-          local waiting=ns.RequestRestock(rid)
-          if waiting>0 then parts[#parts+1]='|cfff2c14eAwaiting restock: '..waiting..'|r' end
+          local waiting,why=ns.RequestRestock(rid)
+          if waiting==nil then parts[#parts+1]="Available quantity unknown: "..(why or "craft output evidence missing") elseif waiting>0 then parts[#parts+1]='|cfff2c14eAwaiting restock: '..waiting..'|r' end
         end
         if r.via == "discord" then parts[#parts + 1] = "|cff8b9cffDiscord|r" end
         if r.status == "rejected" and r.reason and r.reason ~= "" then parts[#parts + 1] = "|cffff6b6b" .. r.reason .. "|r"
@@ -2286,6 +2395,33 @@ local function RedRequirement(color)
   if type(r)~="number" or type(g)~="number" or type(b)~="number" then return nil end
   return r>.7 and g<.35 and b<.35
 end
+local function CleanRequirementText(text)
+  return text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r",""):match("^%s*(.-)%s*$")
+end
+local function HasFormatPrefix(text,format)
+  if not Public(format) or type(format)~="string" then return false end
+  local prefix=format:match("^(.-)%%") or format
+  prefix=CleanRequirementText(prefix)
+  return prefix~="" and text:sub(1,#prefix)==prefix
+end
+local function RequirementKind(text,itemType,subtype,loc)
+  text=CleanRequirementText(text)
+  -- Use the client's own localized requirement formats where available.
+  for _,format in ipairs({ITEM_MIN_LEVEL or false,ITEM_REQ_SKILL or false,
+      ITEM_REQ_REPUTATION or false,ITEM_CLASSES_ALLOWED or false,ITEM_RACES_ALLOWED or false,
+      ITEM_REQ_ABILITY or false,ITEM_REQ_ARENA_RATING or false}) do
+    if HasFormatPrefix(text,format) then return "requirement" end
+  end
+  if text:match("^Requires[%s:]") or text:match("^Classes:") or text:match("^Races:") then return "requirement" end
+  if text==subtype or text==itemType or (loc and _G[loc] and text==_G[loc]) then return "requirement" end
+  -- Effect text and negative attributes can be red without blocking use.
+  for _,format in ipairs({ITEM_SPELL_TRIGGER_ONEQUIP or false,ITEM_SPELL_TRIGGER_ONUSE or false,
+      ITEM_SPELL_TRIGGER_ONPROC or false}) do
+    if HasFormatPrefix(text,format) then return "ambiguous-effect" end
+  end
+  if text:match("^Equip:") or text:match("^Use:") or text:match("^Chance on hit:") then return "ambiguous-effect" end
+  if text:match("^%-%d") then return "effect" end
+end
 -- Read the game's character-specific tooltip requirements, including untrained
 -- proficiencies and profession requirements. Do not call CanUseItem: the API is
 -- AllowedWhenUntainted and may be blocked from addon code. Unknown is not usable.
@@ -2294,8 +2430,8 @@ function ns.RecipeUseStatus(e)
   local req=ns.RecipeRequiredLevel(e)
   if not req then return nil,"Item information not loaded" end
   if req>(UnitLevel("player") or 1) then return false,"Requires level "..req end
-  local _,_,_,_,_,_,_,_,loc,_,_,classID=GetItemInfo(e.item)
-  if not Public(classID) or not Public(loc) then return nil,"Item requirements unavailable" end
+  local _,_,_,_,_,itemType,subtype,_,loc,_,_,classID=GetItemInfo(e.item)
+  if not Public(itemType) or not Public(subtype) or not Public(classID) or not Public(loc) then return nil,"Item requirements unavailable" end
   if not (classID==0 or classID==1 or classID==2 or classID==4 or classID==6 or classID==9 or classID==11 or (loc and loc~="")) then
     return false,"Material or crafting reagent"
   end
@@ -2316,7 +2452,11 @@ function ns.RecipeUseStatus(e)
           checked=true
           local red=RedRequirement(line[side.."Color"])
           if red==nil then return nil,"Character requirement colors unavailable" end
-          if red then return false,text end
+          if red then
+            local kind=RequirementKind(text,itemType,subtype,loc)
+            if kind=="requirement" then return false,CleanRequirementText(text) end
+            if kind~="effect" then return nil,"Unrecognized red tooltip text: "..CleanRequirementText(text) end
+          end
         end
       end
     end
@@ -2350,9 +2490,13 @@ Views.recipes = {
   clearFilters = function()
     local st=UI.state.recipes
     st.prof,st.category,st.crafter,st.online,st.designated,st.skillup=nil,nil,nil,false,false,false
-    st.level,st.usable=nil,false
+    st.level,st.usable,st.showExcluded=nil,false,false
+    if ns.ClearPageFilters then ns.ClearPageFilters("recipes",st) end
   end,
   tools = function(bar)
+    UI.recipeReviewChip=bar:Add(Btn(bar,"Why hidden?",92,22),"left",function()
+      UI:OpenDetails("recipereview","current")
+    end,"Explain the current recipe filters without changing your search.")
     UI.profChip = DropChip(bar, 116, "Pick a profession", function()
       local counts = {}
       for _, e in ipairs(ns.RecipeIndex()) do
@@ -2380,6 +2524,9 @@ Views.recipes = {
     UI.recipeUsableChip = bar:Add(Btn(bar, "Usable now", 84, 22), "left", function()
       UI.state.recipes.usable=not UI.state.recipes.usable; UI:ResetListScroll(); UI:Refresh()
     end, "Only finished items whose tooltip requirements this character meets now. Checks level, class, trained armor/weapon skills and profession requirements. Materials, services and unconfirmed items are left out; this does not rate upgrades.")
+    UI.recipeExcludedChip=bar:Add(Btn(bar,"Show excluded",100,22),"left",function()
+      UI.state.recipes.showExcluded=not UI.state.recipes.showExcluded; UI:ResetListScroll(); UI:Refresh()
+    end,"Explain items hidden by Usable now. Other active filters still apply.")
     UI.onlineChip = bar:Add(Btn(bar, "Online", 56, 22), "left", function()
       UI.state.recipes.online = not UI.state.recipes.online; UI:Refresh()
     end, "Only recipes someone online right now can make")
@@ -2395,7 +2542,7 @@ Views.recipes = {
   end,
   rows = function(g, q)
     local st, out = UI.state.recipes, {}
-    local total,unknown=0,0
+    local total,unknown,excluded,eligible=0,0,0,0
     for _, e in ipairs(ns.RecipeIndex()) do
       local name = e.item and ns.ItemName(e.item, true) or e.name
       local shareable=ns.IsBoP(e.item or 0)~=true
@@ -2417,12 +2564,13 @@ Views.recipes = {
         for _, c in ipairs(crafters) do names[#names + 1] = c.who end
         local inScope=hasCrafter and (not st.online or anyOnline) and (not st.designated or anyDes) and (not st.skillup or anySkill)
           and Match(q, name, e.prof, table.concat(names, " "))
-        local usable=true
+        local usable,useReason=true,nil
         if inScope and st.usable then
-          usable=ns.RecipeUseStatus(e)
+          usable,useReason=ns.RecipeUseStatus(e)
           if usable==nil then unknown=unknown+1 end
+          if usable then eligible=eligible+1 else excluded=excluded+1 end
         end
-        if inScope and usable then
+        if inScope and (usable or st.usable and st.showExcluded) then
           table.sort(crafters, function(a, b)
             if a.des ~= b.des then return a.des end
             if a.on ~= b.on then return a.on end
@@ -2431,17 +2579,18 @@ Views.recipes = {
           local shown = {}
           for i = 1, math.min(4, #crafters) do
             local c = crafters[i]
-            shown[#shown + 1] = (c.des and STAR or "") .. (c.on and ("|cff4ade80" .. c.who .. "|r") or c.who) .. SkillMark(c.diff)
+            shown[#shown + 1] = (c.des and STAR or "") .. c.who .. (c.on and " [online]" or " [not seen online]") .. SkillMark(c.diff)
           end
           if #crafters > 4 then shown[#shown + 1] = "+" .. (#crafters - 4) .. " more" end
           local key = e.key
           local required=ns.RecipeRequiredLevel(e)
+          local exclusion=not usable and ("Excluded: "..(useReason or "Requirements unknown").." / ") or ""
           out[#out + 1] = {
             key = "rec:" .. key, item = e.item,
             icon = e.item and ns.ItemIcon(e.item) or "Interface\\Icons\\Trade_Engraving",
             qcolor = e.item and QColor(Quality(e.item)) or C.line,
             titleColor = e.item and QColor(Quality(e.item)) or C.white,
-            title = name, sub = e.prof .. " / " .. (required and (required>0 and ("Requires level "..required.." / ") or "No level requirement / ") or "") .. table.concat(shown, ", "),
+            title = name, sub = exclusion .. e.prof .. " / " .. (required and (required>0 and ("Requires level "..required.." / ") or "No level requirement / ") or "") .. table.concat(shown, ", "),
             right = #crafters .. (#crafters == 1 and " crafter" or " crafters"), sort = name,
             onClick = function() UI:OpenDetails("recipe", key) end,
           }
@@ -2449,7 +2598,7 @@ Views.recipes = {
       end
     end
     table.sort(out, function(a, b) return a.sort < b.sort end)
-    UI.recipeTotal,UI.recipeUnknown = #out,unknown
+    UI.recipeTotal,UI.recipeUnknown,UI.recipeExcluded,UI.recipeEligible = #out,unknown,excluded,eligible
     if #out > MAX_LIST then
       for i = #out, MAX_LIST + 1, -1 do out[i] = nil end
     end
@@ -2458,8 +2607,9 @@ Views.recipes = {
   footer = function()
     local n = UI.recipeTotal or 0
     if n > MAX_LIST then return "Showing " .. MAX_LIST .. " of " .. n .. " recipes. Search or pick a profession to narrow it down." end
-    if UI.state.recipes.usable then return n.." recipes usable now. "..(UI.recipeUnknown or 0).." unconfirmed items/services omitted. Materials excluded; not an upgrade rating." end
-    return n .. " recipes. Green = online, " .. SkillMark("o") .. " = they'd get a skill point making it. BoP items are left out."
+    if UI.state.recipes.usable then return (UI.recipeEligible or 0).." meet requirements; "..(UI.recipeExcluded or 0).." excluded/unknown "
+      ..(UI.state.recipes.showExcluded and "shown" or "hidden").." ("..(UI.recipeUnknown or 0).." unconfirmed). Other filters still apply." end
+    return n .. " recipes. Online status and skill-up likelihood are shown per crafter. BoP items are left out."
   end,
   empty = "No recipes match. Crafters share theirs by opening their profession window once.",
 }
@@ -2974,38 +3124,58 @@ local function NewBar(view)
   bar.leftX, bar.rightX = 10, 10
   bar.controls = {}
   function bar:Fit(width)
-    local left, right, lower = 10, 10, 10
-    for _, entry in ipairs(self.controls) do
-      local b=entry.button
-      if b:IsShown() then
-        local padding = b.arrow and 31 or b.icon and 34 or 16
-        local size = math.min(math.max(104,width*0.43), math.max(entry.width,TextWidth(b.text)+padding))
-        b:SetWidth(size)
-        b:ClearAllPoints()
-        if entry.right then
-          b:SetPoint("TOPRIGHT",self,"TOPRIGHT",-right,-6)
-          right=right+size+6
+    width=math.max(40,tonumber(width) or 400)
+    local rightTotal=0
+    self.rowStep=28+2*ReadingDelta()
+    for _,entry in ipairs(self.controls) do
+      local button=entry.button
+      if button:IsShown() then
+        local padding=button.arrow and 31 or button.icon and 34 or 16
+        local size=math.min(width-20,math.max(104,width*.43),math.max(entry.width,TextWidth(button.text)+padding))
+        button:SetWidth(size); button:ClearAllPoints()
+        button.text:SetWordWrap(ReadingDelta()>0)
+        local h=math.max(entry.height or 22,22+2*ReadingDelta(),ReadingDelta()>0 and (button.text:GetStringHeight() or 0)+8 or 0)
+        button:SetHeight(h); if ReadingDelta()>0 then self.rowStep=math.max(self.rowStep,h+6) end
+        if entry.right then rightTotal=rightTotal+size+6 end
+      end
+    end
+    local pinRight=rightTotal+20<=width
+    local right=10
+    if pinRight then
+      for _,entry in ipairs(self.controls) do
+        local button=entry.button
+        if button:IsShown() and entry.right then
+          button:SetPoint("TOPRIGHT",self,"TOPRIGHT",-right,-6)
+          right=right+button:GetWidth()+6
         end
       end
     end
-    for _, entry in ipairs(self.controls) do
-      local b=entry.button
-      if b:IsShown() and not entry.right then
-        local size=b:GetWidth()
-        if lower>10 or left+size+right>width then
-          b:SetPoint("TOPLEFT",self,"TOPLEFT",lower,-34)
-          lower=lower+size+4
-        else
-          b:SetPoint("TOPLEFT",self,"TOPLEFT",left,-6)
-          left=left+size+4
-        end
+    local row,x=1,10
+    local rowWidths={pinRight and right or 0}
+    local function Place(button)
+      local size=button:GetWidth()
+      local reserve=row==1 and pinRight and right or 10
+      if x+size+reserve>width then row=row+1; x=10; reserve=10 end
+      button:SetPoint("TOPLEFT",self,"TOPLEFT",x,-6-(row-1)*self.rowStep)
+      rowWidths[row]=math.max(rowWidths[row] or 0,x+size+reserve)
+      x=x+size+4
+    end
+    for _,entry in ipairs(self.controls) do
+      if entry.button:IsShown() and not entry.right then Place(entry.button) end
+    end
+    if not pinRight then
+      for _,entry in ipairs(self.controls) do
+        if entry.button:IsShown() and entry.right then Place(entry.button) end
       end
     end
-    self.row1W, self.row2W = left + right - 10, lower > 10 and lower + 6 or 0   -- for the layout tests
-    return lower>10
+    self.rowCount,self.rowWidths=row,rowWidths
+    self.row1W,self.row2W=rowWidths[1] or 0,rowWidths[2] or 0
+    return row>1
   end
   function bar:Add(w, side, onClick, tip)
     w:SetParent(self)
+    if w.text then RegisterReadingFont(w.text,12,FONT) end
+    RegisterReadingControl(w,readableControls[w] or w:GetHeight() or 22)
     if w.text and not w.arrow and (w.text:GetText() or "") ~= "" then   -- fit plain buttons to their label
       w:SetWidth(math.max(36, (w.text:GetStringWidth() or 40) + 18))
     end
@@ -3019,7 +3189,7 @@ local function NewBar(view)
     end
     if onClick then w:SetScript("OnClick", onClick) end
     w.tip = tip
-    self.controls[#self.controls+1]={button=w,width=w:GetWidth(),right=side=="right"}
+    self.controls[#self.controls+1]={button=w,width=w:GetWidth(),height=readableControls[w],right=side=="right"}
     return w
   end
   bar.chips = {}
@@ -3252,9 +3422,10 @@ function UI:ShowSuggestions(box, list, pick)
       sug.rows[i] = r
     end
     r.i = i
+    r:SetHeight(20+2*ReadingDelta())
     r:ClearAllPoints()
-    r:SetPoint("BOTTOMLEFT", 1, 1 + (#list - i) * 20)
-    r:SetPoint("BOTTOMRIGHT", -1, 1 + (#list - i) * 20)
+    r:SetPoint("BOTTOMLEFT", 1, 1 + (#list - i) * (20+2*ReadingDelta()))
+    r:SetPoint("BOTTOMRIGHT", -1, 1 + (#list - i) * (20+2*ReadingDelta()))
     r.text:ClearAllPoints()
     r.text:SetPoint("LEFT", m.icon and 24 or 8, 0)
     r.icon:SetShown(m.icon ~= nil)
@@ -3265,7 +3436,7 @@ function UI:ShowSuggestions(box, list, pick)
     sug.names[i] = m.value
   end
   for i = #list + 1, #sug.rows do sug.rows[i]:Hide() end
-  sug:SetSize(w, #list * 20 + 2)
+  sug:SetSize(w, #list * (20+2*ReadingDelta()) + 2)
   sug:ClearAllPoints()
   sug:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, 2)     -- the form sits at the bottom, so open upwards
   sug:Show()
@@ -3595,20 +3766,24 @@ end
 -- Details content
 ---------------------------------------------------------------------------
 -- Reagent lines for a recipe: icon, name x count, how many the bank has.
-local function MatsLines(key, times)
-  local mats = ns.MatsFor(key)
-  if #mats == 0 then
-    det:Text("Materials: not shared yet (the crafter's addon sends them when they open their profession window).", C.muted)
-    return mats
+local function MatsLines(key,times,crafter,request)
+  local mats,plan
+  if crafter then
+    local output=tonumber(key:match("^item:(%d+)$"));local spell=key:match("^spell:(.+)$")
+    plan=ns.CraftMaterialPlan(request or {key=key,crafter=crafter,item=output,spell=spell,qty=times or 1})
+    if not plan.known then det:Text("Exact material quantities UNKNOWN: "..plan.reason,C.gold);return {} end
+    mats=plan.materials
+    det:Text(plan.units.." remaining "..plan.unit.." → "..plan.crafts.." fresh crafts at observed yield "..plan.yield.." ("..plan.extra.." extra output).",C.muted)
+    det:Text("Recipe observation "..Ago(plan.observedAt).." · "..plan.crafter.." / "..plan.profession..". "..plan.caution,C.muted)
+  else
+    local evidence,why=ns.CommonRecipeOutput(key)
+    if not evidence then det:Text("Paired materials/output evidence unavailable: "..(why or "choose a specific crafter"),C.gold);return {} end
+    mats=evidence.perCraft;det:Text("Observed ingredients per craft ("..evidence.quantity.." "..evidence.unit.." per craft).",C.muted)
   end
-  det:Text(times and times > 1 and ("Materials for " .. times .. ":") or "Materials:", C.muted)
-  for _, m in ipairs(mats) do
-    local need = m.n * (times or 1)
-    local bank = ns.BankCount(m.id)
-    local col = (bank >= need) and "|cff4ade80" or "|cff7e8590"
-    det:Text("|T" .. (ns.ItemIcon(m.id) or "") .. ":14:14|t " .. ns.ItemName(m.id, true) .. " x" .. need
-      .. "   " .. col .. "bank " .. bank .. "|r")
-    det.y = det.y + 4
+  for _,m in ipairs(mats) do
+    local bank=ns.BankCount(m.id)
+    det:Text("|T"..(ns.ItemIcon(m.id) or "")..":14:14|t "..ns.ItemName(m.id,true).." x"..m.n.."   bank "..bank,bank>=m.n and C.green or C.muted)
+    det.y=det.y+4
   end
   return mats
 end
@@ -3669,16 +3844,41 @@ function UI:FillDetails()
       det:Buttons({{"Open request",function() UI:OpenDetails("request",id) end}})
     end
   elseif kind=="membermail" then
-    det:Reset(nil,nil,"Fill mail for member",key)
-    local rows=ns.MemberMailPlan(key)
-    local shortage={}
-    for _,row in ipairs(rows) do shortage[row.r.item]=(shortage[row.r.item] or 0)+ns.RequestRestock(row.id) end
-    for _,line in ipairs(ns.MemberMailPreview(rows)) do
-      det:Text(ns.ItemName(line.item,true).." · "..line.ready.." of "..line.remaining.." in next mail"
-        ..((shortage[line.item] or 0)>0 and (" · "..shortage[line.item].." short in recorded stock") or ""))
+    det:Reset(nil,nil,"Delivery preview",key)
+    local preview=ns.MemberMailPreflight(key)
+    det:Text("Mail to: "..(preview.recipient or "Unknown recipient"),C.gold)
+    for _,line in ipairs(preview.items) do
+      det:Text(ns.ItemName(line.item,true).." / "..line.ready.." of "..line.remaining.." in next mail"
+        ..(line.missing>0 and (" / "..line.missing.." remain open") or ""))
+      det:StockEvidence(line.item)
     end
-    det:Text("Combines approved bank requests for this exact recipient. Uses items in your bags, up to the game's attachment limit. Missing quantities stay open. Sending is manual.",C.muted)
-    if bankOfficer then det:Buttons({{"Fill mail",function() ns.MailMemberRequests(key) end,accent=true}}) end
+    det:Text("Attachments: "..preview.attachmentSlots.." / "..(ATTACHMENTS_MAX_SEND or 12),C.muted)
+    det:Text("Postage: confirmed by the game after preparing the draft.",C.muted)
+    for _,why in ipairs(preview.blockers) do det:Text(why,C.gold) end
+    det:Text("Preparing rechecks this exact recipient, current requests and available bag quantities. Sending remains manual; review the actual draft before pressing Send.",C.muted)
+    if bankOfficer then
+      det:Buttons({{"Recheck preview",function() UI:FillDetails() end}})
+      if preview.canPrepare then det:Buttons({{"Prepare draft",function()
+        local total=ns.MailMemberRequests(key,preview)
+        if total then UI:OpenDetails("membermaildraft",key) else UI:FillDetails() end
+      end,accent=true}}) end
+      local draft=ns.MemberMailDraftSnapshot()
+      if draft and draft.recipient==preview.recipient then
+        det:Buttons({{"Review current draft",function() UI:OpenDetails("membermaildraft",key) end}})
+      end
+    end
+  elseif kind=="membermaildraft" then
+    det:Reset(nil,nil,"Review actual mail draft",key)
+    local report=ns.ValidateMemberMailDraft()
+    det:Text("Actual recipient: "..(report.actualRecipient~="" and report.actualRecipient or "Not set"),C.gold)
+    for _,line in ipairs(report.items) do
+      det:Text(ns.ItemName(line.item,true).." / attached "..line.ready.." / currently owed "..line.remaining)
+    end
+    det:Text(report.postageKnown and ("Actual postage: "..ns.MoneyText(report.postage)) or "Postage unavailable: check the game's displayed cost.",C.muted)
+    for _,why in ipairs(report.blockers) do det:Text(why,C.gold) end
+    det:Text(report.canSend and "No issues found in this check. Recheck after editing the draft, then use WoW's Send button." or "Review the warnings before sending. This check does not intercept or disable WoW's Send button.",C.muted)
+    det:Buttons({{"Recheck actual draft",function() UI:FillDetails() end},
+      {"Back to preview",function() UI:OpenDetails("membermail",key) end}})
   elseif kind=="newproject" then
     det:Reset(nil,1,"New crafting project","Officers coordinate shared crafting goals")
     local title=det:Field("Title","",160)
@@ -3704,7 +3904,9 @@ function UI:FillDetails()
     end
     if p.recipient then det:Text("Starter kit for "..p.recipient,C.gold) end
     det:Section("Materials and bank supplies")
-    for item,n in pairs(ns.ProjectMaterials(p)) do det:Text(ns.ItemName(item,true).." x"..n.." (bank: "..ns.BankCount(item)..")") end
+    local materials,unknown=ns.ProjectMaterials(p)
+    for item,n in pairs(materials) do det:Text(ns.ItemName(item,true).." x"..n.." (bank: "..ns.BankCount(item)..")") end
+    for _,missing in ipairs(unknown) do det:Text("Additional project materials UNKNOWN: "..missing.reason,C.gold) end
     if officer then
       det:Buttons({{"Archive project",function() ns.ArchiveProject(key); UI:CloseDetails() end}})
     end
@@ -3772,7 +3974,7 @@ function UI:FillDetails()
     if r.note and r.note ~= "" then det:Text("Note: " .. r.note) end
     if r.status == "rejected" and r.reason and r.reason ~= "" then det:Text("Reason: " .. r.reason, C.red) end
     det:Gap()
-    MatsLines(r.key, r.qty)
+    MatsLines(r.key,ns.Remaining(r),r.crafter,r)
     det:Gap()
     local iCraft, own = r.crafter == ns.me, r.who == ns.me
     local pending = (r.status == "pending" or r.status == "open")
@@ -3791,8 +3993,9 @@ function UI:FillDetails()
       end
     end
     if ns.IsActiveRequest(r) and ((own and r.mats == "me") or (bankOfficer and r.mats == "bank")) then
-      det:Buttons({ { "Mail materials to " .. (r.crafter:match("^(%S+)") or r.crafter), function() ns.MailCraftMats(key) end,
-        tip = "With a mailbox open: attaches the materials for " .. r.qty .. " from your bags." } })
+      local materialReview=ns.CraftMaterialReview(key)
+      det:Buttons({ { "Mail materials to " .. (r.crafter:match("^(%S+)") or r.crafter), function() ns.MailCraftMats(key,materialReview) end,
+        tip = "Requires matching observed output evidence. Reviews a fresh-craft material calculation for the remaining output; existing work/material supplies are unknown." } })
     end
     if own and ns.IsActiveRequest(r) then
       det:Buttons({ { "Cancel request", function() ns.EditRequest(key, { status = "cancelled" }) end } })
@@ -4031,7 +4234,7 @@ function UI:FillDetails()
       end, tip = "Which of your characters gets it" } })
     end
     det:Gap()
-    MatsLines(rkey, ask.qty)
+    MatsLines(rkey,ask.qty,crafter)
     det:Gap()
     det:Buttons({ { "Send request", function()
       local rid = ns.NewCraftRequest(rkey, crafter, ask.qty, ask.mats, ask.note, chars[ask.forIndex])
@@ -4098,8 +4301,9 @@ function UI:FillDetails()
     local recipientLine = det:Text("Mail to: " .. savedRecipient, C.gold)
     if r.by and r.status ~= "pending" then det:Text("Last changed by " .. r.by .. " " .. Ago(r.u), C.muted) end
     det:Text("In bank: " .. ns.BankCount(r.item) .. "   You carry: " .. ns.ItemCount(r.item), C.muted)
-    local waiting=ns.RequestRestock(key)
-    if waiting>0 then det:Text('Awaiting restock: '..waiting..' of the remaining '..ns.Remaining(r)..'. Stock is based on the latest shared bank snapshot.',C.gold) end
+    det:StockEvidence(r.item)
+    local waiting,why=ns.RequestRestock(key)
+    if waiting==nil then det:Text("Restock quantity UNKNOWN: "..(why or "craft output evidence missing"),C.gold) elseif waiting>0 then det:Text('Awaiting restock: '..waiting..' of the remaining '..ns.Remaining(r)..'. Stock is based on the latest shared bank snapshot.',C.gold) end
     det:Gap()
     local own, pending = (r.who == ns.me), (r.status == "pending" or r.status == "open")
     local canEdit = bankOfficer or (own and pending)
@@ -4236,7 +4440,7 @@ function UI:FillDetails()
         end
       end
       if #toggles == 0 then
-        det:Text("The bank has no free copies of these pages yet.", C.muted)
+        det:Text(c.availabilityUnknown and "Available copies are UNKNOWN because approved craft source evidence is missing." or "The bank has no free copies of these pages yet.",C.muted)
       else
         det:Buttons(toggles)
         local chosen = {}
@@ -4373,18 +4577,42 @@ function UI:FillDetails()
     if r.surplus and r.surplus < r.count then det:Text((r.count - r.surplus) .. " kept for needs and open requests.", C.muted) end
     det:Gap()
     if #specs > 0 then det:Buttons(specs) end
+  elseif kind=="itemledger" then
+    local rows,ledger=ns.BankItemLedgerRows(tonumber(key))
+    if not ledger then UI:CloseDetails();return end
+    det:Reset(ns.ItemIcon(ledger.item),Quality(ledger.item),ns.ItemName(ledger.item,true),"Bank availability ledger")
+    local shown,total=0,0
+    for _,row in ipairs(rows) do
+      local detail=row.detailKind~=nil
+      if detail then total=total+1 end
+      if not detail or shown<40 or row.kind=="warning" then
+        det:Text(row.text,(row.kind=="warning" or row.kind=="shortage") and C.gold or C.muted)
+        if detail and shown<40 then
+          shown=shown+1
+          local targetKind,targetKey=row.detailKind,row.detailKey
+          det:Buttons({{"Review "..targetKind,function()
+            local store=(ns.G() or {})[targetKind=="request" and "requests" or "donations"]
+            if store and store[targetKey] then UI:OpenDetails(targetKind,targetKey)
+            else ns.Print("That recorded entry is no longer available. Refresh the ledger.") end
+          end}})
+        end
+      end
+    end
+    if total>shown then det:Text("Showing "..shown.." of "..total.." record links. Totals include all records; history may be capped.",C.muted) end
   elseif kind == "item" then
     local holders = {}
     local places = UI.BankPlaces(g)
     for _, p in ipairs(places) do
       if p.items[key] then holders[#holders + 1] = p.label .. ": " .. p.items[key] end
     end
-    local held, asked, free=ns.BankRequestStock(key)
+    local held, asked, free,uncertainty=ns.BankRequestStock(key)
     local icon=ns.ItemIcon(key)
     det:Reset(icon, Quality(key), ns.ItemName(key, true), ns.ItemCategory(key))
     local reserved=held-free
-    det:ShowItemSummary(icon, free, held, reserved)
+    if #uncertainty>0 then det:Text(held.." recorded in bank; available/reserved quantities UNKNOWN because approved craft output evidence is missing.",C.gold) else det:ShowItemSummary(icon,free,held,reserved) end
     if asked>reserved then det:Text((asked-reserved).." requested beyond current stock", C.muted) end
+    det:StockEvidence(key)
+    det:Buttons({{"Availability details",function() UI:OpenDetails("itemledger",key) end}})
     if #holders>0 then det:Section("Where it is") end
     for _, h in ipairs(holders) do det:Text(h) end
     if #holders == 0 then det:Text("None in the bank right now.", C.muted) end
@@ -4460,6 +4688,52 @@ function UI:FillDetails()
       UI:SetView("recipes")
     end } })
 
+  elseif kind=="recipereview" then
+    det:Reset(nil,nil,"Recipe filter review","Your search and filters stay in place until you choose a change.")
+    local report,problem=ns.RecipeExclusionReview(UI.state.recipes,Q())
+    if not report then det:Text(problem or "Review unavailable.",C.muted);det:Finish();return end
+    det:Text(report.catalog.." catalog entries · "..report.shareable.." shareable · "..report.visible
+      .." match before the list limit · "..report.hidden.." hidden",C.gold)
+    det:Text("Catalog means recipes already shared with this addon. It does not prove every guildmate has scanned every profession. Each hidden entry has one primary reason below; an item can fail several filters.",C.muted)
+    local labels={}
+    for _,reason in ipairs(report.reasons) do
+      labels[reason.key]=reason.label
+      local count=report.primaryCounts[reason.key]
+      if count>0 then det:Text(count.." · "..reason.label,C.text) end
+    end
+    local st=UI.state.recipes
+    local function Change(action)
+      action(); UI:Refresh(); if det.kind=="recipereview" then UI:FillDetails() end
+    end
+    local actions={}
+    if st.prof then actions[#actions+1]={"All professions",function() Change(function() st.prof=nil;st.category=nil end) end} end
+    if st.category then actions[#actions+1]={"All categories",function() Change(function() st.category=nil end) end} end
+    if st.level then actions[#actions+1]={"Any required level",function() Change(function() st.level=nil end) end} end
+    if st.crafter then actions[#actions+1]={"Any crafter",function() Change(function() st.crafter=nil end) end} end
+    if st.online then actions[#actions+1]={"Include offline crafters",function() Change(function() st.online=false end) end} end
+    if st.designated then actions[#actions+1]={"Include other guild crafters",function() Change(function() st.designated=false end) end} end
+    if st.skillup then actions[#actions+1]={"Include non-skill-ups",function() Change(function() st.skillup=false end) end} end
+    if st.usable and not st.showExcluded then actions[#actions+1]={"Show requirement exclusions",function() Change(function() st.showExcluded=true end) end} end
+    if #actions>0 then det:Buttons(actions) end
+    det:Text("Bind-on-pickup outputs stay out of the shareable list. Show requirement exclusions reveals unknown/unmet use requirements only; it keeps your other filters and search.",C.muted)
+    det:Section("Hidden entries matching your search")
+    local shown,total=0,0
+    for _,entry in ipairs(report.entries) do
+      if not entry.visible and entry.matchesSearch then
+        total=total+1
+        if shown<30 then
+          shown=shown+1
+          det:Text(entry.name.." · "..entry.profession,C.text)
+          det:Text(labels[entry.primaryReason] or "Excluded",C.gold)
+          if entry.useReason then det:Text(entry.useReason,C.muted) end
+          if not entry.levelKnown and entry.flags.level then det:Text("Required item level is not cached/confirmed.",C.muted) end
+          local recipeKey=entry.key
+          det:Buttons({{"Inspect recipe",function() UI:OpenDetails("recipe",recipeKey) end}})
+        end
+      end
+    end
+    if total==0 then det:Text("No hidden entries match this search.",C.muted)
+    elseif total>shown then det:Text("Showing "..shown.." of "..total.." matching hidden entries. Narrow your search for more specific results.",C.muted) end
   elseif kind == "recipe" then
     local e
     for _, x in ipairs(ns.RecipeIndex()) do if x.key == key then e = x end end
@@ -4507,7 +4781,7 @@ function UI:FillDetails()
           tip="Raises the bank's needs to cover five crafts."}})
       end
     end
-    if e.item then
+    if e.item and ns.IsBoP(e.item)~=true then
       det:Gap()
       det:Buttons({ { "Request one from the bank", function()
         UI:SetView("requests"); UI.itemBox:SetText(ns.ItemLink(e.item)); UI.qtyBox:SetFocus()
@@ -4603,9 +4877,6 @@ do
     end)
     b:SetScript("OnClick", function(self)
       if self.key=="bank" and UI.state.bank.mode then UI.state.bank.mode=nil; UI:CloseDetails() end
-      -- the sidebar always opens Groups on Everything, so a board picked earlier
-      -- (Events from the calendar, say) doesn't hide run requests and groups
-      if self.key=="activities" and UI.view~="activities" then UI.state.activities.kind="all" end
       if v.onSelect then v.onSelect() else UI:SetView(self.key) end
     end)
     b.key = key
@@ -4692,6 +4963,11 @@ local NAV_BREAK = { bank = 1, membertools = 2 }
 -- Layout / view switching / refresh
 ---------------------------------------------------------------------------
 function UI:Layout()
+  local delta=ReadingDelta()
+  HEADER_H,TOOLBAR_H,COMPOSER_H,FOOTER_H,ROW_H=36+2*delta,34+2*delta,36+2*delta,24+2*delta,40+4*delta
+  SIDEBAR_W,SUBNAV_W,DETAILS_W=88+4*delta,158+6*delta,300+12*delta
+  header:SetHeight(HEADER_H); footer:SetHeight(FOOTER_H); side:SetWidth(SIDEBAR_W)
+  syncText:SetWidth(SIDEBAR_W-16); page:SetHeight(48+2*delta)
   local v = Views[self.view]
   local group = groupFor[self.view]
   self.wideNav = group ~= nil and self:GetWidth() >= 930 and not (ns.MailboxOpen and ns.MailboxOpen())
@@ -4713,7 +4989,7 @@ function UI:Layout()
   else
     sectionTabs:SetPoint("TOPLEFT", content, "TOPLEFT")
     sectionTabs:SetPoint("TOPRIGHT", content, "TOPRIGHT")
-    sectionTabs:SetHeight(group and 30 or 0.01)
+    sectionTabs:SetHeight(group and 30+2*delta or 0.01)
     sectionLine:SetPoint("BOTTOMLEFT"); sectionLine:SetPoint("BOTTOMRIGHT"); sectionLine:SetHeight(1)
     page:SetPoint("TOPLEFT", sectionTabs, "BOTTOMLEFT")
     page:SetPoint("TOPRIGHT", sectionTabs, "BOTTOMRIGHT")
@@ -4767,6 +5043,26 @@ function UI:Layout()
     self.itemBox.ph:SetText(itemW >= 200 and "Item: shift-click or drag it here" or (itemW >= 150 and "Item: shift-click or drag" or "Item (shift-click)"))
     self.action:SetLabel(need and "Set need" or "Request")
     if wantFor and not officerFor then self:UpdateForButton() end
+    for _,control in ipairs({self.itemBox,self.qtyBox,self.noteBox,self.kindBtn,self.forBox,self.forBtn,self.action}) do control:ClearAllPoints() end
+    if delta>0 then
+      local rowH=22+2*delta
+      composer:SetHeight(2*rowH+18)
+      self.action:SetWidth(math.max(90,TextWidth(self.action.text)+18))
+      self.qtyBox:SetWidth(46+delta*3)
+      self.itemBox:SetWidth(math.max(80,width-32-self.qtyBox:GetWidth()-self.action:GetWidth()))
+      self.itemBox:SetPoint('TOPLEFT',10,-6)
+      self.qtyBox:SetPoint('TOPLEFT',self.itemBox,'TOPRIGHT',6,0)
+      self.action:SetPoint('TOPRIGHT',-10,-6)
+      self.kindBtn:SetWidth(math.max(96,TextWidth(self.kindBtn.text)+18)); self.kindBtn:SetPoint('TOPLEFT',10,-rowH-12)
+      self.noteBox:SetWidth(math.max(80,width-forW-26)); self.noteBox:SetPoint('TOPLEFT',10,-rowH-12)
+      self.forBox:SetPoint('TOPRIGHT',-10,-rowH-12); self.forBtn:SetPoint('TOPRIGHT',-10,-rowH-12)
+    else
+      self.action:SetWidth(90); self.qtyBox:SetWidth(46); self.kindBtn:SetWidth(96)
+      self.itemBox:SetPoint('LEFT',10,0); self.qtyBox:SetPoint('LEFT',self.itemBox,'RIGHT',6,0)
+      self.noteBox:SetPoint('LEFT',self.qtyBox,'RIGHT',6,0); self.kindBtn:SetPoint('LEFT',self.qtyBox,'RIGHT',6,0)
+      self.forBox:SetPoint('LEFT',self.noteBox,'RIGHT',6,0); self.forBtn:SetPoint('LEFT',self.noteBox,'RIGHT',6,0)
+      self.action:SetPoint('RIGHT',-10,0)
+    end
   end
 end
 
@@ -4807,7 +5103,25 @@ local TAB_ALIASES = { Needs = "needs", Shopping = "shopping", Bank = "bank", Req
   Donations = "donations", Crafters = "crafters", Officer = "officer" }
 function UI:SetTab(name) self:SetView(TAB_ALIASES[name] or name) end
 
+local filterPreferencesReady=false
+local function SaveVisibleFilters()
+  if filterPreferencesReady and ns.SavePageFilters then
+    for _,page in ipairs({"recipes","activities"}) do
+      if UI.state[page] then ns.SavePageFilters(page,UI.state[page]) end
+    end
+  end
+end
+ns.On("PLAYER_LOGIN",function()
+  if ns.LoadPageFilters then
+    for _,page in ipairs({"recipes","activities"}) do
+      if UI.state[page] then ns.LoadPageFilters(page,UI.state[page]) end
+    end
+    filterPreferencesReady=true
+  end
+end)
+ns.On("PLAYER_LOGOUT",SaveVisibleFilters)
 function UI:Refresh()
+  SaveVisibleFilters()
   if not self:IsShown() or not self.view then return end
   self.emptyAction:Hide()
   self:SetFilterSummary()
@@ -4862,6 +5176,7 @@ function UI:Refresh()
     end
     if group and group[1] == key then
       local button = group.button
+      button:SetWidth(SIDEBAR_W-12)
       button:SetHeight(step - 2)
       button.text:SetShown(not compact)
       button:ClearAllPoints(); button:SetPoint("TOPLEFT", 6, y); y = y - step
@@ -4879,15 +5194,15 @@ function UI:Refresh()
         b.icon:Show()
         b.label:Show()
         if self.wideNav then
-          b:SetSize(SUBNAV_W-16,34)
+          b:SetSize(SUBNAV_W-16,34+2*ReadingDelta())
           b:SetPoint("TOPLEFT",8,subY)
-          subY=subY-37
+          subY=subY-37-2*ReadingDelta()
           b.strip:SetPoint("TOPLEFT"); b.strip:SetPoint("BOTTOMLEFT"); b.strip:SetWidth(2)
           b.label:SetPoint("LEFT",b.icon,"RIGHT",7,0)
           b.badge:SetHeight(14)
           b.badge:SetPoint("RIGHT",-6,0)
         else
-          b:SetSize(tabWidth,28)
+          b:SetSize(tabWidth,28+2*ReadingDelta())
           b:SetPoint("TOPLEFT",tabX,-1)
           tabX=tabX+tabWidth
           b.strip:SetPoint("BOTTOMLEFT"); b.strip:SetPoint("BOTTOMRIGHT"); b.strip:SetHeight(2)
@@ -4913,7 +5228,7 @@ function UI:Refresh()
       end
       if n and n > 0 then
         b.badge.text:SetText(n > 99 and "99+" or tostring(n))
-        b.badge.bg:SetColorTexture(bg[1], bg[2], bg[3], 1)
+        Contrast:Color(b.badge.bg,bg,"texture",1)
         SetColor(b.badge.text, fg)
         b.badge:SetWidth(math.max(20, (b.badge.text:GetStringWidth() or 10) + 10))
         b.badge:Show()
@@ -5030,6 +5345,8 @@ function UI:Refresh()
     if v == Views.recipes then
       local st = self.state.recipes
       self.recipeUsableChip:SetOn(st.usable)
+      self.recipeExcludedChip:SetShown(st.usable)
+      self.recipeExcludedChip:SetOn(st.showExcluded)
       for _, option in ipairs(RECIPE_LEVELS) do if option.value==(st.level or false) then self.recipeLevelChip:SetLabel(option.label) end end
       self.recipeLevelChip:SetOn(st.level~=nil)
       self.recipeCategoryChip:SetLabel(st.category or "All categories")
@@ -5097,9 +5414,16 @@ function UI:Refresh()
     return
   end
   if bar and toolbar:IsShown() then
-    local wrap=bar:Fit(self.mainWidth or width)
+    bar:Fit(self.mainWidth or width)
     local syncFiltersVisible=v==Views.sync and self.state.sync.filter~="mine"
-    toolbar:SetHeight(TOOLBAR_H+((wrap or syncFiltersVisible) and 28 or 0))
+    local extraRows=math.max(0,(bar.rowCount or 1)-1)
+    if syncFiltersVisible then
+      bar.status:ClearAllPoints(); bar.sort:ClearAllPoints()
+      bar.status:SetPoint("TOPLEFT",bar,"TOPLEFT",10,-6-(extraRows+1)*bar.rowStep)
+      bar.sort:SetPoint("TOPLEFT",bar,"TOPLEFT",148,-6-(extraRows+1)*bar.rowStep)
+      extraRows=extraRows+1
+    end
+    toolbar:SetHeight(6+(extraRows+1)*bar.rowStep)
   end
   ShowRows(rows, width, v.icon)
   local filtersOn=v.filtered and v.filtered()
@@ -5150,12 +5474,33 @@ function UI:Refresh()
   end
 end
 
+function UI:ApplyContrast()
+  Contrast:Apply()
+  self.contrastPaintVisits,self.contrastPaintPasses=Contrast.visits,Contrast.passes
+end
+ns.MainContrastChanged=function()
+  UI:ApplyContrast()
+  if UI:IsShown() then UI:Refresh() end
+end
+function UI:ApplyReadability()
+  self.readabilityPasses=(self.readabilityPasses or 0)+1
+  local count=0
+  for fs in pairs(readableFonts) do ApplyReadingFont(fs); count=count+1 end
+  for control,base in pairs(readableControls) do if not (control.IsProtected and control:IsProtected()) then control:SetHeight(base+2*ReadingDelta()) end end
+  self.readabilityFontVisits=count
+end
+ns.ReadabilityChanged=function()
+  UI:ApplyReadability(); UI:Layout()
+  if UI:IsShown() then UI:Refresh() end
+  if ns.RefreshGoldReadability then ns.RefreshGoldReadability() end
+end
 UI:SetScript("OnShow", function(self)
+  self:ApplyContrast(); self:ApplyReadability()
   ns.RequestRoster()
   if not self.view then self:SetView("home") else self:Layout(); self:Refresh() end
 end)
 
-ns.On("PLAYER_LOGIN", function() UI:RestoreLayout() end)
+ns.On("PLAYER_LOGIN", function() UI:ApplyContrast(); UI:ApplyReadability(); UI:RestoreLayout() end)
 local function RefreshMailboxLayout()
   if UI:IsShown() then UI:Layout(); UI:Refresh() end
 end

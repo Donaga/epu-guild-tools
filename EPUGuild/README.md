@@ -3,16 +3,21 @@
 A guild helper for **E Pluribus Unum** on WoW: Forever. It covers the time before the guild has a real guild bank, and stays useful after.
 
 ## Install
+
+For the current stable download, exact folder layout and helper setup, use the [install/support guide](https://github.com/Donaga/epu-guild-tools/blob/fix/gold-chart-labels/docs/install-and-support.md). Stable is **0.43.3** as checked 2026-12-10; this checkout's **0.47.1** is an unreleased candidate with live checks pending.
+
 **Recommended:** install it with the CurseForge app from https://www.curseforge.com/wow/addons/epu-guild-tools (click **Install**, pick your Forever install). The app keeps it updated. WowUp (Install from URL with the GitHub link) and the EPU updater work too; use just one.
 
 **By hand:**
 1. Unzip so the folder is `World of Warcraft\_forever_\Interface\AddOns\EPUGuild\`. The `_forever_` folder name may differ; it's the folder for the Forever client. Inside it you should see `EPUGuild.toc`.
-2. Restart the game or type `/reload`.
-3. If the AddOns list says **Out of date**, run `/dump select(4, GetBuildInfo())` in game and put that number on the `## Interface:` line of `EPUGuild.toc`. You can also tick "Load out of date AddOns" instead.
+2. Quit WoW fully before installation/update, then start it again. Updates that add files/folders require this full restart; `/reload` alone does not load new files.
+3. If the AddOns list says **Out of date**, confirm you chose the Forever client and current stable package. Report the client/build and addon version to the organiser. Do not edit the TOC to claim compatibility with an unverified client.
 
 Everyone in the guild should install it. The more members who have it, the more complete the data is.
 
-## Upgrading to 0.10
+## Historical migration note: 0.10
+
+This is retained for old installations. Current Discord linking/setup is described in the [companion guide](https://github.com/Donaga/epu-guild-tools/blob/main/epu-discord/README.md#linking-and-classrank-roles-023) and the [current support guide](https://github.com/Donaga/epu-guild-tools/blob/fix/gold-chart-labels/docs/install-and-support.md).
 
 Update the addon for everyone and update the Discord companion on the officer PC together, then `/reload` and `/epu sync`. Log onto each alt once to confirm its main/alt relationship. Unverified claims from older clients are no longer used as proof of ownership. Existing Discord links need `/link` followed by officer approval using `/approve_link user: character:`; each character is verified separately.
 
@@ -49,7 +54,7 @@ automatic group invites or public guild-chat messages are sent.
 
 When a guildmate in your zone (and not on another layer) has a quest you have, you both get one **Same quest nearby** notification, once per guildmate and quest, after combat if you're fighting. It follows your notification settings.
 
-Sharing is **on by default**: EPU sends which quests are in your log (up to 25, not ones ready to turn in) and your zone to online guildmates. It is kept only in memory, expires after five minutes, and is never saved in guild data or sent to Discord. Turn it off under **Quests → Sharing**. Showing your objective progress (for example 3/8) is optional, per quest, up to eight quests. Exact quest IDs are matched; phases and quest-chain steps can still differ.
+Sharing is **on by default**: EPU sends which quests are in your log (up to 25, not ones ready to turn in) and your zone to online guildmates. It is kept only in memory, expires after five minutes, and is never saved in guild data or sent to Discord. Turn it off under **Quests â†’ Sharing**. Showing your objective progress (for example 3/8) is optional, per quest, up to eight quests. Exact quest IDs are matched; phases and quest-chain steps can still differ.
 
 ### Returning-player catch-up
 
@@ -138,7 +143,7 @@ The sidebar has three blocks: **Home, Groups, Guildmates** (playing together), *
 - **Guildmates** is a table: name, level (green within 5 of yours), zone, layer, group status, EPU and role. **Show** picks Online, Everyone, Near my level, Looking for a partner or On my layer. **I want a partner** flags you as looking for a leveling partner in everyone's list and on your tooltip until you turn it off or log out. **Right-click** a guildmate (here, on a name in chat, on a conversation or on a map pin) for a menu like WoW's own chat menu: whether they're online, whisper, invite, add friend, ignore, who, copy name, set a waypoint to them (when they share their location), ask to join their layer, and **More WoW options** for the game's own menu.
 - The floating **Events bubble** has a small **Groups** button: click to find a group, right-click to start one.
 
-Shortcuts: `/epu groups`, `/epu lfg` to start a group, and `/epu who` for guildmates online. Key bindings for opening the addon, Groups, Create a group and Guildmates are under **Options → Keybindings → AddOns** (restart WoW once after updating to 0.27 so they appear).
+Shortcuts: `/epu groups`, `/epu lfg` to start a group, and `/epu who` for guildmates online. Key bindings for opening the addon, Groups, Create a group and Guildmates are under **Options â†’ Keybindings â†’ AddOns** (restart WoW once after updating to 0.27 so they appear).
 
 ## Bank managers (0.27.2+)
 
@@ -388,3 +393,7 @@ Fully quit and restart WoW after installing 0.42, which adds WorkflowTools.lua.
 - **Category vault**: pick up an item and hover a slot to preview the destination tab/slot. The status line also updates on cursor changes. The live plan is checked again when you drop; nothing is moved by a preview.
 - **Market > Evidence**: compare price freshness and available sales evidence. Source demand/sell-through values are estimates, not a history of your own completed sales; even stronger evidence does not guarantee profit.
 - **Notification settings > Use a preset**, or `/epu noticepresets`: Quiet uses digest, Social uses instant alerts, Organiser uses digest with instant event alerts/reminders. Existing quiet hours, mutes and sharing options remain in effect.
+
+0.44.0 is available as an opt-in GitHub pilot; stable remains 0.43.3. The 0.47.1 chart patch candidate in this checkout is not published and is not part of that pilot.
+
+The 0.47.0 pilot is already published; this checkout contains the separate unreleased 0.47.1 chart patch candidate.

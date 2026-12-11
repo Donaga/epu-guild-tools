@@ -179,9 +179,64 @@ function ns.GuideBracket(r,p)
   local lo=p.level<10 and 1 or math.floor(p.level/10)*10
   return "level:"..p.class..":"..lo..":"..tostring(p.focus),"Level "..p.level..(p.focus and (" · "..p.focus) or " · class-wide")
 end
+-- Coverage is independent of search/Saved and never changes private guide state.
+-- Only counts sources for this character; excluded sources are not exposed as links.
+function ns.GuideCoverage(p,professionOnly)
+  p=p or ns.GuidePlayer()
+  local gaps={}
+  local function Gap(key,title,message) gaps[#gaps+1]={key=key,title=title,message=message} end
+  if not p.class or not p.level then
+    Gap("profile","Character information unavailable","Class and level are needed to check guide coverage. Refresh your information in Options.")
+    return gaps
+  end
+  local function Inspect(key,title,predicate)
+    local total,level,skill,focus,available=0,0,0,0,0
+    for _,r in ipairs(ns.GUIDE_CATALOG or {}) do
+      if predicate(r) and (not r.class or r.class==p.class) and (not r.faction or r.faction==p.faction) then
+        total=total+1
+        if p.level>=(r.minLevel or 1) and p.level<=(r.maxLevel or 60) then
+          level=level+1
+          local prof=r.profession and p.professions[r.profession]
+          if not r.profession or (prof and prof.rank>=(r.minSkill or 1) and prof.rank<=(r.maxSkill or 300)) then
+            skill=skill+1
+            if (not r.spec or r.spec==p.focus) and (not r.focus or not p.focus or r.focus==p.focus) then
+              focus=focus+1
+              if ns.GuideRelevant(r,p) then available=available+1 end
+            end
+          end
+        end
+      end
+    end
+    local reason
+    if total==0 then reason="No source is cataloged for this character's "..title.."."
+    elseif level==0 then reason="No cataloged source covers your current level ("..p.level..")."
+    elseif skill==0 then reason="No cataloged source covers your current profession skill bracket."
+    elseif focus==0 then reason=p.focus and ("No cataloged source matches "..p.focus.." at your current level.") or "Choose a playstyle in Options to check specialization-specific sources."
+    elseif available==0 then reason="Matching sources are unavailable or awaiting review; their links are hidden." end
+    if reason then Gap(key,title.." coverage",reason.." Check current in-game requirements or ask a guild helper.") end
+    return available
+  end
+  if not professionOnly then
+    Inspect("class","class guides",function(r) return r.class==p.class and (HasTopic(r,'class') or HasTopic(r,'leveling')) end)
+    if p.focus then
+      local n=Inspect("spec",p.focus.." guides",function(r) return r.class==p.class and (r.spec==p.focus or r.focus==p.focus) end)
+      if n==0 then gaps[#gaps].message=gaps[#gaps].message.." Class-wide references may still be available; they do not establish coverage for this playstyle." end
+    end
+  end
+  local ids={}; for id in pairs(p.professions) do ids[#ids+1]=id end; table.sort(ids)
+  for _,id in ipairs(ids) do
+    local prof=p.professions[id]
+    Inspect("profession:"..id,prof.name.." (skill "..prof.rank..")",function(r) return r.profession==id end)
+  end
+  if professionOnly and #ids==0 then Gap("professions","No learned professions detected","Learn a profession, or refresh your information in Options if it is already learned. Profession information may be unavailable.") end
+  return gaps
+end
 function ns.GuideReviewLabel(r)
-  local age=math.max(0,math.floor((ns.Now()-(r.reviewEpoch or 0))/86400))
-  local label=r.status=="beta" and "Beta-derived" or (r.status=="prelaunch" and "Pre-launch source" or "Source checked")
+  local labels={reviewed="Reviewed source (live advice at review)",beta="Beta-derived · uncertain",prelaunch="Pre-launch source · uncertain",
+    needs_review="Needs review · uncertain",unavailable="Unavailable"}
+  local label=labels[r.status] or "Source status unknown · uncertain"
+  if not r.reviewed or not r.reviewEpoch then return label.." · review date unknown" end
+  local age=math.max(0,math.floor((ns.Now()-r.reviewEpoch)/86400))
   return label.." · reviewed "..r.reviewed..(age>14 and " · review due" or "")
 end
 function ns.SetGuideSaved(id,on)

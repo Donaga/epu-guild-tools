@@ -211,6 +211,11 @@ local function Render()
     end
 
   elseif state.tab == "dungeons" then
+    if ns.OpenQuestProgress then
+      flow:Card({title="Quest completion evidence", sub="Review game flags, Questie turn-ins and optional Attune progress for this character.",
+        note="Read-only evidence; manual readiness stays yours to confirm.",actionText="Quest progress",actionWidth=112,
+        onAction=function() ns.OpenQuestProgress() end})
+    end
     local selected
     for _, d in ipairs(ns.DUNGEON_READINESS or {}) do
       if d.id == state.dungeonId then selected = d; break end
@@ -456,7 +461,7 @@ local function Render()
 
   elseif state.tab == "camping" then
     flow:Section("Camping Blueprints (Tier " .. (state.campTier == 0 and "2 & 3" or tostring(state.campTier)) .. ")")
-    flow:Paragraph("Tier 1 camp items are learned from trainers (~Skill 20). Tier 2 (Skill 140) and Tier 3 (Skill 300) Blueprints drop from dungeon bosses.", col.muted)
+    flow:Paragraph("Find the named boss and dungeon below. Skill is the blueprint learning requirement; campfires and Tanning Rack have different thresholds. Sources reviewed December 11, 2026. Alternate drops marked reported need confirmation.", col.muted)
 
     local myProfs = (ns.GuidePlayer and ns.GuidePlayer().professions) or {}
     local profNames = {}
@@ -478,8 +483,8 @@ local function Render()
         flow:Card({
           title = string.format("[T%d · %s %d] %s%s", bp.tier, bp.profession, bp.skill, bp.name, knowsProf and "  (Your Prof)" or ""),
           titleColor = iHave and col.green or (knowsProf and col.blue or (bp.tier == 3 and col.gold or col.white)),
-          sub = "Drop / Source: " .. bp.source,
-          note = bp.effect .. "\nGuildmates with station: " .. (#ownerNames > 0 and table.concat(ownerNames, ", ") or "None reported yet"),
+          sub = "Dungeon: " .. bp.dungeon,
+          note = "Boss: " .. bp.boss .. "\n" .. bp.effect .. (bp.sourceNote and ("\nSource note: " .. bp.sourceNote) or "") .. "\nGuildmates with station: " .. (#ownerNames > 0 and table.concat(ownerNames, ", ") or "None reported yet"),
           actionText = iHave and "Have It" or "Mark Learned",
           actionWidth = 108,
           onAction = function()

@@ -186,9 +186,15 @@ local function Refused(result)
   return type(result) == "number" and THROTTLED[result] == true
 end
 
+local function QueueValid(m)
+  if not m.valid then return true end
+  if m.expires and GetTime()>m.expires then return false end
+  local ok,keep=pcall(m.valid)
+  return ok and not (issecretvalue and issecretvalue(keep)) and keep and true or false
+end
 local function pump()
   local m = queue[1]
-  while m and m.valid and (GetTime()>m.expires or not m.valid()) do
+  while m and not QueueValid(m) do
     table.remove(queue,1)
     m=queue[1]
   end
@@ -221,24 +227,57 @@ local function pump()
   C_Timer.After(SPACING, pump)
 end
 
-function ns.Send(kind, data, channel, target)
+-- Only bounded interactive control/request shapes may use the existing FIFO
+-- priority lane. Receiver/producers still own validation and authority.
+local function PriorityCount(t,limit)
+  if type(t)~='table' then return end
+  local n=0;for _ in pairs(t) do n=n+1;if n>limit then return end end;return n
+end
+local function PriorityText(v,limit) return ns.IsReadableString(v) and #v>0 and #v<=limit end
+local function PriorityInt(v,lo,hi)
+  return not (issecretvalue and issecretvalue(v)) and type(v)=='number' and v==v and v>=lo and v<=hi and v%1==0
+end
+local function SmallPriority(kind,data,channel,bytes)
+  if type(data)~='table' or (channel~='GUILD' and channel~='WHISPER') or bytes>8192 then return false end
+  if kind=='D' and next(data)=='req' and next(data,'req')==nil and channel=='GUILD' then
+    local n=PriorityCount(data.req,12)
+    if not n or n<1 or type(ns.ValidRequest)~='function' then return false end
+    for id,record in pairs(data.req) do if not PriorityText(id,180) or not ns.ValidRequest(record) then return false end end
+    return true
+  elseif kind=='D' and bytes<=512 and next(data)=='supply' and next(data,'supply')==nil then
+    local e=data.supply
+    return PriorityCount(e,5)==5 and #e==5 and e[1]==1 and PriorityText(e[2],256) and e[2]==ns.GuildKey()
+      and e[3]=='q' and PriorityText(e[4],120) and PriorityCount(e[5],2)==2 and #e[5]==2
+      and PriorityInt(e[5][1],1,1e12) and PriorityInt(e[5][2],0,83)
+  elseif kind=='v' and bytes<=2048 and data.v==1 and PriorityText(data.guild,256) and data.guild==ns.GuildKey() then
+    if data.query==true then return bytes<=512 and PriorityCount(data,3)==3 and data.record==nil end
+    if PriorityCount(data,3)~=3 or data.query~=nil or PriorityCount(data.record,10)~=10 then return false end
+    local r=data.record
+    return r.v==1 and PriorityText(r.owner,96) and PriorityText(r.request,128) and PriorityText(r.recipient,96)
+      and PriorityText(r.requestToken,1024) and type(r.on)=='boolean' and PriorityInt(r.remaining,1,1000000)
+      and PriorityInt(r.revision,1,1e12) and PriorityInt(r.issued,1,1e12) and PriorityInt(r.expires,1,1e12)
+      and r.revision>=r.issued and r.expires==r.issued+(r.on and 300 or 0)
+  end
+  return false
+end
+
+function ns.Send(kind, data, channel, target, valid)
+  if valid~=nil and type(valid)~="function" then return false end
   channel = channel or "GUILD"
   if channel == "GUILD" and not IsInGuild() then return end
   local body = kind .. ns.Serialize(data)
   if #body > 262144 or #queue > 12000 then return false end
-  -- Individual request changes should not wait behind a full guild snapshot.
-  -- Keep their order and send them through the same rate limit and cooldown.
-  local requests = kind == "D" and channel == "GUILD" and type(data) == "table"
-    and next(data) == "req" and next(data, "req") == nil and data.req
-  local first = type(requests) == "table" and next(requests)
-  local priority = first and next(requests, first) == nil
+  -- Small reviewed request batches, supply queries and claims should not
+  -- expire behind bulk recipes. Budget, retry and chunk order are unchanged.
+  local priorityOK,priority=pcall(SmallPriority,kind,data,channel,#body)
+  priority=priorityOK and priority==true
   local position = #queue + 1
   if priority then
     position = 1
     while queue[position] and queue[position].request do position = position + 1 end
   end
   local function Enqueue(message)
-    table.insert(queue, position, { message, channel, target, request = priority })
+    table.insert(queue, position, { message, channel, target, request = priority, valid = valid })
     position = position + 1
   end
   if #body + 1 <= MAX_SINGLE then
