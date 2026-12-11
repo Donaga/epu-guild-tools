@@ -286,6 +286,7 @@ local commands={
  {"Donations","Guild donation history","open:donations"}, {"Crafters","Guild profession directory","open:crafters"},
  {"Recipes","Guild crafting recipes and materials","open:recipes"}, {"Projects","Guild material projects","open:projects"},
  {"Settings","Addon preferences and options","open:settings"}, {"Getting started","Member onboarding checklist","open:onboarding"},
+ {"Reputation","Faction reputation categories standing goals favorites history rep per hour","rep"},
  {"Quest progress","Quest completion evidence Questie Attune current character","questprogress"},
  {"XP history","Experience sources daily weekly monthly and leveling rates","xp"},
  {"Gold and budget","Spending income and weekly budget","gold"}, {"Rate bar","XP gold and profession session rates","bar settings"},
