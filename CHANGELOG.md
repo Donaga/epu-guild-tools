@@ -1,3 +1,12 @@
+## 0.47.2
+
+- Camping now covers 26 separate blueprints, with named dungeon and boss sources across all twelve professions.
+- Correct misleading station names, locations and exceptional skill requirements; include source-review documentation and mark disputed alternate drops.
+- Preserve saved camping declarations without converting old ambiguous names into guessed learned recipes.
+- Fix the read-only Attune adapter: repeated provider step IDs no longer hide unrelated progress or independently stored percentages. Ambiguous chain counts remain unavailable.
+- Correct support/release metadata. Includes the earlier readable gold chart, XP and reputation features.
+- Full live acceptance remains incomplete. This patch does not change or bypass stable-promotion requirements.
+
 ## 0.47.1
 
 - Simplify the Gold Tracker donut: remove crowded slice numbers and crossing leader lines.
