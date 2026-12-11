@@ -48,4 +48,8 @@ with patch.dict(os.environ,{'GITHUB_RUN_ID':'123','OWNER_RELEASE_EXCEPTION':r.OW
   check('non-owner or wrong workflow cannot dispatch '+key,rejects(lambda:r.approved_workflow_owner(API(altered))))
  with patch.dict(os.environ,{'OWNER_RELEASE_EXCEPTION':''}):
   check('default dispatch does not activate exception',rejects(lambda:r.approved_workflow_owner(API(run))))
+notes=r.promotion_changelog(b'## 0.47.2\nOriginal notes\n\n## 0.47.1\nOlder notes\n',e).decode()
+check('CurseForge current-version notes disclose the one-time exception before older sections',notes.index('one-time exception')<notes.index('## 0.47.1') and 'volunteer cloud roundtrip' in notes)
+check('ordinary changelog bytes remain unchanged',r.promotion_changelog(b'unchanged',{})==b'unchanged')
+check('exception cannot publish notes without its version section',rejects(lambda:r.promotion_changelog(b'## 0.47.3\nWrong version',e)))
 print('Owner exception checks:',failed,'failed');sys.exit(bool(failed))

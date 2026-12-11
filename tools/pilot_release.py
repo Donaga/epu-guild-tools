@@ -169,6 +169,20 @@ def attach(api, tag, source, directory):
     return manifest
 
 
+def promotion_changelog(changelog, evidence):
+    if 'owner_exception' not in evidence:
+        return changelog
+    text = changelog.decode('utf-8')
+    heading = re.search(r'^## 0\.47\.2[^\S\n]*$', text, re.M)
+    require(heading is not None, 'Approved release changelog section missing')
+    disclosure = ('\n\nStable publication was explicitly approved by the owner as a one-time '
+                  'exception to incomplete full live acceptance. Remaining cases, including '
+                  'volunteer cloud roundtrip, are unverified. Packaged helper startup and '
+                  'normal managed-launch tests passed with protections unchanged. '
+                  'Future acceptance requirements and all retained-byte checks remain enforced.\n')
+    return (text[:heading.end()] + disclosure + text[heading.end():]).encode('utf-8')
+
+
 def promote(api, tag, evidence, destination, owner_login=None):
     version(tag)
     before = api.release(tag)
@@ -208,7 +222,7 @@ def promote(api, tag, evidence, destination, owner_login=None):
             'Latest stable release changed during verification')
     changelog = api.changelog(manifest['source_commit'])
     require(isinstance(changelog, bytes) and len(changelog) <= 1024*1024, 'Invalid source changelog')
-    (destination/'CHANGELOG.md').write_bytes(changelog)
+    (destination/'CHANGELOG.md').write_bytes(promotion_changelog(changelog, evidence))
     # The only promotion mutation changes metadata of this release. No upload/build.
     api.promote(before['id'])
     after = api.release(tag)
