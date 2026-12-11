@@ -79,7 +79,10 @@ local function Read()
    local follow=Field(s,"FOLLOW")
    if not ID(step) or not Text(kind,60) or not Public(follow) or follow~=nil and type(follow)~="boolean" and follow~=0 and follow~=1 then return Unknown("Attune step schema is unsupported or unreadable.",version,who,at) end
    local key=chain.."-"..step
-   if keys[key] then return Unknown("Attune step identities are ambiguous.",version,who,at) end;keys[key]=true
+   -- Provider datasets may repeat a step key (including Spacer/Item variants).
+   -- Keep the independently stored percentage; no definition wins a tie.
+   local previous=keys[key]
+   if previous then previous.ambiguousSteps=true;row.ambiguousSteps=true else keys[key]=row end
    for _,field in ipairs({"NORACE","VALIDFROM","VALIDTO"}) do
     local value=Field(s,field)
     if not Public(value) then return Unknown("Attune step context is unreadable.",version,who,at) end
@@ -98,10 +101,13 @@ local function Read()
  if count==0 then return Unknown("Attune step definitions are not initialized.",version,who,at) end
  local rows={}
  for _,row in next,selected do
-  if row.filtered then row.completedSteps=nil;row.totalSteps=nil;row.reason=CAUTION.." Step counts are unavailable because provider race/patch filtering was not invoked." end
+  if row.ambiguousSteps then
+   row.completedSteps=nil;row.totalSteps=nil;row.countScope="unavailable";row.countsUnavailable="duplicate-step-identities"
+   row.reason=CAUTION.." Step counts are unavailable because this chain has duplicate step identities; no definition was selected."
+  elseif row.filtered then row.completedSteps=nil;row.totalSteps=nil;row.reason=CAUTION.." Step counts are unavailable because provider race/patch filtering was not invoked."
+  elseif row.totalSteps==0 then row.completedSteps=nil;row.totalSteps=nil;row.reason=CAUTION.." No countable definition steps were available."
+  else row.reason=CAUTION.." Counts are stored non-spacer/non-follow-up marks, not the provider percentage denominator." end
   row.filtered=nil
-  if row.totalSteps==0 then row.completedSteps=nil;row.totalSteps=nil;row.reason=CAUTION.." No countable definition steps were available." end
-  if row.totalSteps then row.reason=CAUTION.." Counts are stored non-spacer/non-follow-up marks, not the provider percentage denominator." end
   rows[#rows+1]=row
  end
  table.sort(rows,function(a,b) if a.percent~=b.percent then return a.percent>b.percent end;if a.name~=b.name then return a.name<b.name end;return a.id<b.id end)
