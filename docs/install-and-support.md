@@ -1,6 +1,8 @@
 # Current installation, support and release guide
 
-Reviewed against the published **[v0.47.1 opt-in pilot](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.47.1)** at source `46d64371875e5e6c798bf87daebc7407a40e08eb`: 6,565 automated checks passed, all six CI checks passed, and its six official assets were verified. **[v0.43.3](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3) remains stable.** The pilot includes XP history, quest evidence, reputation tracking and the clearer gold chart. Completed automated checks and package verification are distinct from remaining live-client/volunteer acceptance; this guide is not a claim that those checks passed.
+Reviewed for the **[v0.47.2 stable rollout](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.47.2)**, whose retained packages come from source `3ca94a4a119710029687b0bbc4d222e4c880b4fc`. The candidate passed 6,586 automated checks, all six exact-source CI checks and packaging; all six official assets were verified. The owner confirmed the in-game fixes, and real helper startup plus managed launcher/window tests passed with Avast protections unchanged.
+
+**Release acceptance:** the owner explicitly approved this version as a [one-time exception to the incomplete full live-check record](release-evidence/v0.47.2-approval.md). Volunteer cloud roundtrip and other unverified cases remain labeled unverified. Avast's formal verdict is not inferred from a successful launch. Future gate requirements are unchanged.
 
 | Your role | Start here | What you need |
 |---|---|---|
@@ -11,7 +13,7 @@ Reviewed against the published **[v0.47.1 opt-in pilot](https://github.com/Donag
 
 ## Choose the right download
 
-The [latest published release](https://github.com/Donaga/epu-guild-tools/releases/latest) is the stable download source. Confirm its version rather than treating a branch's TOC as a published release. These exact asset families existed on v0.43.3 at review:
+The [latest published release](https://github.com/Donaga/epu-guild-tools/releases/latest) is the stable download source. Confirm its version rather than treating a branch's TOC as a published release. These asset families are included in v0.47.2:
 
 | Asset | Purpose |
 |---|---|

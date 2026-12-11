@@ -3,8 +3,8 @@
 Guild bank and guild helper tools for **E Pluribus Unum** on WoW: Forever.
 
 **Install/support:** start with the [current member, officer and sync-helper guide](docs/install-and-support.md).
-Published stable: **[0.43.3](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3)** (checked 2026-12-10).
-The **0.47.2 patch is an unreleased candidate**. Candidate controls below and in development docs are not proof they are available in stable packages or have passed live WoW/volunteer installation checks.
+Stable release: **[0.47.2](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.47.2)** — owner-approved rollout on December 11, 2026.
+This release uses the retained verified packages. The owner approved a one-time exception to incomplete live acceptance; [the exact approval and remaining limits](docs/release-evidence/v0.47.2-approval.md) are recorded without inventing test passes. Future release requirements remain unchanged.
 
 | Folder | What it is |
 |---|---|
@@ -108,6 +108,6 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 `tests/run_all.py gold` (or `helper`, `recipe`, etc.) runs matching suites, not the full release regression set. On Windows, also run `./tests/test_updater.ps1 -ScratchRoot $env:TEMP` for isolated staged-install/inbox-preservation checks. See [test and package verification](docs/install-and-support.md#developer-validation) for packaged-helper and live-client distinctions.
 
-0.47.1 is published as an opt-in GitHub pilot; stable remains 0.43.3. The 0.47.2 camping/Attune patch in this checkout is a separate candidate pending publication.
+0.47.2 is the owner-approved stable rollout. Earlier pilot tags and their assets remain retained.
 
-The 0.47.2 patch retains the full live-check requirement; source and automated results do not establish live guild readiness.
+The full live-check policy remains the default for future releases. The specific 0.47.2 exception and unverified cases are disclosed in its release evidence.

@@ -10,6 +10,10 @@ on:
         description: Type PROMOTE after reviewing the exact pilot evidence
         required: true
         type: string
+      owner_exception:
+        description: Optional one-time owner approval for retained v0.47.2 only (APPROVE_0.47.2_ONLY)
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -24,10 +28,12 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      actions: read
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.tag }}
       PROMOTION_CONFIRMATION: ${{ inputs.confirmation }}
+      OWNER_RELEASE_EXCEPTION: ${{ inputs.owner_exception }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
