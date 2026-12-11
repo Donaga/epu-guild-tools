@@ -1,3 +1,13 @@
+## 0.47.0
+
+Unreleased candidate — personal reputation tracking.
+
+- Add Reputation to Member tools, tool search, personal Rep/PvP trackers and `/epu rep`.
+- Browse native categories, filter standings/tracked/changed factions, and sort by category, name, standing, closest goal or session gain.
+- Track private favorites, rank goals, notes and custom categories. Show observed gains/losses/net rate, goal ETA when supported and daily history with no automatic expiry.
+- Native changes establish baselines and remain unknown across unreadable gaps; no fabricated offline gains or guessed special-reputation goals.
+- Saved history/preferences stay private. Native watched factions, headers and war settings are unchanged. New files require a full WoW restart after installation.
+
 ## 0.46.0
 
 Unreleased candidate — quest progress evidence.

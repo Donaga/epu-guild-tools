@@ -663,6 +663,7 @@ function ns.OpenPersonalTrackers(tab)
         Heading("Session PvP")
         Line(string.format("Session Honor: |cffffd100%d|r    Session HKs: |cff4ade80%d|r", pvpSession.honor, pvpSession.hks))
 
+        if ns.OpenReputationTracker then Row({{"Reputation categories and goals",250,function() ns.OpenReputationTracker() end}}) end
         Heading("Reputation Grind Estimator (This Session)")
         local factions = GetAllFactions()
         local anyRep = false
