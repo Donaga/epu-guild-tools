@@ -1,3 +1,10 @@
+## 0.47.1
+
+- Simplify the Gold Tracker donut: remove crowded slice numbers and crossing leader lines.
+- Enlarge the ring, center the spending total, and use a clearer colored legend with wrapped labels, amounts and percentages.
+- Preserve exact hover/click details, tiny positive categories, financial totals and pooled widgets.
+- No saved-history, budget or transaction calculation changes. Existing 0.47.0 assets remain unchanged.
+
 ## 0.47.0
 
 Unreleased candidate — personal reputation tracking.

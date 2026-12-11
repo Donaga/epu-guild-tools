@@ -598,7 +598,7 @@ local function SliceTooltip(hit)
   local sl=hit.goldSlice
   if not sl then return end
   GameTooltip:SetOwner(hit,'ANCHOR_RIGHT')
-  GameTooltip:SetText(sl.index..'. '..sl.label)
+  GameTooltip:SetText(sl.label)
   GameTooltip:AddLine('Recorded spending: '..FormatMoney(sl.value)..string.format(' (%.1f%%)',sl.percent*100),1,1,1,true)
   GameTooltip:Show()
 end
@@ -714,19 +714,17 @@ function ns.OpenGoldTracker()
         if #slices > 0 then
           Heading("Spending Pie Chart")
           local pieBox, piePool = pool:Frame("pie")
-          local legendStep=18+2*GoldDelta()
-          local pieH = math.max(146, #slices * legendStep + 12)
+          local legendStep=24+2*GoldDelta()
+          local pieH = math.max(154, #slices * legendStep + 12)
           pieBox:SetSize(480, pieH)
           pieBox:SetPoint("TOPLEFT", 0, y)
 
-          local cx, cy, radius = 64, -math.floor(pieH / 2), 42
+          local cx, cy, radius = 74, -math.floor(pieH / 2), 54
           local SEGS = 90
           local segIdx = 1
-          local callouts={left={},right={}}
           for index, sl in ipairs(slices) do
-            local first=segIdx
             -- Reserve at least one segment for every remaining positive slice.
-            -- Tiny categories must retain their numbered mark as amounts change.
+            -- Tiny categories remain visible and retain their exact legend details.
             local remaining=SEGS-segIdx+1
             local count=index==#slices and remaining or math.max(1,math.min(remaining-(#slices-index),math.floor(sl.pct*SEGS+0.5)))
             local rgb = sl.cat.rgb or { 0.7, 0.7, 0.7 }
@@ -744,50 +742,27 @@ function ns.OpenGoldTracker()
                 segIdx = segIdx + 1
               end
             end
-            if segIdx>first then
-              local angle=((first-1+(segIdx-first)/2)/SEGS)*math.pi*2
-              local entry={index=index,id=sl.cat.id,x=cx+math.cos(angle)*52,y=cy+math.sin(angle)*52}
-              local side=math.cos(angle)<0 and callouts.left or callouts.right
-              side[#side+1]=entry
-            end
-          end
-          -- Leader lines end at separated numbered labels; even tiny slices have
-          -- a spatial connection to the exact numbered legend row, without color.
-          for _,sideName in ipairs({'left','right'}) do
-            local side=callouts[sideName]
-            table.sort(side,function(a,b) return a.y>b.y end)
-            for i,entry in ipairs(side) do
-              local x=sideName=='left' and 10 or 124
-              local yLabel=-10-(i-.5)*(pieH-20)/#side
-              local line=piePool:Texture('ARTWORK','leader')
-              local dx,dy=x-entry.x,yLabel-entry.y
-              line:SetColorTexture(1,1,1,.85); line:SetSize(math.sqrt(dx*dx+dy*dy),1)
-              line:SetPoint('CENTER',pieBox,'TOPLEFT',(x+entry.x)/2,(yLabel+entry.y)/2)
-              if line.SetRotation then line:SetRotation(math.atan2(dy,dx)) end
-              local marker=GoldFont(piePool,11,C.white,'slice-number')
-              marker:SetWidth(22); marker:SetWordWrap(false); marker:SetJustifyH('CENTER')
-              marker:SetPoint('CENTER',pieBox,'TOPLEFT',x,yLabel); marker:SetText(entry.index)
-              marker.goldSlice=entry.id; marker.goldLegendIndex=entry.index
-            end
           end
 
-          local centerLbl = GoldFont(piePool,11, C.white, "center")
-          centerLbl:SetWidth(100)
+          local centerLbl = GoldFont(piePool,12, C.white, "center")
+          centerLbl:SetWidth(84); centerLbl:SetWordWrap(true); centerLbl:SetNonSpaceWrap(true); centerLbl:SetJustifyH("CENTER"); centerLbl:SetJustifyV("MIDDLE")
           centerLbl:SetPoint("CENTER", pieBox, "TOPLEFT", cx, cy)
-          centerLbl:SetText(FormatMoney(sum.expense))
+          centerLbl:SetText("Spent\n"..FormatMoney(sum.expense))
+          centerLbl:SetHeight(math.max(28,centerLbl:GetStringHeight() or 0))
 
           local ly = -6
           for index, sl in ipairs(slices) do
             local swatch = piePool:Texture("ARTWORK", "swatch")
             swatch:SetColorTexture(sl.cat.rgb[1], sl.cat.rgb[2], sl.cat.rgb[3], 1)
-            swatch:SetSize(10, 10)
-            swatch:SetPoint("TOPLEFT", 142, ly - 2)
-            local lbl = GoldFont(piePool,11, C.text)
-            lbl:SetPoint("TOPLEFT", 158, ly); lbl:SetWidth(322); lbl:SetWordWrap(true)
-            lbl:SetText(string.format("%d. %s: %s (%.0f%%)", index, sl.cat.label, FormatMoney(sl.val), sl.pct * 100))
+            swatch:SetSize(12, 12)
+            swatch:SetPoint("TOPLEFT", 164, ly - 2)
+            local lbl = GoldFont(piePool,12, C.text,"slice-legend")
+            lbl:SetPoint("TOPLEFT", 182, ly); lbl:SetWidth(298); lbl:SetWordWrap(true); lbl:SetNonSpaceWrap(true); lbl:SetJustifyV("TOP")
+            lbl:SetText(string.format("%s: %s (%.1f%%)", sl.cat.label, FormatMoney(sl.val), sl.pct * 100))
             lbl.goldSlice=sl.cat.id; lbl.goldLegendIndex=index
-            local rowH=math.max(legendStep,(lbl:GetStringHeight() or 0)+4)
-            local hit=piePool:Frame('slice-legend-hit'); hit:SetPoint('TOPLEFT',142,ly); hit:SetSize(338,rowH)
+            local labelH=math.max(14,lbl:GetStringHeight() or 0); lbl:SetHeight(labelH)
+            local rowH=math.max(legendStep,labelH+4)
+            local hit=piePool:Frame('slice-legend-hit'); hit:SetPoint('TOPLEFT',164,ly); hit:SetSize(316,rowH)
             hit.goldSlice={index=index,label=sl.cat.label,value=sl.val,percent=sl.pct,id=sl.cat.id}
             hit:EnableMouse(true); hit:SetScript('OnEnter',SliceTooltip); hit:SetScript('OnMouseDown',SliceTooltip)
             hit:SetScript('OnLeave',HideTrendTooltip); hit:SetScript('OnHide',HideTrendTooltip)

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = {'v0.44.0': 'roadmap-0.44-v1', 'v0.45.0': 'roadmap-xp-0.45-v1', 'v0.45.1': 'roadmap-xp-0.45.1-v1', 'v0.46.0': 'roadmap-quest-0.46-v1', 'v0.47.0': 'roadmap-reputation-0.47-v1'}
+PROFILES = {'v0.44.0': 'roadmap-0.44-v1', 'v0.45.0': 'roadmap-xp-0.45-v1', 'v0.45.1': 'roadmap-xp-0.45.1-v1', 'v0.46.0': 'roadmap-quest-0.46-v1', 'v0.47.0': 'roadmap-reputation-0.47-v1', 'v0.47.1': 'roadmap-reputation-0.47.1-v1'}
 ROADMAP_CHECKS = tuple(f'{group}{number:02d}' for group in 'ABCDE' for number in range(1, 13))
 REQUIRED_REVIEWS = ('E12',)
 EXCLUDED_SCOPES = {
@@ -28,7 +28,7 @@ REPUTATION_REQUIRED_CHECKS = QUEST_REQUIRED_CHECKS + ('reputation.native',)
 
 
 def policy(tag):
-    if tag == 'v0.47.0':
+    if tag in ('v0.47.0', 'v0.47.1'):
         return REPUTATION_REQUIRED_CHECKS, QUEST_EXCLUDED_SCOPES
     if tag == 'v0.46.0':
         return QUEST_REQUIRED_CHECKS, QUEST_EXCLUDED_SCOPES
