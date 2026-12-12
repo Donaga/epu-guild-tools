@@ -1211,6 +1211,7 @@ function det:Buttons(specs)
   for _, s in ipairs(specs) do
     local b = self:Take("btn", function() return Btn(self.body, "", 80, 22) end)
     b.style = s.accent and "accent" or nil
+    b:SetEnabled(true) -- pooled buttons may have been disabled in the previous panel
     b:SetOn(s.on == true)
     b:SetLabel(s[1])
     local w = math.max(56, (b.text:GetStringWidth() or 40) + 18)
@@ -2394,6 +2395,7 @@ Views.recipes = {
     local st=UI.state.recipes
     st.prof,st.category,st.crafter,st.online,st.designated,st.skillup=nil,nil,nil,false,false,false
     st.level,st.usable,st.showExcluded=nil,false,false
+    if ns.ClearPageFilters then ns.ClearPageFilters("recipes",st) end
   end,
   tools = function(bar)
     UI.profChip = DropChip(bar, 116, "Pick a profession", function()
@@ -4693,9 +4695,6 @@ do
     end)
     b:SetScript("OnClick", function(self)
       if self.key=="bank" and UI.state.bank.mode then UI.state.bank.mode=nil; UI:CloseDetails() end
-      -- the sidebar always opens Groups on Everything, so a board picked earlier
-      -- (Events from the calendar, say) doesn't hide run requests and groups
-      if self.key=="activities" and UI.view~="activities" then UI.state.activities.kind="all" end
       if v.onSelect then v.onSelect() else UI:SetView(self.key) end
     end)
     b.key = key
@@ -4897,7 +4896,25 @@ local TAB_ALIASES = { Needs = "needs", Shopping = "shopping", Bank = "bank", Req
   Donations = "donations", Crafters = "crafters", Officer = "officer" }
 function UI:SetTab(name) self:SetView(TAB_ALIASES[name] or name) end
 
+local filterPreferencesReady=false
+local function SaveVisibleFilters()
+  if filterPreferencesReady and ns.SavePageFilters then
+    for _,page in ipairs({"recipes","activities"}) do
+      if UI.state[page] then ns.SavePageFilters(page,UI.state[page]) end
+    end
+  end
+end
+ns.On("PLAYER_LOGIN",function()
+  if ns.LoadPageFilters then
+    for _,page in ipairs({"recipes","activities"}) do
+      if UI.state[page] then ns.LoadPageFilters(page,UI.state[page]) end
+    end
+    filterPreferencesReady=true
+  end
+end)
+ns.On("PLAYER_LOGOUT",SaveVisibleFilters)
 function UI:Refresh()
+  SaveVisibleFilters()
   if not self:IsShown() or not self.view then return end
   self.emptyAction:Hide()
   self:SetFilterSummary()
