@@ -1,5 +1,8 @@
 # Roadmap build progress - December 2026
 
+> **Historical report.** Current released/partial/pending status is in the [December 12 ledger](roadmap-status-2026-12.md) and [follow-up](roadmap-follow-up-2026-12-12.md). Earlier candidate, unreleased, blocked and NOT RUN statements below describe their original inspection date, not the complete current product.
+
+
 Current integration: `feat/roadmap-integration`, draft PR155. Final verified code/source snapshot `04a0fc2a3b656d6cfbed15b5dee5f90a9fd88b4f`: **6,187 checks pass in 111 seconds**, all six exact-head GitHub checks SUCCESS, guide catalog/diff/package checks pass. Five user-authorized app chats supplied implementation and independent reviews. All feasible scoped source is composed; external contract blockers and actual live gates remain. See [final report](roadmap-build-report-2026-12-10.md) and the 60-item status ledger. Historical sections below are retained as earlier snapshots. No stable rollout occurred.
 
 Updated 2026-12-10. Baseline: main `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64` (addon 0.43.3 plus roadmap).

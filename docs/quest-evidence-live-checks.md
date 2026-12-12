@@ -1,6 +1,6 @@
-# Quest progress candidate 0.46.0
+# Quest progress — released evidence viewer and remaining checks
 
-Source candidate only; this feature has not been installed or released to the guild. Existing published pilot versions and their evidence remain unchanged.
+The read-only viewer and duplicate-step Attune fix are released in stable 0.47.2 and installed on the owner's PC. Native/Questie turn-in rows and current-character Attune percentages/counts were observed. These are partial observations, not a completed C09 acceptance run. See the [current ledger](roadmap-status-2026-12.md) and [checkoff sessions](remaining-live-checks-0472.md).
 
 ## How to open
 
@@ -20,9 +20,9 @@ Inspected installed Questie 12.19.1 `Public/README.md`, `RegisterOnReady.lua`, `
 
 Inspected installed Attune 16001-51 `Attune.lua`, `AttuneData.lua` schema and TOC. Forever identity uses the player's first and last name. Progress uses exact current-character `Attune_DB.toons[key]` records and `Attune_Data` descriptors. Quest acceptance marks differ from completion marks; provider percentages can reach 100 through mechanisms other than a native completion flag. No provider code or dataset is bundled. This internal schema is not advertised as a supported Attune API.
 
-## Live acceptance checklist — not run
+## Remaining acceptance checklist — partial observations recorded
 
-- [ ] Fully quit/restart WoW after installing the complete candidate: three new Lua files require startup.
+- [ ] Fully quit/restart WoW when upgrading from a version without the quest-evidence files; the owner already completed the initial restart. Record a new tester's actual version separately.
 - [ ] Open the view from slash command, Member tools, tool search and event preparation.
 - [ ] With neither provider loaded: native checks still work, optional sources explain absence, no Lua errors.
 - [ ] Check a known completed quest ID and a known incomplete ID; verify native states against the game.
@@ -35,4 +35,4 @@ Inspected installed Attune 16001-51 `Attune.lua`, `AttuneData.lua` schema and TO
 - [ ] Confirm no event signup, manual readiness, provider database, guild/Discord message or XP total changes from opening/refreshing the view.
 - [ ] Large UI scale and font: labels wrap; scroll and previous/next controls remain usable.
 
-Record exact client/provider versions, candidate manifest and results in the pilot's C09 evidence. Automated mocks verify behavior and boundaries; they do not constitute these live checks. Automatic dungeon attunement mapping remains excluded.
+Record exact client/provider versions, package/source identity and per-subcase results. Automated mocks verify behavior and boundaries; they do not constitute these live checks. Automatic dungeon attunement mapping remains excluded.

@@ -1,5 +1,8 @@
 # EPU Guild Tools: prioritized review and full build plan
 
+> This is the original proposal, estimates and priority order. For what is shipped, partially implemented and still awaiting verification, use the [current status ledger](roadmap-status-2026-12.md) and [checkoff test sessions](remaining-live-checks-0472.md).
+
+
 Prepared **2026-12-10**. Reviewed baseline: **0.43.3**, main commit `00a34c965bdc84e96671e377848f958903517415`.
 
 Implementation started with user authorization on **2026-12-10**. See [current build progress and validation state](build-progress-2026-12.md); the item descriptions below remain a plan, not a claim of shipped completion.

@@ -1,6 +1,7 @@
 -- Local evidence viewer. Provider snapshots are read only after an explicit click.
 local _,ns=...
 local win,context,snapshot,selected,draft
+local COUNTS_NOTE="Counts are stored non-spacer/non-follow-up marks, not the provider percentage denominator."
 local labels={complete="Completed (game evidence)",not_flagged="Not flagged complete",reported="Questie-reported turn-in",unknown="Unknown"}
 local reasons={observed_turn_in="Turn-in observed this login.",flagged_complete="The game currently flags this quest complete.",provider_turn_in_not_native="Provider report; the game has not confirmed completion.",not_flagged_not_overall_readiness="The game does not currently flag this quest complete; this is not an overall readiness check.",native_completion_unavailable="Native completion is unavailable.",invalid_id_or_context="A valid quest ID and character context are required."}
 local sources={native_event="Game turn-in observed this login",native_query="Game completion query",questie_report="Questie callback this login",unavailable="No readable game evidence"}
@@ -78,12 +79,25 @@ function ns.OpenQuestProgress()
       else
         Text("Attune "..Safe(snapshot.version).." / "..Safe(snapshot.character).." / read "..(snapshot.readAt and date("%Y-%m-%d %H:%M",snapshot.readAt) or "time unavailable"),C.muted)
         Text("Provider-reported snapshot; underlying record age unknown. Attune can infer or manually mark progress. Even 100% is not game-confirmed attunement. Read again after changes.",C.muted)
+        if ns.IsReadableString(snapshot.caution) then Text(Safe(snapshot.caution),C.muted) end
+        Text(COUNTS_NOTE,C.muted)
         local chains=snapshot.chains or {};local count=math.max(1,math.ceil(#chains/16));self.attunePage=math.min(self.attunePage,count)
         if #chains==0 then Text("No readable chain records for this character.",C.muted) end
         for i=(self.attunePage-1)*16+1,math.min(#chains,self.attunePage*16) do
           local row=chains[i]
           Text(Safe(row.name)..": "..(row.percent~=nil and tostring(row.percent).."% reported" or "percentage unknown")..(row.completedSteps and row.totalSteps and (" / "..row.completedSteps.." of "..row.totalSteps.." stored step marks") or ""))
-          if row.reason then Text(Safe(row.reason),C.muted) end
+          if row.reason then
+            -- Explain shared caveats once per page, retaining chain-specific warnings.
+            local reason=row.reason
+            if not ns.IsReadableString(reason) then
+              Text("Unavailable",C.muted)
+            else
+              if ns.IsReadableString(snapshot.caution) and reason:sub(1,#snapshot.caution)==snapshot.caution then
+                reason=reason:sub(#snapshot.caution+1):gsub("^%s+","")
+              end
+              if reason~="" and reason~=COUNTS_NOTE then Text(Safe(reason),C.muted) end
+            end
+          end
         end
         if count>1 then
           Button("Previous chains",140,0,function() self.attunePage=self.attunePage-1 end,self.attunePage>1)

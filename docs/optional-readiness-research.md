@@ -1,5 +1,8 @@
 # C09 optional readiness adapters: source review and integration gates
 
+> **Historical report.** Current released/partial/pending status is in the [December 12 ledger](roadmap-status-2026-12.md) and [follow-up](roadmap-follow-up-2026-12-12.md). Earlier candidate, unreleased, blocked and NOT RUN statements below describe their original inspection date, not the complete current product.
+
+
 > Historical research snapshot. The later 0.46.0 candidate implements a narrower, explicitly requested read-only evidence viewer using Questie public callbacks and a version-pinned Attune internal-table adapter. See [current behavior and live checks](quest-evidence-live-checks.md). Automatic dungeon readiness mapping remains excluded; the public-contract-only decision below describes the earlier research scope.
 
 Reviewed 2026-12-10. **Research-only candidate; no runtime adapter implemented.** C09 remains blocked on a supported completion contract/verified quest identity mapping and actual Forever validation. No external addon was installed, no private live data was read, and no catalog review date was changed.

@@ -1,5 +1,8 @@
 # 0.47.1 release checks: observed results and next sessions
 
+> **Historical report.** Current released/partial/pending status is in the [December 12 ledger](roadmap-status-2026-12.md) and [follow-up](roadmap-follow-up-2026-12-12.md). Earlier candidate, unreleased, blocked and NOT RUN statements below describe their original inspection date, not the complete current product.
+
+
 This is a **partial results report**, not stable-release approval. Published pilot: `v0.47.1`, source `46d64371875e5e6c798bf87daebc7407a40e08eb`. Private records retain the detailed observations without publishing character history, connection settings, account paths or chat screenshots. The existing full live gates remain in force; the owner chose to keep the pilot until they pass.
 
 ## Completed available checks

@@ -1,5 +1,8 @@
 # C09 optional readiness research lane — 2026-12-10
 
+> **Historical report.** Current released/partial/pending status is in the [December 12 ledger](roadmap-status-2026-12.md) and [follow-up](roadmap-follow-up-2026-12-12.md). Earlier candidate, unreleased, blocked and NOT RUN statements below describe their original inspection date, not the complete current product.
+
+
 **BLOCKED for runtime implementation; research-only candidate published.** No completion adapter or live workflow is claimed.
 
 - Worktree: `C:/Users/Owner/.codex/worktrees/roadmap-guide-coverage-readiness/epu-guild-tools`.

@@ -1,5 +1,8 @@
 # EPU 0.44 roadmap build report - 2026-12-10
 
+> **Historical report.** Current released/partial/pending status is in the [December 12 ledger](roadmap-status-2026-12.md) and [follow-up](roadmap-follow-up-2026-12-12.md). Earlier candidate, unreleased, blocked and NOT RUN statements below describe their original inspection date, not the complete current product.
+
+
 All feasible scoped source work is composed in [draft PR155](https://github.com/Donaga/epu-guild-tools/pull/155). **Unreleased candidate, not production acceptance.** Stable remains [v0.43.3](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.43.3); independently checked origin/main remains `d1e1cec05bdcb2bb4b4c819837f82566cd2fbb64`. No installed addon/bot/helper, private configuration or volunteer folders changed. No messages were posted/pinned.
 
 ## Verified source

@@ -17,10 +17,10 @@ The [latest published release](https://github.com/Donaga/epu-guild-tools/release
 
 | Asset | Purpose |
 |---|---|
-| `EPUGuild-0.43.3.zip` | Addon folder for manual installation |
-| `EPU-Updater-0.43.3.zip` | Optional Windows **addon updater**, not the sync helper |
-| `EPU-Sync-Helper-0.43.3.zip` | Volunteer Windows helper; contains `EPU-Sync-Helper.exe`, `README.md`, `helper-version.json` |
-| `epu-discord-0.43.3.zip` | Central Discord companion source package; not needed by volunteers |
+| `EPUGuild-0.47.2.zip` | Addon folder for manual installation |
+| `EPU-Updater-0.47.2.zip` | Optional Windows **addon updater**, not the sync helper |
+| `EPU-Sync-Helper-0.47.2.zip` | Volunteer Windows helper; contains `EPU-Sync-Helper.exe`, `README.md`, `helper-version.json` |
+| `epu-discord-0.47.2.zip` | Central Discord companion source package; not needed by volunteers |
 | `release.json` | WowUp metadata; not an executable or a helper configuration |
 
 Future releases use the same names with their own `x.y.z` version. GitHub's automatic **Source code** ZIP is a repository snapshot, not one of these built packages. A CI artifact or development checkout is not a stable release. Never share a bot token or somebody else's connection file to compensate for choosing the wrong package.
@@ -63,13 +63,13 @@ The local helper checks periodically (normally about 15 seconds while active), b
 
 The installed Windows helper's automatic checks use eligible published non-preview releases, normally every 30 minutes while running. It verifies the release asset/digest/package/startup before selecting an update. A ready update restarts when minimized and idle, or through **Restart to update**. Keep the existing launcher/configuration and previous working version; do not manually replace private config/state with files from a release ZIP. Source Python does not get automatic application replacement.
 
-If Windows/security software denies startup, inspect its notification/quarantine and ask the organiser to review the actual detection or permissions. **Do not disable antivirus, bypass checksum/startup checks or run a different binary to evade a block.** The candidate adds safe failed-stage/error-code reports; stable 0.43.3 does not yet have those new detail/copy controls.
+If Windows/security software denies startup, inspect its notification/quarantine and ask the organiser to review the actual detection or permissions. **Do not disable antivirus, bypass checksum/startup checks or run a different binary to evade a block.** Stable 0.47.2 includes failed-stage/error-code reports and Copy update report. The actual 0.47.2 health and normal launcher tests passed with Avast unchanged; other PCs and the formal vendor verdict remain separate.
 
-| Available in published 0.43.3 | Additional 0.44.0 candidate controls; not shipped |
+| Established helper controls | Also shipped in 0.47.2 |
 |---|---|
 | Check setup, Test cloud round trip, stable launcher, automatic update preference | Update details / Copy update report, recorded Sync progress with Next check, Backup / Verify backup / Rehearse recovery |
 
-Candidate recovery is **private offline rehearsal**, not a live restore: select account/character EPU saves, explicitly confirm a new private backup destination, verify the bundle, then rehearse into a new offline folder. It does not restore over active WoW, automatically import data, replay a bridge or schedule backups. A backup can contain private saved guild/player data and source paths. Keep it separate from volunteer shared feeds. See [saved-data recovery](saved-data-recovery.md) and the [helper README](../sync-helper/README.md).
+Recovery is **private offline rehearsal**, not a live restore: select account/character EPU saves, explicitly confirm a new private backup destination, verify the bundle, then rehearse into a new offline folder. It does not restore over active WoW, automatically import data, replay a bridge or schedule backups. A backup can contain private saved guild/player data and source paths. Keep it separate from volunteer shared feeds. See [saved-data recovery](saved-data-recovery.md) and the [helper README](../sync-helper/README.md).
 
 For missing/stale sync, check the assigned folder, valid feed, enabled approval and both cloud clients/bot before repeatedly reloading. Use the candidate's recorded progress only if actually running that candidate; a local write is not cloud delivery and a handled ID can include a rejected action.
 
@@ -98,24 +98,24 @@ For Windows updater fixtures: `./tests/test_updater.ps1 -ScratchRoot $env:TEMP`.
 5. Verify the Release workflow, all five asset families, addon manifest/version, helper metadata/checksum/startup and any CurseForge upload result. GitHub release publication is not completion. CurseForge review duration varies; do not promise the file is already offered there.
 6. Keep the prior working installation/private data until the new package is verified. If startup or protection software blocks an asset, stop rollout and review it; preserve the working version and report the actual failure.
 
-The published stable release predates the new [candidate pilot workflow](pilot-release-workflow.md). The candidate source now builds a numeric-tag prerelease once and binds its assets to a manifest; explicit stable promotion verifies retained bytes and reviewed exact-artifact evidence instead of rebuilding. This tooling has not been dispatched or deployed during the roadmap build. Do not infer a live/package pass or publish stable merely to obtain a test artifact. Required validation scope must match the actual candidate, not only the original foundation checklist.
+The [pilot/promotion workflow](pilot-release-workflow.md) has been exercised: 0.47.2 was built as a numeric-tag prerelease, then promoted with the same retained bytes under a version-specific owner approval. GitHub stable metadata and all six asset identities were verified; CurseForge accepted the addon upload. The [approval record](release-evidence/v0.47.2-approval.md) explicitly preserves incomplete live acceptance. Future releases retain their normal requirements; do not infer a full live pass from publication.
 
 ## Reproducible fresh-install evidence
 
-This is a checklist, **NOT RUN**, not a recorded success:
+This is a fresh-install checklist, not a blanket recorded success. Some host/client observations already exist in the [current ledger](roadmap-status-2026-12.md); a clean volunteer walkthrough and full provider roundtrip remain pending:
 
 - Record OS/client/locale, exact release/commit, chosen package names/digests, installed versions and role, with private paths/names redacted in shared reports.
 - On a disposable test profile/setup, follow the stable member steps, verify the folder layout and full restart, then open EPU without baseline Lua/interface-action failures.
 - Install the stable helper ZIP using only its packaged runtime; verify the permanent shortcut, one running instance and correct sign-in preference. Test source Python separately if relevant; do not conflate them.
 - Use a deliberately approved isolated connection with the chosen provider, verify offline file availability, signed round-trip, import/save boundary and return receipt. Exercise both providers separately before claiming both tested.
-- Record candidate-specific controls only for the candidate package actually installed. For recovery, use disposable saves and new offline destinations; never clear or restore real history as a test.
-- Capture screenshots **from that actual verified run** after hiding connection files, account/character details and other private data. No verified 0.44.0 in-game/helper screenshots were available at this review; the repository logos are not UI evidence. Do not fabricate screenshots or treat mockups as proof.
+- Record version-specific controls only for the package actually installed. For recovery, use disposable saves and new offline destinations; never clear or restore real history as a test.
+- Capture screenshots **from that actual verified run** after hiding connection files, account/character details and other private data. Private owner screenshots support specific XP/reputation/Attune/chart observations; they are not public walkthrough assets or proof of unrelated cases. The repository logos are not UI evidence. Do not fabricate screenshots or treat mockups as proof.
 
-E08 documentation is a candidate improvement; its clean-install acceptance remains dependent on the unperformed live E06 checks. No files were installed, shared provider settings changed or messages posted by writing this guide.
+E08 instructions are current source documentation; clean-install volunteer acceptance remains pending. Editing this guide does not install packages, change provider settings or post messages.
 
-## Expanded roadmap candidate navigation
+## Released roadmap tool navigation
 
-These controls are development candidates, not additions already installed by the stable 0.43.3 package. **Fully quit and restart WoW after an eventual update** because the candidate adds TOC files. Open **Find a tool** (`/epu tools`) and search by the visible tool name; favorite the tools you use most.
+These controls are included in stable 0.47.2. **Fully quit and restart WoW when upgrading from an older version missing these TOC files.** From 0.47.1 to 0.47.2, a convenient `/reload` is sufficient after files are updated. Open **Find a tool** (`/epu tools`) and search by the visible tool name; favorite the tools you use most.
 
 | What you want | Search / command | Important boundary |
 |---|---|---|
