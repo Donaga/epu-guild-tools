@@ -5,6 +5,7 @@ This is current follow-up work after stable 0.47.2. It is not a new release or a
 ## Completed work this pass
 
 - [x] Fetched current main and checked stable publication. Main is `ad3d0dca03aa30c802553800e1cae1f31b914d25`, latest stable is v0.47.2; no newer main implementation was present at inspection.
+- [x] Verified the live [CurseForge file page](https://www.curseforge.com/wow/addons/epu-guild-tools/files/10216660) in the browser: EPU Guild Tools 0.47.2, EPUGuild-0.47.2.zip, file 10216660, Release, Forever 1.60.1, Download and Install Via App controls. The plain page reader could not access it, but the normal browser worked. The project is Unlisted; this confirms direct-link availability, not search discovery or every updater's behavior.
 - [x] Reconciled all 60 roadmap IDs into implementation, observed evidence and remaining work. Archived the original ledger byte-for-byte; no published gate profile or release-evidence result was rewritten.
 - [x] Corrected stale current support/quest/recovery descriptions and linked historical build/research reports to current status.
 - [x] Prepared eight live-test sessions with checkoffs, participants, safe stop conditions and per-subcase evidence. The owner chose not to run a live paired session now.
