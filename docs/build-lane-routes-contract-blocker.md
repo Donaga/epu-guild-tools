@@ -1,5 +1,8 @@
 # Remaining Routes contract blocker: bounded release inspection
 
+> **Historical report.** Current released/partial/pending status is in the [December 12 ledger](roadmap-status-2026-12.md) and [follow-up](roadmap-follow-up-2026-12-12.md). Earlier candidate, unreleased, blocked and NOT RUN statements below describe their original inspection date, not the complete current product.
+
+
 Documentation-only lane `docs/routes-contract-blocker`, based on integration `ad8c8463260f0f606e7a035f136d18746b49395a`. This adds archive-level evidence, not a review-date/catalog refresh or a release. EPU-owned exchange/navigation remains separate and functional; no third-party adapter code is proposed.
 
 ## Exact primary artifacts inspected

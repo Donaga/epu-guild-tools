@@ -1,3 +1,9 @@
+## Unreleased
+
+- Reconcile the full 60-item roadmap with stable 0.47.2, actual observations and remaining implementation/live-test gaps; prepare eight checkoff sessions.
+- Correct stale helper/support/quest/recovery instructions and preserve the old ledger as an exact archived snapshot.
+- Make Attune progress easier to scan by showing shared cautions once per page while retaining chain-specific warnings and unreadable-value safeguards.
+
 ## 0.47.2
 
 - Camping now covers 26 separate blueprints, with named dungeon and boss sources across all twelve professions.

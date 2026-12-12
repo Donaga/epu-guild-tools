@@ -3,6 +3,7 @@
 Guild bank and guild helper tools for **E Pluribus Unum** on WoW: Forever.
 
 **Install/support:** start with the [current member, officer and sync-helper guide](docs/install-and-support.md).
+**What is done / what is next:** [current 60-item roadmap](docs/roadmap-status-2026-12.md) · [remaining checkoff sessions](docs/remaining-live-checks-0472.md).
 Stable release: **[0.47.2](https://github.com/Donaga/epu-guild-tools/releases/tag/v0.47.2)** — owner-approved rollout on December 11, 2026.
 This release uses the retained verified packages. The owner approved a one-time exception to incomplete live acceptance; [the exact approval and remaining limits](docs/release-evidence/v0.47.2-approval.md) are recorded without inventing test passes. Future release requirements remain unchanged.
 

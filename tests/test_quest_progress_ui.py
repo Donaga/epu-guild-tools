@@ -39,5 +39,34 @@ A.ex('__ns.ReadAttuneProgress=function()return {state="unknown",reason="unsuppor
 check('unsupported optional source visibly remains unavailable',A.ev('__qText():find("unsupported_version",1,true)~=nil'))
 A.ex('SlashCmdList.EPUGUILD("readiness")')
 check('readiness alias opens evidence without changing legacy dungeon action',A.ev('EPUGuildQuestProgress:IsShown()'))
+# Real repeated provider caveats should not bury the chain list. Ambiguous
+# chain warnings and unknown custom reasons must stay visible.
+A.ex(r"""
+__ns.me='Chris Baker';__ns.cdb={}
+__ns.ReadAttuneProgress=function()
+ local caution='Fixture provider caution.'
+ local rows={}
+ for i=1,17 do rows[i]={id=i,name='Readable chain '..i,percent=50,completedSteps=1,totalSteps=2,reason=caution..' Counts are stored non-spacer/non-follow-up marks, not the provider percentage denominator.'} end
+ rows[2].completedSteps=nil;rows[2].totalSteps=nil;rows[2].reason=caution..' Step counts are unavailable because this chain has duplicate step identities; no definition was selected.'
+ rows[3].reason='A separate chain-specific warning.'
+ return {state='available',version='16001-51',character=__ns.me,readAt=1000,caution=caution,chains=rows}
+end
+__ns.OpenQuestProgress();__qClick('Read Attune progress')
+function __occurrences(needle) local text=__qText();local n=0;local pos=1;while true do local a,b=text:find(needle,pos,true);if not a then return n end;n=n+1;pos=b+1 end end
+""")
+check('shared provider warning appears once instead of on every chain',A.ev('__occurrences("Fixture provider caution.")==1'))
+check('stored-mark interpretation appears once per page',A.ev('__occurrences("Counts are stored non-spacer/non-follow-up marks")==1'))
+check('ambiguous chain warning survives deduplication',A.ev('__qText():find("duplicate step identities",1,true)~=nil'))
+check('unrecognized chain-specific warning survives deduplication',A.ev('__qText():find("A separate chain-specific warning.",1,true)~=nil'))
+A.ex('__qClick("Next chains")')
+check('next page retains its warning and correct chain without previous-page warning leakage',A.ev('__occurrences("Fixture provider caution.")==1 and __qText():find("Readable chain 17",1,true)~=nil and __qText():find("duplicate step identities",1,true)==nil'))
+A.ex(r"""
+local prior=__ns.ReadAttuneProgress
+__ns.ReadAttuneProgress=function() local result=prior();result.chains[1].reason='FIXTURE_UNREADABLE';return result end
+local readable=__ns.IsReadableString
+__ns.IsReadableString=function(value) if value=='FIXTURE_UNREADABLE' then return false end;return readable(value) end
+__qClick('Read Attune progress')
+""")
+check('unreadable chain warning remains unavailable without exposing its value',A.ev('__qText():find("Unavailable",1,true)~=nil and __qText():find("FIXTURE_UNREADABLE",1,true)==nil'))
 print('Quest progress UI:',check.failed,'failed')
 sys.exit(1 if check.failed else 0)

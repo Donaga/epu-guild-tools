@@ -1,6 +1,6 @@
-# Private saved-data backups and restore rehearsal (E03 candidate)
+# Private saved-data backups and offline restore rehearsal
 
-This source tool creates versioned, verified snapshots of EPU SavedVariables and tests recovery **outside the game**. It does not install a restored save, merge transactions, run Lua, or change bot/helper configuration. Explicit Backup/Verify/Rehearse controls are also implemented in the helper. Automatic scheduled snapshots and a live-client recovery check remain pending; the candidate does not perform live restore.
+This source tool creates versioned, verified snapshots of EPU SavedVariables and tests recovery **outside the game**. It does not install a restored save, merge transactions, run Lua, or change bot/helper configuration. Explicit Backup/Verify/Rehearse controls are also implemented in the helper. These controls are released in 0.47.2. Snapshot/verify/rehearsal passed on six offline save copies; live-client recovery remains unverified. Automatic scheduled snapshots are not implemented, and the tool does not perform live restore.
 
 ## What is protected
 
@@ -37,7 +37,7 @@ python epu-discord/saved_backup.py rehearse 'D:/PrivateRecovery/EPU-2026-12-10-0
 
 The tool verifies inventory, hashes and Lua parseability before making a new output directory. It rechecks bytes before writing and verifies each recovered file. Output goes into separate numbered subfolders containing `EPUGuild.lua`. It refuses existing destinations and paths inside `WTF`, `Interface`, `AddOns` or `EPUGuildSync`. It never replaces an active save, even if that save is now corrupt.
 
-A successful rehearsal establishes byte-preserving recovery of this snapshot. It does **not** establish that WoW can load it, that an addon schema migration is compatible, or that Discord will accept old replay sequences. Do not roll old bridge state into a live connection without a separately reviewed recovery procedure. Never merge a backup into current gold history: that can duplicate transactions. Actual live recovery remains a manual, backed-up, game-closed operation and is not performed by this candidate.
+A successful rehearsal establishes byte-preserving recovery of this snapshot. It does **not** establish that WoW can load it, that an addon schema migration is compatible, or that Discord will accept old replay sequences. Do not roll old bridge state into a live connection without a separately reviewed recovery procedure. Never merge a backup into current gold history: that can duplicate transactions. Actual live recovery remains a manual, backed-up, game-closed operation and is not performed by this tool.
 
 ## Validation
 
