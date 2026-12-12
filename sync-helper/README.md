@@ -51,3 +51,19 @@ The window identifies the failed step (release lookup, download, checksum, packa
 Select **Update details** for the suggested next step and the local log location, or **Copy update report** to copy a shareable report. The report uses fixed descriptions and numeric codes: it does not include exception text, personal folder paths, signed download URLs, tokens or connection keys. It describes the last update failure, even if a later check succeeds. A failed automatic restart waits 30 minutes before retrying; you can choose Restart to update manually after addressing the problem. Review it before sharing. Full troubleshooting history remains local in `%LOCALAPPDATA%\EPUGuildSync\updates.log`.
 
 For **Access denied** during the Windows startup check, inspect your security software's notifications or Quarantine for `EPU-Sync-Helper.exe` and ask the organiser to review the detection; Windows file permissions can also cause this code. Do not disable antivirus or bypass an update checksum/startup check. A network error can be retried later. A checksum or package-validation failure means the candidate was rejected: do not run that file or replace it with a different binary. Insufficient disk space should be resolved on the local app drive before checking again.
+
+
+## Sync progress (recorded observations)
+
+Use **Sync progress** to see the existing bridge evidence in one read-only view: bot queue in the signed feed, incoming feed verification, local inbox staging, saved game handling receipts, approved saved export, locally written upload and the bot receipt. Available timestamps are explicitly UTC. The view does not send a probe, write shared files, import an inbox, reload WoW or change guild permissions.
+
+These are snapshots, not a live Discord/cloud/WoW connection. The signed feed only describes its queue when issued. A local staging record still needs login or `/reload` before WoW reads the inbox. Changes handled in game need a later `/reload` or logout before saved receipts become visible. A saved handling receipt can include a rejected or stale action; it does not prove every revision was accepted. A local upload alone does not prove cloud delivery. Only a valid signed bot feed acknowledging that upload sequence establishes the receipt, and even that does not confirm an individual Discord message was edited.
+
+The progress view deliberately excludes character/account names, action IDs, message contents, private paths and connection keys. Missing or invalid evidence stays **WAIT/UNKNOWN**. This helper-side view is the first E02 slice; it does not add a guild-wide or in-game live progress panel, or change the signed protocol.
+
+
+### Find the next check
+
+The progress report starts with **Next check**: the first stage without the expected recorded evidence, plus an actionable next step. It distinguishes missing/invalid feeds, disabled access, local staging, saved game handling/export, locally written uploads and signed bot receipts. It never estimates a delivery deadline or declares an old snapshot fully synchronized. When every recorded stage is present, it still explains that newer changes and individual Discord message edits are unconfirmed.
+
+Queued event actions that need an event module missing from the installed addon, and officer actions on a non-officer connection, show **BLOCKED** rather than suggesting repeated reloads. Ask the organiser to check addon compatibility and the connection role. This checks the selected addon's TOC and signed connection role; it does not grant access, install files, claim every action will be accepted or send anything to Discord. Missing/invalid evidence stays unknown.
