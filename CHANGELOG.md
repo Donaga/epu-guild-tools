@@ -1,4 +1,8 @@
-## Unreleased
+## 0.47.3
+
+- Correct the obsolete Alchemy guide beta label after reviewing the current full route; flag December 11 reagent-cost changes before bulk buying.
+- Update Frost Mage source date and flag confirmed lower-rank defensive buffs; preserve character-only relevance and private bookmarks.
+- Publish as a pilot: the 0.47.2 one-time stable exception does not apply to this version.
 
 - Reconcile the full 60-item roadmap with stable 0.47.2, actual observations and remaining implementation/live-test gaps; prepare eight checkoff sessions.
 - Correct stale helper/support/quest/recovery instructions and preserve the old ledger as an exact archived snapshot.
