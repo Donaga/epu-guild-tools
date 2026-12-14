@@ -20,8 +20,9 @@ for a casual leveling guild, and are editorial choices rather than universal
 rankings.
 
 Several sources still contain beta/pre-launch assumptions despite a recent
-page date. Preserve those labels. WoW-Professions explicitly describes its
-Forever routes as beta-derived; these are optional alternatives. Some Method
+page date. Preserve those labels. Some WoW-Professions routes still explicitly describe beta-derived advice;
+retain those labels per article. Tailoring and Alchemy have since removed their
+beta disclaimers and remain optional alternatives after individual review. Some Method
 crafting pages describe coverage only through skill 225: keep them capped at
 224 and choose an applicable broader route from 225 onward. Do not trust a
 1–300 title over the actual article. 60.tools currently identifies launch data
@@ -132,3 +133,34 @@ client builds and source hashes were left unchanged.
 
 Sources: [official hotfix log](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-4-2026/2403040/1),
 [tuning announcement](https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-december-4-7/2438971).
+
+## December 14 review
+
+The read-only check reached 98 of 107 sources: 95 changed hashes, three unchanged
+and nine Mobalytics HTTP 403 access limitations. No missing guide was confirmed.
+These hash changes do not certify editorial changes; unreviewed entries retain
+their existing dates and limitations. Mobalytics class pages could not be
+certified current in this review.
+
+Read the [WoW-Professions Alchemy article](https://www.wow-professions.com/forever/alchemy-leveling-guide)
+through its 225-300 section. The beta disclaimer is gone; trainer, recipe access
+and perk-dependent shopping estimates now accompany the full route. Corrected
+its obsolete beta label while retaining its optional status and skill range.
+No recipe quantities or talent allocations are copied.
+
+Read [Icy Veins Frost Mage](https://www.icy-veins.com/wow-forever/frost-mage-leveling)
+leveling, defenses and utility sections and its displayed November 17 update
+date. A short dated notice flags the newer lower-rank defensive improvements.
+These two entries alone receive a December 14 editorial date and current hash.
+Character, specialization, profession and skill relevance and private bookmarks
+are unchanged.
+
+The [official December 11 hotfix log](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-11-2026/2403040/1)
+confirms lower-rank Mage defenses, Priest shields and Warlock Drain Life changes,
+Hunter pet fixes and Alchemy cost/duration changes. The Alchemy notice directs
+players to live recipe costs before bulk shopping. Its December 7 section also
+confirms that the remaining previously announced tuning went live; the November
+12 entry explicitly confirms the delayed November 10 deployment. This is a
+confirmation of historical rollout, not a new talent recommendation. Remaining
+class/spec pages and their exact post-hotfix rotations require further editorial
+reading; their old review dates are retained.

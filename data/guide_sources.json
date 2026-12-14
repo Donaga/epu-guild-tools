@@ -10,7 +10,8 @@
     "Automatic source health checks do not count as a content review.",
     "Official tuning announced for November 10 requires renewed content checks after it lands.",
     "2026-11-09: Rechecked source text and official tuning. Corrected focused class-path labels, partial Skinning/Herbalism coverage and Leatherworking beta status. November 10 tuning remains announced, not confirmed live. Nine automated Mobalytics requests returned 403; relevant pages were read through the web tool instead. Icy Veins text remained unchanged despite raw hash changes.",
-    "2026-12-07: Read official hotfixes through December 4 and the December 4/7 announcement. Hunter changes are confirmed live; other announced December 7 tuning is not yet confirmed in the hotfix log. Added Hunter and Balance cautions, corrected Method Hunter focus and Survival authorship, and replaced the obsolete WoW-Professions Tailoring beta label after reading the expanded live route. Health report: 106 accessible, one Mobalytics Druid 403 (read with the web tool). Hash changes alone did not advance other review dates. Reconfirmed the delayed November tuning landed November 12; Method Herbalism 205+ and Tailoring 225+ remain explicitly untested."
+    "2026-12-07: Read official hotfixes through December 4 and the December 4/7 announcement. Hunter changes are confirmed live; other announced December 7 tuning is not yet confirmed in the hotfix log. Added Hunter and Balance cautions, corrected Method Hunter focus and Survival authorship, and replaced the obsolete WoW-Professions Tailoring beta label after reading the expanded live route. Health report: 106 accessible, one Mobalytics Druid 403 (read with the web tool). Hash changes alone did not advance other review dates. Reconfirmed the delayed November tuning landed November 12; Method Herbalism 205+ and Tailoring 225+ remain explicitly untested.",
+    "2026-12-14: Health report: 98 accessible (95 changed hashes, 3 unchanged), nine Mobalytics HTTP 403 access limitations; no dead link confirmed. Read WoW-Professions Alchemy through its Artisan sections: beta disclaimer removed, live 1-300 route and perk-dependent estimates now described. Read Icy Veins Frost Mage defensive/leveling sections and verified its November 17 publisher date. Added short December 11 Alchemy and Mage cautions against confirmed hotfixes. Official log confirms remaining December 4/7 tuning went live December 7 and delayed November tuning landed November 12. No other guide review dates advanced from hash changes; blocked class pages and untouched changed pages are not certified current."
   ],
   "patchSources": [
     "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-november-10/2404092",
@@ -20,7 +21,8 @@
     "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-13-2026/2403040/9",
     "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-20-2026/2403040/1",
     "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-4-2026/2403040/1",
-    "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-december-4-7/2438971"
+    "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-december-4-7/2438971",
+    "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-11-2026/2403040/1"
   ],
   "guides": [
     {
@@ -480,14 +482,14 @@
       "group": "mage-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-14",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "MAGE",
       "spec": "Frost",
-      "updated": "2026-11-04",
-      "pageHash": "f68ee7bfd38e8f194a15f591842b563dfb595d9e4ba5079784cf0c54e07f53c9",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-17",
+      "pageHash": "5c687a723580912d441d7199cc7e752d5b5869020fafd81c55a33d3e65316a5d",
+      "notice": "December 11 improved lower-rank Ice Barrier, Mana Shield and wards for leveling; highest ranks are unchanged. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "moba-paladin",
@@ -1473,20 +1475,21 @@
       "url": "https://www.wow-professions.com/forever/alchemy-leveling-guide",
       "publisher": "WoW-Professions",
       "author": "WoW-Professions author",
-      "summary": "A clearly beta-derived alternative with recipes and trainers. Check live differences before buying a complete material list.",
+      "summary": "An alternative 1-300 skill route with trainer locations and recipe access notes. Its shopping estimates depend on skill-up luck and your legacy perks; buy in stages.",
       "topics": [
         "professions"
       ],
       "group": "alchemy-route",
       "priority": 4,
-      "status": "beta",
-      "reviewed": "2026-11-07",
+      "status": "reviewed",
+      "reviewed": "2026-12-14",
       "minLevel": 1,
       "maxLevel": 60,
       "profession": 171,
-      "pageHash": "918324f6413f7adde3461824f2717eefe11708e2fc74d01ffdf176e98dfe6dca",
+      "pageHash": "ea5bb573333d398b0dd0896c972f21ba757fe1de38bc319edc55bbee988e39da",
       "maxSkill": 299,
-      "extra": true
+      "extra": true,
+      "notice": "December 11 hotfixes reduced several high-level Alchemy reagent costs and extended stat elixirs. Compare your live recipe costs before bulk purchases."
     },
     {
       "id": "route-blacksmithing",
