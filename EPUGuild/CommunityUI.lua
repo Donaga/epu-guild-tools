@@ -35,6 +35,9 @@ local memberTools={
   {key="gold", title="Gold and budget", hint="Where your gold comes from and goes, by category, with a budget (/epu gold).",
     icon="Interface\\Icons\\INV_Misc_Coin_01", available=function() return ns.OpenGoldTracker~=nil end,
     open=function() ns.OpenGoldTracker() end},
+  {key="dungeonloot", title="Dungeon drops and gold", hint="Your dungeon runs, received loot, gold per hour and separate vendor estimates (/epu dungeonloot).",
+    icon="Interface\\Icons\\INV_Misc_Coin_01", available=function() return ns.OpenDungeonRuns~=nil end,
+    open=function() ns.OpenDungeonRuns() end},
   {key="reputation", title="Reputation", hint="Categories, standing, rank goals, favorites and observed gains or losses (/epu rep).",
     icon="Interface\\Icons\\INV_Misc_Tournament_Banner_Human", available=function() return ns.OpenReputationTracker~=nil end,
     open=function() ns.OpenReputationTracker() end},
@@ -78,18 +81,18 @@ local memberTools={
 local toolActions={guides="Settings",quests="Sharing",catchup="Review",notifications="Settings"}
 local dungeonGroups={
   -- Classic ranges are the commonly suggested ones; treat them as a guide.
-  {label='Classic · Early', entries={
+  {label='Classic Â· Early', entries={
     {'Ragefire Chasm','Orgrimmar',13,18}, {'The Deadmines','Westfall',17,26}, {'Wailing Caverns','The Barrens',17,24},
     {'Shadowfang Keep','Silverpine Forest',22,30}, {'Blackfathom Deeps','Ashenvale',24,32}, {'The Stockade','Stormwind City',24,32},
     {'Gnomeregan','Dun Morogh',29,38}, {'Razorfen Kraul','The Barrens',29,38},
   }},
-  {label='Classic · Mid levels', entries={
+  {label='Classic Â· Mid levels', entries={
     {'Scarlet Monastery: Graveyard','Tirisfal Glades',28,38}, {'Scarlet Monastery: Library','Tirisfal Glades',29,39},
     {'Scarlet Monastery: Armory','Tirisfal Glades',32,42}, {'Scarlet Monastery: Cathedral','Tirisfal Glades',35,45},
-    {'Razorfen Downs','The Barrens',37,46}, {'Uldaman','Badlands',41,51}, {'Zul’Farrak','Tanaris',44,54}, {'Maraudon','Desolace',46,55},
+    {'Razorfen Downs','The Barrens',37,46}, {'Uldaman','Badlands',41,51}, {'Zulâ€™Farrak','Tanaris',44,54}, {'Maraudon','Desolace',46,55},
     {'Sunken Temple','Swamp of Sorrows',50,56},
   }},
-  {label='Classic · Late', entries={
+  {label='Classic Â· Late', entries={
     {'Blackrock Depths','Blackrock Mountain',52,60}, {'Lower Blackrock Spire','Blackrock Mountain',55,60},
     {'Upper Blackrock Spire','Blackrock Mountain',58,60}, {'Dire Maul: East','Feralas',55,60}, {'Dire Maul: North','Feralas',57,60},
     {'Dire Maul: West','Feralas',57,60}, {'Scholomance','Western Plaguelands',58,60},
@@ -99,16 +102,16 @@ local dungeonGroups={
   {label='Forever dungeons', entries={
     {'Hall of Thanes','Ironforge',13,18}, {'Ruins of Lordaeron','Tirisfal Glades',15,20},
     {'Excavation Site','Wetlands',24,29}, {'City of Dalaran','Alterac Mountains',28,33},
-    {'The Drowned City','Stranglethorn Vale',35,40}, {'Krol’dok Stronghold','Riverglades',40,45},
+    {'The Drowned City','Stranglethorn Vale',35,40}, {'Krolâ€™dok Stronghold','Riverglades',40,45},
     {'Alcaz Prison','Dustwallow Marsh',48,53}, {'Blackmaw Hold','Azshara',55,60},
-    {'Shaper’s Terrace','Un’Goro Crater',58,60},
+    {'Shaperâ€™s Terrace','Unâ€™Goro Crater',58,60},
   }},
 }
 -- name, zone, min level, max level, raid size
 local raidList={
-  {'Zul’Gurub','Stranglethorn Vale',60,60,20}, {'Ruins of Ahn’Qiraj','Silithus',60,60,20},
-  {'Molten Core','Blackrock Mountain',60,60,40}, {'Onyxia’s Lair','Dustwallow Marsh',60,60,40},
-  {'Blackwing Lair','Blackrock Mountain',60,60,40}, {'Temple of Ahn’Qiraj','Silithus',60,60,40},
+  {'Zulâ€™Gurub','Stranglethorn Vale',60,60,20}, {'Ruins of Ahnâ€™Qiraj','Silithus',60,60,20},
+  {'Molten Core','Blackrock Mountain',60,60,40}, {'Onyxiaâ€™s Lair','Dustwallow Marsh',60,60,40},
+  {'Blackwing Lair','Blackrock Mountain',60,60,40}, {'Temple of Ahnâ€™Qiraj','Silithus',60,60,40},
   {'Naxxramas','Eastern Plaguelands',60,60,40},
 }
 local dungeons={}
@@ -133,7 +136,7 @@ local function InviteRows(g,q)
       seen[r.who:lower()]=true
       local outcome=ns.GuildInviteOutcome(id)
       local _,presence=ns.GuildInvitePresence(r.who)
-      out[#out+1]={key='invite:'..id,title=r.who,sub='Requested by '..r.requester..' on Discord · '..date('%m-%d %H:%M',r.posted),right=presence..' · '..(outcome and 'Invite sent' or 'Needs invite'),onClick=function() Open('guildinvite',id) end}
+      out[#out+1]={key='invite:'..id,title=r.who,sub='Requested by '..r.requester..' on Discord Â· '..date('%m-%d %H:%M',r.posted),right=presence..' Â· '..(outcome and 'Invite sent' or 'Needs invite'),onClick=function() Open('guildinvite',id) end}
     end
   end
   table.sort(out,function(a,b) return a.title<b.title end)
@@ -192,7 +195,7 @@ function ns.InstallCommunityViews(views,env)
             out[#out+1]={key="chat:"..ch,title=ns.CHAT_CHANNELS[ch].label..(n>0 and (" |cff66a6ff("..n..")|r") or ""),
               icon=ns.CHAT_CHANNELS[ch].icon,
               sub=e and (e.sys=="fail" and ("Not delivered: "..e.msg) or ((ns.Short and ns.Short(e.who) or e.who)..(e.sys and " " or ": ")..e.msg)) or "Nothing yet",
-              right=e and ((n>0 and ("|cff66a6ff"..n.." new|r · ") or "")..ns.ChatAgo(e.t)) or "",
+              right=e and ((n>0 and ("|cff66a6ff"..n.." new|r Â· ") or "")..ns.ChatAgo(e.t)) or "",
               onClick=function() if ns.ChatFocus then ns.ChatFocus(nil) end; Open("chatwith",ch) end}
           end
         end
@@ -206,7 +209,7 @@ function ns.InstallCommunityViews(views,env)
           out[#out+1]={key="chat:w:"..c.who,title=short..(c.unread>0 and (" |cff4ade80("..c.unread..")|r") or ""),
             icon=icon or "Interface\\Icons\\INV_Letter_15", iconCoords=coords,
             dot=(ns.PlayerOnline or function() end)(c.who),
-            sub=e.sys=="fail" and ("|cffff6b6bNot delivered:|r "..e.msg) or ((e.out and "You: " or "")..e.msg),right=(c.unread>0 and ("|cff4ade80"..c.unread.." new|r · ") or "")..ns.ChatAgo(e.t),
+            sub=e.sys=="fail" and ("|cffff6b6bNot delivered:|r "..e.msg) or ((e.out and "You: " or "")..e.msg),right=(c.unread>0 and ("|cff4ade80"..c.unread.." new|r Â· ") or "")..ns.ChatAgo(e.t),
             onClick=function() if ns.ChatFocus then ns.ChatFocus(nil) end; Open("chatwith","w:"..c.who) end,
             onRightClick=function(self) if ns.PlayerMenu then ns.PlayerMenu(self,c.who) end end}
         end
@@ -217,7 +220,7 @@ function ns.InstallCommunityViews(views,env)
         for i,h in ipairs(hits) do
           local e=h.e
           local who=ns.Short and ns.Short(e.who) or e.who
-          local where=h.channel=="whisper" and ("Whisper · "..(e.out and ("You to "..who) or who)) or (ns.CHAT_CHANNELS[h.channel].label.." · "..(e.out and "You" or who))
+          local where=h.channel=="whisper" and ("Whisper Â· "..(e.out and ("You to "..who) or who)) or (ns.CHAT_CHANNELS[h.channel].label.." Â· "..(e.out and "You" or who))
           out[#out+1]={key="chatfind:"..i..":"..(e.t or 0),title=where,icon=ns.CHAT_CHANNELS[h.channel].icon or "Interface\\Icons\\INV_Letter_15",
             sub=e.msg,right=date("%d %b %H:%M",e.t),compact=true,
             onClick=function() ns.ChatFocus(h.key,e.t,q); Open("chatwith",h.key) end}
@@ -398,7 +401,7 @@ function ns.ShowActivityDatePicker(initial,chosen,clock)
       for i,day in ipairs(days) do
         local b=self.days[i]; b.day=day
         b:SetLabel(day.day..(day.count>0 and (" ("..day.count..")") or "")); b:SetAlpha(day.month==self.month and 1 or 0.45)
-        b.tip=day.key.." · "..day.count.." upcoming activities"; b:SetOn(day.key==self.selected)
+        b.tip=day.key.." Â· "..day.count.." upcoming activities"; b:SetOn(day.key==self.selected)
       end
       if not self.withTime then return end
       self.hourButton:SetLabel('Hour: '..self.hour)
@@ -419,7 +422,7 @@ function ns.ShowActivityDatePicker(initial,chosen,clock)
   local days,year,month=ns.ActivityCalendarDays(tonumber(y),tonumber(m))
   picker.withTime=clock~=nil
   picker:SetSize(420,picker.withTime and 430 or 350)
-  picker.TitleText:SetText(picker.withTime and 'Choose date & time' or 'Activity calendar · local dates')
+  picker.TitleText:SetText(picker.withTime and 'Choose date & time' or 'Activity calendar Â· local dates')
   picker.clear:SetShown(not picker.withTime)
   picker.today:ClearAllPoints()
   picker.today:SetPoint(picker.withTime and 'BOTTOMLEFT' or 'BOTTOMRIGHT',picker.withTime and 12 or -12,12)
@@ -493,21 +496,21 @@ function ns.CommunityRows(g,q,st,bar)
         and (not st.mine or r.who==ns.me or ((myCalendar or response) and (myCalendar or response).state~="declined")) and E.Match(q,r.title,r.note,r.zone,r.who,ns.EVENT_TYPES[r.kind or "other"]) then
         local localTime,server=ns.EventTimes(r.starts); local n=ns.EventCounts(id)
         local copy=ns.EventCalendarCopyStatus(id)
-        out[#out+1]={key="event:"..id,icon=eventIcons[r.kind or "other"],title=ns.EVENT_TYPES[r.kind or "other"].." · "..r.title,sub="Local "..localTime.." · "..r.zone.." · levels "..(r.minLevel or 1).."–"..(r.maxLevel or 60),
-          right=r.status=="cancelled" and "Cancelled" or (n.going.." going · "..n.tentative.." tentative"),at=r.starts,tip={"WoW copy: "..copy.label,copy.detail},onClick=function() Open("event",id) end}
+        out[#out+1]={key="event:"..id,icon=eventIcons[r.kind or "other"],title=ns.EVENT_TYPES[r.kind or "other"].." Â· "..r.title,sub="Local "..localTime.." Â· "..r.zone.." Â· levels "..(r.minLevel or 1).."â€“"..(r.maxLevel or 60),
+          right=r.status=="cancelled" and "Cancelled" or (n.going.." going Â· "..n.tentative.." tentative"),at=r.starts,tip={"WoW copy: "..copy.label,copy.detail},onClick=function() Open("event",id) end}
         out[#out].sub="WoW: "..({unverified="Unverified",draft="Draft only",linked="Seen this session",review="Needs review"})[copy.state].." / "..out[#out].sub
       end
     end
     table.sort(out,function(a,b) if a.at~=b.at then return a.at<b.at end return a.key<b.key end)
   elseif st.kind=="quests" then
-    out[1]={key="questsettings",title="Same quest nearby: "..(ns.QuestListSharing() and "on" or "off").." · Progress sharing: "..(s.shareQuests and "on" or "off"),
+    out[1]={key="questsettings",title="Same quest nearby: "..(ns.QuestListSharing() and "on" or "off").." Â· Progress sharing: "..(s.shareQuests and "on" or "off"),
       sub="Guildmates in your zone on the same quest get a heads-up. Click to change what you share.",onClick=function() Open("questsettings","settings") end}
     local quests,reason=ns.CurrentQuests(); local rows={}
     ns.ExpireQuestMatches()
     for id,r in pairs(quests) do
       if E.Match(q,r.title,r.progress) then
         local count=#ns.QuestMatches(id,quests)
-        rows[#rows+1]={key="quest:"..id,title=r.title,sub=r.progress..(s.selectedQuests[id] and " · Progress shared" or ""),
+        rows[#rows+1]={key="quest:"..id,title=r.title,sub=r.progress..(s.selectedQuests[id] and " Â· Progress shared" or ""),
           right=count==0 and "no one yet" or (count==1 and "1 guildmate" or (count.." guildmates")),onClick=function() Open("questmatch",id) end}
       end
     end
@@ -521,7 +524,7 @@ function ns.CommunityRows(g,q,st,bar)
   else
     out[#out+1]={key="notice:all",title="Notification mode: "..(s.mode or "instant"),sub="Quiet hours, sound and reminder preferences",onClick=function() Open("noticeform","all") end}
     for category,label in pairs(ns.NOTICE_CATEGORIES) do
-      if E.Match(q,label) then out[#out+1]={key="notice:"..category,title=label,sub="Preference: "..(s.categories[category] or "inherit").." · Now: "..ns.NotificationPolicy(category),onClick=function() Open("noticeform",category) end} end
+      if E.Match(q,label) then out[#out+1]={key="notice:"..category,title=label,sub="Preference: "..(s.categories[category] or "inherit").." Â· Now: "..ns.NotificationPolicy(category),onClick=function() Open("noticeform",category) end} end
     end
     for token in pairs(s.muted) do
       if E.Match(q,ItemLabel(token)) then out[#out+1]={key="muted:"..token,title="Muted: "..ItemLabel(token),sub="Silent until you unmute this post",onClick=function() Open("postnotice",token) end} end
@@ -535,7 +538,7 @@ function ns.CommunityRows(g,q,st,bar)
 end
 function ns.CommunityFooter(kind)
   if kind=="runs" then return "Ask for a dungeon run and the times that suit you; guildmates mark the times they can make. Times show in your local time." end
-  if kind=="events" then return (State().eventDate and ("Date: "..State().eventDate.." · Calendar > All dates to clear. ") or "Calendar selects a date; numbers show activities. ").."Local dates; open an activity for server time and signups."
+  if kind=="events" then return (State().eventDate and ("Date: "..State().eventDate.." Â· Calendar > All dates to clear. ") or "Calendar selects a date; numbers show activities. ").."Local dates; open an activity for server time and signups."
   elseif kind=="quests" then return "Exact quest IDs match; phases and quest-chain eligibility can differ. Shared progress expires after three minutes."
   elseif kind=="catchup" then return "Latest relevant updates from data synced so far; active projects and upcoming events remain visible after review."
   elseif kind=="notifications" then return "Personal settings stay on this character. Quiet hours use your local clock; digests are read in Catch-up." end
@@ -576,8 +579,8 @@ function ns.FillCommunityDetails(kind,key,det)
     local typeLabel=det:Text("Type: "..ns.EVENT_TYPES[activityType],C.gold)
     local title,zone,note,when,duration,slots,low,high,summary
     local function UpdateLabels()
-      typeLabel:SetText('Type: '..ns.EVENT_TYPES[activityType]..(dungeon and (' · '..dungeon) or ''))
-      summary:SetText(duration:GetText()..' minutes · '..slots:GetText()..' players · levels '..low:GetText()..'–'..high:GetText())
+      typeLabel:SetText('Type: '..ns.EVENT_TYPES[activityType]..(dungeon and (' Â· '..dungeon) or ''))
+      summary:SetText(duration:GetText()..' minutes Â· '..slots:GetText()..' players Â· levels '..low:GetText()..'â€“'..high:GetText())
       det.casualDraft=true
     end
     local function ApplyType(value)
@@ -613,7 +616,7 @@ function ns.FillCommunityDetails(kind,key,det)
       E.OpenMenu(self,groups,nil,function(index)
         local entries={}
         for _,entry in ipairs(dungeonGroups[index].entries) do
-          entries[#entries+1]={label=entry[1],value=entry[1],right=entry[3] and (entry[3]..'–'..entry[4]) or nil}
+          entries[#entries+1]={label=entry[1],value=entry[1],right=entry[3] and (entry[3]..'â€“'..entry[4]) or nil}
         end
         E.OpenMenu(self,entries,dungeon,ApplyDungeon)
       end)
@@ -640,7 +643,7 @@ function ns.FillCommunityDetails(kind,key,det)
       for i=5,8 do det.pools.box[i]:Hide();det.pools.label[i]:Hide() end
       det.y=before
     end
-    summary=det:Text(duration:GetText().." minutes · "..slots:GetText().." players · levels "..low:GetText().."–"..high:GetText(),C.muted)
+    summary=det:Text(duration:GetText().." minutes Â· "..slots:GetText().." players Â· levels "..low:GetText().."â€“"..high:GetText(),C.muted)
     if dungeon then UpdateLabels() end
     det:Buttons({{expanded and 'Hide group options' or 'Group options',function()
       local previous=values
@@ -743,13 +746,13 @@ function ns.FillCommunityDetails(kind,key,det)
     local copy=ns.EventCalendarCopyStatus(key)
     det:Text("WoW copy: "..copy.label,copy.state=="review" and C.gold or copy.state=="linked" and C.green or C.muted)
     det:Text(copy.detail,C.muted)
-    det:Text(ns.EVENT_TYPES[r.kind or "other"].." · Suggested levels "..(r.minLevel or 1).."–"..(r.maxLevel or 60)..(r.dungeon and r.dungeon~=r.title and ("\nDungeon: "..r.dungeon) or "").."\nOrganiser: "..r.who.."\nMeet at: "..r.zone.."\nDuration: "..math.floor((r.ends-r.starts)/60).." minutes")
+    det:Text(ns.EVENT_TYPES[r.kind or "other"].." Â· Suggested levels "..(r.minLevel or 1).."â€“"..(r.maxLevel or 60)..(r.dungeon and r.dungeon~=r.title and ("\nDungeon: "..r.dungeon) or "").."\nOrganiser: "..r.who.."\nMeet at: "..r.zone.."\nDuration: "..math.floor((r.ends-r.starts)/60).." minutes")
     if r.note~="" then det:Text(r.note) end
     local n=ns.EventCounts(key)
-    det:Text(n.going.." going / "..r.slots.." planned · "..n.tentative.." tentative")
-    det:Text(n.t.." tank · "..n.h.." healer · "..n.d.." DPS\n"..n.g.." helper · "..n.c.." crafter · "..n.m.." mentor",C.muted)
+    det:Text(n.going.." going / "..r.slots.." planned Â· "..n.tentative.." tentative")
+    det:Text(n.t.." tank Â· "..n.h.." healer Â· "..n.d.." DPS\n"..n.g.." helper Â· "..n.c.." crafter Â· "..n.m.." mentor",C.muted)
     if r.places then
-      det:Text("Group slots · "..r.places.t.." tank · "..r.places.h.." healer · "..r.places.d.." DPS",C.gold)
+      det:Text("Group slots Â· "..r.places.t.." tank Â· "..r.places.h.." healer Â· "..r.places.d.." DPS",C.gold)
     end
     if ns.FindEventPlayers then
       if r.kind=="dungeon" then
@@ -794,7 +797,7 @@ function ns.FillCommunityDetails(kind,key,det)
       local name=reply.who
       local signup=g.eventResponses[key.."\030"..name]
       local place=reply.state=="going" and signup and ns.EventPlaceStatus(r,signup)
-      det:Text(name.." · "..(place or responseLabels[reply.state] or reply.state).." · "..ns.EVENT_ROLES[reply.role].." · "..(reply.source or "EPU"),
+      det:Text(name.." Â· "..(place or responseLabels[reply.state] or reply.state).." Â· "..ns.EVENT_ROLES[reply.role].." Â· "..(reply.source or "EPU"),
         place=="Confirmed" and C.green or place=="Waitlist" and C.gold or C.text)
       if sourceByWho[name] then
         det:Text(ns.SignupEvidenceText(sourceByWho[name]),sourceByWho[name].conflict and C.gold or C.muted)
@@ -874,13 +877,13 @@ function ns.FillCommunityDetails(kind,key,det)
     det:Reset(nil,nil,r.who,'Discord guild invite request')
     det:Text('Requested by: '..r.requester..'\nReceived: '..date('%Y-%m-%d %H:%M',r.posted))
     local _,presence,source=ns.GuildInvitePresence(r.who)
-    det:Text(presence..' · '..source,C.gold)
-    det:Text('Add to Friends to receive login updates. Unknown means the game has not provided a current result. Online sightings expire after two minutes; another member’s report is advisory.',C.muted)
+    det:Text(presence..' Â· '..source,C.gold)
+    det:Text('Add to Friends to receive login updates. Unknown means the game has not provided a current result. Online sightings expire after two minutes; another memberâ€™s report is advisory.',C.muted)
     det:Text('Confirm the character name before inviting. A request is not proof of character ownership. The game decides whether the name is valid and the player can join.',C.muted)
     local command=det:Field('Copy invite','/ginvite '..r.who,174)
     command:SetCursorPosition(0)
     local outcome=ns.GuildInviteOutcome(key)
-    if outcome then det:Text((outcome.phase=='joined' and 'Joined the guild' or 'Invite sent')..' · reported by '..outcome.by..' at '..date('%m-%d %H:%M',outcome.t),C.gold)
+    if outcome then det:Text((outcome.phase=='joined' and 'Joined the guild' or 'Invite sent')..' Â· reported by '..outcome.by..' at '..date('%m-%d %H:%M',outcome.t),C.gold)
     else det:Text('No game-confirmed invitation recorded yet.',C.muted) end
     if ns.ActiveGuildInvite(r) then
       det:Buttons({{'Open invite in chat',function() ns.PrepareGuildInvite(key) end,accent=true,tip='Review the /ginvite command in chat, then press Enter to send.'},{'Add to Friends',function() ns.TrackGuildInvite(key) end}})
@@ -892,7 +895,7 @@ function ns.FillCommunityDetails(kind,key,det)
     det:Reset(nil,nil,'Guild invite requests','From #guild-invite-requests')
     det:Text('Use /guildinvite in Discord and enter the required first and last name, or post a standalone line:\nCharacter: Donaga Gaelige')
     det:Text('Only that explicit format is imported. Conversation, code examples, quotes and bot messages are ignored. Duplicate active names are suppressed. Editing/deleting an accepted message updates/withdraws its request after another import.')
-    det:Text('The companion officer must log in or /reload to load new requests. Online addon users then receive them through guild sync. Only characters with the game’s guild-invite permission receive alerts. Notifications respect quiet hours and personal settings. No automatic invites.',C.muted)
+    det:Text('The companion officer must log in or /reload to load new requests. Online addon users then receive them through guild sync. Only characters with the gameâ€™s guild-invite permission receive alerts. Notifications respect quiet hours and personal settings. No automatic invites.',C.muted)
   elseif kind=="questsettings" then
     det:Reset(nil,nil,"Quest sharing","What guildmates can see about your quests")
     det:Section("Same quest nearby")
@@ -909,7 +912,7 @@ function ns.FillCommunityDetails(kind,key,det)
     local r=ns.CurrentQuests()[tonumber(key)]
     if not r then det:Reset(nil,nil,"Quest unavailable","It may have been completed or abandoned"); return true end
     key=tonumber(key)
-    det:Reset(r.group and "Interface\\Icons\\INV_Misc_GroupNeedMore" or "Interface\\Icons\\INV_Misc_Note_02",nil,r.title,r.progress..(r.group and (" · group quest ("..r.group..")") or ""))
+    det:Reset(r.group and "Interface\\Icons\\INV_Misc_GroupNeedMore" or "Interface\\Icons\\INV_Misc_Note_02",nil,r.title,r.progress..(r.group and (" Â· group quest ("..r.group..")") or ""))
     local questTitle=r.title
     det:Buttons({{"Ask for help with this",function() ns.OpenCreate("help",{title=questTitle}) end,accent=r.group~=nil,
       tip="Posts a quest help request on the Groups page with this quest filled in."}})
@@ -920,7 +923,7 @@ function ns.FillCommunityDetails(kind,key,det)
     for _,match in ipairs(matches) do
       local name=match.who
       local near=ns.QuestNearby and ns.QuestNearby(name)
-      det:Text(name..(near and " |cff4ade80· nearby|r" or "").."\n"..match.quest.progress.." · updated "..math.floor(GetTime()-match.quest.at).."s ago")
+      det:Text(name..(near and " |cff4ade80Â· nearby|r" or "").."\n"..match.quest.progress.." Â· updated "..math.floor(GetTime()-match.quest.at).."s ago")
       det:Buttons({{"Whisper",function() Whisper(name) end},{"Invite",function()
         local invite=(C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit; if invite then invite(name) end end}})
     end
@@ -963,7 +966,7 @@ function ns.FillCommunityDetails(kind,key,det)
     det:Text("Global Off/Digest takes precedence over category preferences. Muted posts stay silent. Follow a project, activity or event from its details. Event reminders apply to followed events and your signups.",C.muted)
   elseif kind=="digest" then
     local n=s.inbox[key]; if not n then UI:CloseDetails(); return true end
-    det:Reset(nil,nil,n.title,"Personal digest · "..date("%m-%d %H:%M",n.at))
+    det:Reset(nil,nil,n.title,"Personal digest Â· "..date("%m-%d %H:%M",n.at))
     det:Text(n.text)
     if n.kind and n.key then det:Buttons({{"Open item",function() if n.kind=="news" then ns.MarkNewsRead(n.key) end; Open(n.kind,n.key) end}}) end
     det:Buttons({{"Dismiss",function() s.inbox[key]=nil; UI:CloseDetails(); UI:Refresh() end}})
@@ -1010,7 +1013,7 @@ local function DayLabel(epoch)
 end
 function ns.RunRangeText(s,e)
   local endText=(date("%Y-%m-%d",e-1)~=date("%Y-%m-%d",s)) and (DayLabel(e).." "..Clock(e)) or Clock(e)
-  return DayLabel(s).." "..Clock(s).."–"..endText
+  return DayLabel(s).." "..Clock(s).."â€“"..endText
 end
 -- Moments on the 30-minute grid for one day: {epoch...} from start to midnight.
 local function DayTimes(offset)
@@ -1020,7 +1023,7 @@ local function DayTimes(offset)
   while t<=stop do out[#out+1]=t; t=t+SLOT end
   return out
 end
-local function RoleText(roles) return roles.t.." tank · "..roles.h.." healer · "..roles.d.." DPS" end
+local function RoleText(roles) return roles.t.." tank Â· "..roles.h.." healer Â· "..roles.d.." DPS" end
 local function WindowsText(w)
   local parts={}
   for _,x in ipairs(w or {}) do parts[#parts+1]=ns.RunRangeText(x.s,x.e) end
@@ -1047,11 +1050,11 @@ function ns.RunRequestRows(g,q,st,bar)
       local n=#ns.RunInterested(id)+1
       local best=active and ns.RunBestTimes(id,1)[1]
       local first=r.windows[1]
-      out[#out+1]={key="run:"..id,icon=runIcon,title=r.dungeon.." · "..ns.RUN_PURPOSES[r.purpose],
-        sub=r.who.." · "..ns.RunRangeText(first.s,first.e)..(#r.windows>1 and (" +"..(#r.windows-1).." more") or "")
-          ..(info and info[3] and (" · levels "..info[3].."–"..info[4]) or ""),
+      out[#out+1]={key="run:"..id,icon=runIcon,title=r.dungeon.." Â· "..ns.RUN_PURPOSES[r.purpose],
+        sub=r.who.." Â· "..ns.RunRangeText(first.s,first.e)..(#r.windows>1 and (" +"..(#r.windows-1).." more") or "")
+          ..(info and info[3] and (" Â· levels "..info[3].."â€“"..info[4]) or ""),
         right=scheduled and ("Scheduled "..DayLabel(scheduled.starts).." "..Clock(scheduled.starts))
-          or (n.." in"..(best and #best.who>1 and (" · best "..DayLabel(best.s).." "..Clock(best.s)) or "")),
+          or (n.." in"..(best and #best.who>1 and (" Â· best "..DayLabel(best.s).." "..Clock(best.s)) or "")),
         at=first.s,onClick=function() Open("run",id) end}
     end
   end
@@ -1065,7 +1068,7 @@ local function ChooseDungeon(self,current,apply)
   E.OpenMenu(self,groups,nil,function(index)
     local entries={}
     for _,entry in ipairs(dungeonGroups[index].entries) do
-      entries[#entries+1]={label=entry[1],value=entry[1],right=entry[3] and (entry[3]..'–'..entry[4]) or nil}
+      entries[#entries+1]={label=entry[1],value=entry[1],right=entry[3] and (entry[3]..'â€“'..entry[4]) or nil}
     end
     E.OpenMenu(self,entries,current,apply)
   end)
@@ -1126,7 +1129,7 @@ function ns.FillRunDetails(kind,key,det)
     det:Section("Dungeon")
     local info=d.dungeon and dungeons[d.dungeon]
     det:Buttons({{d.dungeon or "Choose dungeon",function(self) ChooseDungeon(self,d.dungeon,function(name) d.dungeon=name; Again() end) end,accent=not d.dungeon}})
-    if info then det:Text(info[2]..(info[3] and (" · suggested levels "..info[3].."–"..info[4]) or ""),C.muted) end
+    if info then det:Text(info[2]..(info[3] and (" Â· suggested levels "..info[3].."â€“"..info[4]) or ""),C.muted) end
     det:Section("Why")
     local why={}
     for _,p in ipairs(ns.RUN_PURPOSE_ORDER) do
@@ -1177,8 +1180,8 @@ function ns.FillRunDetails(kind,key,det)
   local info=dungeons[r.dungeon]
   local active=ns.RunActive(r)
   local scheduled=r.status=="scheduled" and r.event and g.guildEvents[r.event]
-  det:Reset(runIcon,nil,r.dungeon,ns.RUN_PURPOSES[r.purpose].." · asked by "..r.who)
-  if info then det:Text(info[2]..(info[3] and (" · suggested levels "..info[3].."–"..info[4]) or ""),C.muted) end
+  det:Reset(runIcon,nil,r.dungeon,ns.RUN_PURPOSES[r.purpose].." Â· asked by "..r.who)
+  if info then det:Text(info[2]..(info[3] and (" Â· suggested levels "..info[3].."â€“"..info[4]) or ""),C.muted) end
   if r.note~="" then det:Text(r.note) end
   det:Text(r.who.." ("..ns.EVENT_ROLES[r.role]..") can do: "..WindowsText(r.windows))
   if scheduled then
@@ -1193,7 +1196,7 @@ function ns.FillRunDetails(kind,key,det)
     local best=ns.RunBestTimes(key,3)
     if #best==0 then det:Text("No times left.",C.muted) end
     for _,b in ipairs(best) do
-      det:Text(ns.RunRangeText(b.s,b.e).." · "..#b.who.." "..(#b.who==1 and "person" or "people").." ("..RoleText(b.roles)..")",#b.who>1 and C.gold or C.text)
+      det:Text(ns.RunRangeText(b.s,b.e).." Â· "..#b.who.." "..(#b.who==1 and "person" or "people").." ("..RoleText(b.roles)..")",#b.who>1 and C.gold or C.text)
       det:Text(table.concat(b.who,", "),C.muted)
       if mayManage then
         det:Buttons({{"Schedule "..DayLabel(b.s).." "..Clock(b.s),function()
@@ -1205,9 +1208,9 @@ function ns.FillRunDetails(kind,key,det)
   end
   local interested=ns.RunInterested(key)
   det:Section("Interested ("..(#interested+1)..")")
-  det:Text(r.who.." · "..ns.EVENT_ROLES[r.role].." · asked for the run",C.muted)
+  det:Text(r.who.." Â· "..ns.EVENT_ROLES[r.role].." Â· asked for the run",C.muted)
   for _,x in ipairs(interested) do
-    det:Text(x.who.." · "..ns.EVENT_ROLES[x.role].." · "..WindowsText(x.windows))
+    det:Text(x.who.." Â· "..ns.EVENT_ROLES[x.role].." Â· "..WindowsText(x.windows))
     if x.note~="" then det:Text(x.note,C.muted) end
   end
   if active and r.who~=ns.me then
@@ -1284,7 +1287,7 @@ function ns.OpenGroups()
       local n=ns.ActivityCounts(id)
       out[#out+1]={key="activity:"..id,who=r.who,when="now",at=r.created,icon=groupIcons[r.kind],place=r.kind=="dungeon" and r.title or nil,
         title=(r.kind=="help" and "Help: " or "")..r.title,
-        sub=r.who.." · "..n.ready.."/"..r.slots.." ready · "..n.t.." tank · "..n.h.." healer · "..n.d.." DPS · "..math.max(0,math.ceil((r.expires-now)/60)).." min left",
+        sub=r.who.." Â· "..n.ready.."/"..r.slots.." ready Â· "..n.t.." tank Â· "..n.h.." healer Â· "..n.d.." DPS Â· "..math.max(0,math.ceil((r.expires-now)/60)).." min left",
         open=ShowIn("activity",id)}
     end
   end
@@ -1295,8 +1298,8 @@ function ns.OpenGroups()
       local best=ns.RunBestTimes(id,1)[1]
       local n=#ns.RunInterested(id)+1
       out[#out+1]={key="run:"..id,who=r.who,when=WhenOf(first.s,first.e),at=first.s,icon=runIcon,place=r.dungeon,
-        title=r.dungeon.." · "..ns.RUN_PURPOSES[r.purpose],
-        sub=r.who.." · "..ns.RunRangeText(first.s,first.e).." · "..n.." in"..(best and #best.who>1 and (" · best "..DayLabel(best.s).." "..Clock(best.s)) or ""),
+        title=r.dungeon.." Â· "..ns.RUN_PURPOSES[r.purpose],
+        sub=r.who.." Â· "..ns.RunRangeText(first.s,first.e).." Â· "..n.." in"..(best and #best.who>1 and (" Â· best "..DayLabel(best.s).." "..Clock(best.s)) or ""),
         open=ShowIn("run",id)}
     end
   end
@@ -1304,7 +1307,7 @@ function ns.OpenGroups()
     if e.status=="scheduled" and e.ends>now and e.starts<now+7*DAY then
       local n=ns.EventCounts(id)
       out[#out+1]={key="event:"..id,who=e.who,when=WhenOf(e.starts,e.ends),at=e.starts,icon=eventIcons[e.kind or "other"] or groupIcons.event,
-        title=e.title,sub="Event · "..DayLabel(e.starts).." "..Clock(e.starts).." · "..e.who.." · "..n.going.."/"..e.slots.." going",
+        title=e.title,sub="Event Â· "..DayLabel(e.starts).." "..Clock(e.starts).." Â· "..e.who.." Â· "..n.going.."/"..e.slots.." going",
         open=ShowIn("event",id)}
     end
   end
@@ -1345,7 +1348,7 @@ local function Announce(d,name)
   local when=d.when=="now" and "now" or (DayLabel(d.s).." "..Clock(d.s))
   local why=(d.type=="dungeon" or d.type=="raid") and d.purpose~="e" and (" ("..ns.RUN_PURPOSES[d.purpose]:lower()..")") or ""
   local msg=("[EPU] "..(ns.me:match("^(%S+)") or ns.me).." wants a group for "..name..why..", "..when..". "
-    ..ns.EVENT_ROLES[d.role].." · type /epu groups to join"):sub(1,250)
+    ..ns.EVENT_ROLES[d.role].." Â· type /epu groups to join"):sub(1,250)
   pcall(SendChatMessage,msg,"GUILD")
 end
 function ns.PostGroup(d)
@@ -1383,7 +1386,7 @@ local function FillGroupForm(det)
   if d.type=="dungeon" then
     local info=d.dungeon and dungeons[d.dungeon]
     det:Buttons({{d.dungeon or "Choose dungeon",function(self) ChooseDungeon(self,d.dungeon,function(name) d.dungeon=name; Again() end) end,accent=not d.dungeon}})
-    if info then det:Text(info[2]..(info[3] and (" · levels "..info[3].."–"..info[4]) or ""),C.muted) end
+    if info then det:Text(info[2]..(info[3] and (" Â· levels "..info[3].."â€“"..info[4]) or ""),C.muted) end
   else
     if d.type=="raid" then
       det:Buttons({{d.title~="" and d.title or "Choose raid",function(self)
@@ -1465,7 +1468,7 @@ local function InstanceArt(name)
       end
     end)
   end
-  local key=tostring(name):lower():gsub("’","'")
+  local key=tostring(name):lower():gsub("â€™","'")
   return artCache[key] or artCache[tostring(name):lower()] or artCache[(key:match("^([^:]+)") or key):gsub("%s+$","")]
 end
 ns.InstanceArt=InstanceArt
@@ -1508,15 +1511,15 @@ function ns.DungeonCatalogRows(g,q,st,bar)
     if not E.Match(q,name,zone) then return end
     local inRange=#GuildmatesInRange(entry)
     local open=groupsByPlace[name] or 0
-    local levels=entry[3] and (entry[3]==entry[4] and tostring(entry[3]) or (entry[3].."–"..entry[4])) or "?"
+    local levels=entry[3] and (entry[3]==entry[4] and tostring(entry[3]) or (entry[3].."â€“"..entry[4])) or "?"
     out[#out+1]={key="dungeon:"..name,icon=InstanceArt(name) or (raid and raidIcon or groupIcons.dungeon),
       title=(mine and "|cff4ade80" or "")..name..(mine and "|r" or ""),titleWidth=210,
-      sub=zone.." · levels "..levels..(raid and (" · "..entry[5].." players") or "")..(inRange>0 and (" · "..inRange.." online in range") or "")
-        ..(open>0 and (" · "..open.." open") or ""),
+      sub=zone.." Â· levels "..levels..(raid and (" Â· "..entry[5].." players") or "")..(inRange>0 and (" Â· "..inRange.." online in range") or "")
+        ..(open>0 and (" Â· "..open.." open") or ""),
       right=mine and "|cff4ade80Your level|r" or nil,
       columns={{text=levels,w=60,align="CENTER",color=mine and {0.29,0.87,0.50} or nil},{text=zone,w="flex"},
-        {text=inRange>0 and tostring(inRange) or "–",w=104,align="CENTER"},
-        {text=open>0 and ("|cfff2c14e"..open.."|r") or "–",w=46,align="CENTER"}},
+        {text=inRange>0 and tostring(inRange) or "â€“",w=104,align="CENTER"},
+        {text=open>0 and ("|cfff2c14e"..open.."|r") or "â€“",w=46,align="CENTER"}},
       onClick=function() Open("dungeoninfo",name) end}
   end
   for gi,group in ipairs(dungeonGroups) do
@@ -1536,8 +1539,8 @@ local function FillDungeonInfo(det,name)
   if not info then UI:CloseDetails(); return true end
   local raid=info[5]~=nil
   local lvl=(ns.roster[ns.me] or {}).level or 1
-  local levels=info[3] and (info[3]==info[4] and tostring(info[3]) or (info[3].."–"..info[4])) or "?"
-  det:Reset(InstanceArt(name) or (raid and raidIcon or groupIcons.dungeon),nil,name,info[2].." · levels "..levels..(raid and (" · "..info[5].." players") or ""))
+  local levels=info[3] and (info[3]==info[4] and tostring(info[3]) or (info[3].."â€“"..info[4])) or "?"
+  det:Reset(InstanceArt(name) or (raid and raidIcon or groupIcons.dungeon),nil,name,info[2].." Â· levels "..levels..(raid and (" Â· "..info[5].." players") or ""))
   if InRange(lvl,info) then det:Text("|cff4ade80Your level ("..lvl..") is in range.|r")
   elseif info[3] and lvl<info[3] then det:Text("You're level "..lvl..", "..(info[3]-lvl).." below the suggested range.",C.muted)
   elseif info[4] and lvl>info[4] then det:Text("You're level "..lvl..": above the range, good for helping others through.",C.muted) end
@@ -1564,7 +1567,7 @@ local function FillDungeonInfo(det,name)
     if i>12 then det:Text("+"..(#mates-12).." more",C.muted); break end
     local r=ns.roster[mate]
     local st=ns.GuildmateStatus and ns.GuildmateStatus(mate) or {}
-    det:Buttons({{mate.." · "..r.level.." "..(r.class or "")..(r.zone and (" · "..r.zone) or "")..(st.lf and " · |cff4ade80looking|r" or ""),
+    det:Buttons({{mate.." Â· "..r.level.." "..(r.class or "")..(r.zone and (" Â· "..r.zone) or "")..(st.lf and " Â· |cff4ade80looking|r" or ""),
       function(self) if ns.GuildmateMenu then ns.GuildmateMenu(self,mate) end end,tip="Whisper, invite or set a waypoint"}})
   end
   return true
@@ -1634,7 +1637,7 @@ function ns.QuestPageRows(q)
       if E.Match(q,x.name,x.r.zone) then
         local st=ns.GuildmateStatus and ns.GuildmateStatus(x.name) or {}
         out[#out+1]={key="questnear:"..x.name,title=x.name,icon=ns.ClassIcon and ns.ClassIcon(x.r.classFile) or nil,
-          sub="Level "..(x.r.level or "?").." "..(x.r.class or "").." · "..(x.r.zone or "")..(st.lf and " · |cff4ade80looking for a partner|r" or ""),
+          sub="Level "..(x.r.level or "?").." "..(x.r.class or "").." Â· "..(x.r.zone or "")..(st.lf and " Â· |cff4ade80looking for a partner|r" or ""),
           right=x.shared>0 and ("|cff4ade80"..x.shared..(x.shared==1 and " quest" or " quests").." in common|r") or "No shared quests",
           onClick=function(self) if ns.GuildmateMenu then ns.GuildmateMenu(self,x.name) end end,
           onRightClick=function(self) if ns.GuildmateMenu then ns.GuildmateMenu(self,x.name) end end}
@@ -1652,7 +1655,7 @@ function ns.QuestPageRows(q)
       for i,m in ipairs(matches) do if i>3 then names[#names+1]="+"..(#matches-3); break end names[#names+1]=ns.Short and ns.Short(m.who) or m.who end
       rows[#rows+1]={key="quest:"..id,title=r.title,n=#matches,
         icon=r.group and "Interface\\Icons\\INV_Misc_GroupNeedMore" or "Interface\\Icons\\INV_Misc_Note_02",
-        sub=r.progress..(r.group and (" · |cffffb347group quest ("..r.group..")|r") or "")..(#names>0 and (" · "..table.concat(names,", ")) or ""),
+        sub=r.progress..(r.group and (" Â· |cffffb347group quest ("..r.group..")|r") or "")..(#names>0 and (" Â· "..table.concat(names,", ")) or ""),
         right=#matches==0 and "No guildmates yet" or ("|cff4ade80"..#matches..(#matches==1 and " guildmate" or " guildmates")..(nearby>0 and (", "..nearby.." nearby") or "").."|r"),
         onClick=function() Open("questmatch",id) end}
     end
