@@ -441,6 +441,11 @@ local function AddEntry(db, delta, cat)
     delta = delta,
     cat = CAT_MAP[cat] and cat or "other",
   }
+  -- A secondary view must never prevent the authoritative ledger from recording.
+  if ns.RecordDungeonGold then
+    local ok,err=pcall(ns.RecordDungeonGold,delta,cat)
+    if not ok and geterrorhandler then pcall(geterrorhandler(),err) end
+  end
 end
 
 -- amount: the part of a loss that was a transfer (gold mailed to an alt); the
@@ -679,6 +684,8 @@ function ns.OpenGoldTracker()
           graphMode = modes[(idx % #modes) + 1]
         end },
       })
+
+      Row({{ "Dungeon runs", 120, function() if ns.OpenDungeonRuns then ns.OpenDungeonRuns(); win:Hide() end end }})
 
       local since = 0
       if timeframe == "session" then since = sessionStart
@@ -1077,4 +1084,248 @@ if ns.On then
   ns.On("GUILDBANKFRAME_CLOSED", function() openState.guildbank = false end)
   ns.On("QUEST_TURNED_IN", function() SetPending("loot", 3) end)
   ns.On("CHAT_MSG_MONEY", function() SetPending("loot", 2) end)
+end
+
+
+-- Private dungeon observations. A second view of gold entries, never another
+-- transaction in the gold ledger. Item values are unsold vendor estimates.
+do
+  local MAX_RUNS, MAX_ITEMS, RESUME = 100, 512, 900
+  local owner, cursor, inside, seen = nil, nil, false, {}
+  local runWin
+  local function Num(v, max)
+    if issecretvalue and issecretvalue(v) then return nil end
+    if type(v)=="number" and v==v and v>=0 and v<=(max or 1e12) then return v end
+  end
+  local function Text(v)
+    if issecretvalue and issecretvalue(v) then return nil end
+    if type(v)=="string" and #v<=2048 then return v end
+  end
+  local function Store()
+    if type(ns.cdb)~="table" then return nil end
+    if owner~=ns.cdb then owner=ns.cdb;cursor=nil;inside=false;seen={} end
+    if owner.dungeonRuns==nil then owner.dungeonRuns={version=1,runs={},daily={}} end
+    local d=owner.dungeonRuns
+    if type(d)~="table" or d.version~=1 or type(d.runs)~="table" or type(d.daily)~="table" then return nil end
+    return d
+  end
+  local function Location()
+    if not IsInInstance or not GetInstanceInfo then return nil end
+    local ok,kind=IsInInstance()
+    if issecretvalue and (issecretvalue(ok) or issecretvalue(kind)) then return nil end
+    if ok~=true or kind~="party" then return nil end
+    local name,typ,difficulty,_,_,_,_,id=GetInstanceInfo()
+    name,typ=Text(name),Text(typ);difficulty,id=Num(difficulty,10000),Num(id,1e7)
+    if not name or name=="" or typ~="party" or not difficulty or not id or id<1 then return nil end
+    return {name=name,id=id,difficulty=difficulty,key=id..":"..difficulty}
+  end
+  local function Accrue(d)
+    local now=Num(GetTime())
+    if d and d.active and inside and now and cursor then
+      d.active.seconds=d.active.seconds+math.max(0,now-cursor)
+    end
+    cursor=now
+  end
+  local function Fold(d,r)
+    -- Permanent completed-run totals. Detailed loot is capped separately.
+    local key=date("%Y-%m-%d",r.finished)
+    d.daily[key]=d.daily[key] or {}
+    local b=d.daily[key][r.key]
+    if not b then b={name=r.name,runs=0,seconds=0,gold=0,repairs=0,units=0};d.daily[key][r.key]=b end
+    for _,k in ipairs({"seconds","gold","repairs","units"}) do b[k]=b[k]+r[k] end
+    b.runs=b.runs+1
+  end
+  local function Finish(d,why)
+    if not d or not d.active then return end
+    Accrue(d)
+    local r=d.active;r.finished=ns.Now();r.reason=why
+    Fold(d,r);table.insert(d.runs,1,r)
+    if #d.runs>MAX_RUNS then table.remove(d.runs) end
+    d.active=nil;cursor=nil;inside=false;seen={}
+  end
+  function ns.CheckDungeonRun()
+    local d=Store();if not d then return end
+    local loc=Location();local r=d.active
+    if r then
+      Accrue(d)
+      if loc and loc.key==r.key and (not r.leftAt or ns.Now()-r.leftAt<=RESUME) then
+        r.leftAt=nil;inside=true;return r
+      end
+      if not r.leftAt then r.leftAt=ns.Now() end
+      inside=false
+      if loc or ns.Now()-r.leftAt>RESUME then Finish(d,"Left dungeon") else return r end
+    end
+    if not loc then d.stoppedKey=nil end
+    if loc and d.stoppedKey~=loc.key then
+      r={name=loc.name,id=loc.id,difficulty=loc.difficulty,key=loc.key,started=ns.Now(),
+        seconds=0,gold=0,repairs=0,otherNet=0,units=0,items={},itemKinds=0,skipped=0}
+      d.active=r;inside=true;cursor=Num(GetTime());seen={};return r
+    end
+  end
+  function ns.FinishDungeonRun()
+    local d=Store();if not d or not d.active then return end
+    Finish(d,"Finished by player");local loc=Location();d.stoppedKey=loc and loc.key or nil
+  end
+  function ns.NewDungeonRun()
+    local d=Store();if d and d.active then Finish(d,"New run") end
+    if d then d.stoppedKey=nil end;return ns.CheckDungeonRun()
+  end
+  function ns.RecordDungeonGold(delta,cat)
+    delta=SafeNum(delta);if not delta or not Num(math.abs(delta)) then return end
+    local r=ns.CheckDungeonRun();if not r or not inside then return end
+    if ns.IsGoldTransfer(cat) then return end
+    if cat=="loot" and delta>0 then r.gold=r.gold+delta
+    elseif cat=="repair" and delta<0 then r.repairs=r.repairs-delta
+    else r.otherNet=r.otherNet+delta end
+  end
+  -- Match only the client's localized personal loot formats. Group loot,
+  -- crafting, trade messages and encounter events must not duplicate drops.
+  local function ParseFormat(msg,fmt)
+    fmt=Text(fmt);if not fmt or fmt=="" then return end
+    local pattern,order,i,nextArg={}, {},1,1
+    while i<=#fmt do
+      local tail=fmt:sub(i);local token,position,kind=tail:match("^(%%(%d+)%$([sd]))")
+      if not token then token,kind=tail:match("^(%%([sd]))");position=nil end
+      if token then
+        pattern[#pattern+1]=kind=="d" and "(%d+)" or "(.-)"
+        order[#order+1]=tonumber(position) or nextArg;nextArg=nextArg+1;i=i+#token
+      elseif tail:sub(1,2)=="%%" then pattern[#pattern+1]="%%";i=i+2
+      else pattern[#pattern+1]=fmt:sub(i,i):gsub("(%W)","%%%1");i=i+1 end
+    end
+    local captures={msg:match("^"..table.concat(pattern).."$")}
+    if #captures==0 then return end
+    local args={};for n,v in ipairs(captures) do args[order[n]]=v end
+    return args[1],tonumber(args[2]) or 1
+  end
+  local function Loot(msg,_,_,_,_,_,_,_,_,_,lineID)
+    msg=Text(msg);if not msg then return end
+    local r=ns.CheckDungeonRun();if not r or not inside then return end
+    local link,count=ParseFormat(msg,LOOT_ITEM_SELF_MULTIPLE)
+    if not link then link,count=ParseFormat(msg,LOOT_ITEM_SELF) end
+    if not link or not Num(count,100000) or count<1 or count%1~=0 then return end
+    local id=tonumber(link:match("|Hitem:(%d+):"))
+    if not Num(id,1e10) or id<1 or id%1~=0 or not link:match("|h.-|h|r$") then return end
+    lineID=Num(lineID,1e15)
+    if lineID and lineID>0 then
+      if seen[lineID] then return end
+      -- Bounded duplicate guard; no heuristic dedupe of identical legitimate drops.
+      seen[lineID]=true;seen.n=(seen.n or 0)+1
+      if seen.n>2048 then seen={n=1,[lineID]=true} end
+    end
+    local item=r.items[id]
+    if not item then
+      if r.itemKinds>=MAX_ITEMS then r.skipped=r.skipped+count;return end
+      item={id=id,link=link,count=0};r.items[id]=item;r.itemKinds=r.itemKinds+1
+    end
+    item.count=item.count+count;r.units=r.units+count
+  end
+  function ns.DungeonLootRows(r)
+    local rows,total,unknown={},0,0
+    for id,item in pairs(r and r.items or {}) do
+      local name,link,quality,_,_,_,_,_,_,icon,price
+      if GetItemInfo then name,link,quality,_,_,_,_,_,_,icon,price=GetItemInfo(item.link) end
+      price=Num(price);name,link=Text(name),Text(link)
+      local value=price and price*item.count or nil
+      if value then total=total+value else unknown=unknown+item.count end
+      rows[#rows+1]={id=id,name=name or ("Item "..id),link=link or item.link,count=item.count,
+        value=value,quality=Num(quality,10),icon=icon}
+    end
+    table.sort(rows,function(a,b) if (a.value or -1)~=(b.value or -1) then return (a.value or -1)>(b.value or -1) end;return a.id<b.id end)
+    return rows,total,unknown
+  end
+  function ns.GetDungeonRuns()
+    ns.CheckDungeonRun();local d=Store()
+    return d and d.active,d and d.runs or {},d and d.daily or {}
+  end
+  function ns.GetDungeonRunSummary(days)
+    ns.CheckDungeonRun();local d=Store();local totals={runs=0,gold=0,repairs=0,seconds=0,units=0}
+    if not d then return totals end
+    local cutoff=""
+    if days then
+      local t=date("*t",ns.Now());t.day=t.day-days+1;t.hour,t.min,t.sec,t.isdst=0,0,0,nil
+      cutoff=date("%Y-%m-%d",time(t))
+    end
+    for day,instances in pairs(d.daily) do
+      if day>=cutoff then for _,row in pairs(instances) do
+        for k in pairs(totals) do totals[k]=totals[k]+(row[k] or 0) end
+      end end
+    end
+    return totals
+  end
+  ns.On("PLAYER_ENTERING_WORLD",function() ns.CheckDungeonRun() end)
+  ns.On("ZONE_CHANGED_NEW_AREA",function() ns.CheckDungeonRun() end)
+  ns.On("PLAYER_LOGOUT",function() local d=Store();Accrue(d) end)
+  ns.On("CHAT_MSG_LOOT",Loot)
+  -- Not a timer: this event only refreshes a visible estimate after cache arrival.
+  ns.On("GET_ITEM_INFO_RECEIVED",function() if runWin and runWin:IsShown() then runWin:Refresh() end end)
+
+  function ns.OpenDungeonRuns()
+    if not runWin then
+      runWin=ns.InterfaceWindow("EPUGuildDungeonRuns",UIParent,"Dungeon drops & gold",700,620)
+      local scroll=CreateFrame("ScrollFrame",nil,runWin);scroll:SetPoint("TOPLEFT",14,-42);scroll:SetPoint("BOTTOMRIGHT",-14,14)
+      local child=CreateFrame("Frame",nil,scroll);child:SetWidth(660);child:SetHeight(550);scroll:SetScrollChild(child)
+      scroll:EnableMouseWheel(true);scroll:SetScript("OnMouseWheel",function(self,delta)
+        self:SetVerticalScroll(math.max(0,math.min(math.max(0,child:GetHeight()-self:GetHeight()),self:GetVerticalScroll()-delta*36)))
+      end)
+      runWin.pool=ns.NewWidgetPool(child);runWin.child=child;runWin.page=1
+      runWin:SetScript("OnUpdate",function(self,dt) self.elapsed=(self.elapsed or 0)+dt;if self.elapsed>=5 then self.elapsed=0;self:Refresh() end end)
+      function runWin:Refresh()
+        if self.refreshing then return end;self.refreshing=true
+        local active,runs=ns.GetDungeonRuns();local C=ns.InterfaceColors;local pool=self.pool;pool:ReleaseAll();local y=-4
+        local function TextRow(text,color)
+          local f=pool:Font(12,color or C.text,"dungeon-text");f:SetPoint("TOPLEFT",0,y);f:SetWidth(650);f:SetHeight(0)
+          f:SetWordWrap(true);f:SetText(text);local h=math.max(16,f:GetStringHeight() or 16);f:SetHeight(h);y=y-h-9
+        end
+        local function Buttons(list)
+          local x=0
+          for _,v in ipairs(list) do
+            local button=pool:Button(v[1],v[2],24,nil,"dungeon-controls");button:SetPoint("TOPLEFT",x,y)
+            button:SetScript("OnClick",function() v[3]();self:Refresh() end);x=x+v[2]+6
+          end
+          y=y-34
+        end
+        TextRow("Your character's dungeon runs. Auto-tracks while inside a 5-player dungeon; raids and outdoor loot are excluded.",C.muted)
+        Buttons({{"Current run",100,function() self.selected=nil;self.lootPage=1 end},
+          {"Finish run",90,function() ns.FinishDungeonRun();self.selected=nil end},
+          {"New run",90,function() ns.NewDungeonRun();self.selected=nil;self.lootPage=1 end},
+          {"Gold tracker",100,function() ns.OpenGoldTracker();self:Hide() end}})
+        Buttons({{"Today",80,function() self.days=1 end},{"7 days",80,function() self.days=7 end},
+          {"30 days",80,function() self.days=30 end},{"All time",80,function() self.days=nil end}})
+        local totals=ns.GetDungeonRunSummary(self.days)
+        TextRow((self.days and (self.days.." day(s)") or "All time")..": "..totals.runs.." completed runs; "..FormatMoney(totals.gold).." loot/quest gold; "..totals.units.." received items",C.gold)
+        local r=self.selected or active
+        if r then
+          TextRow(r.name.." - "..(r.finished and "Finished" or r.leftAt and "Paused outside" or "Recording"),C.gold)
+          TextRow(string.format("%dm %ds inside; %d items received",math.floor(r.seconds/60),math.floor(r.seconds%60),r.units))
+          TextRow("Loot / quest gold: "..FormatMoney(r.gold).."  |  Repairs inside: "..FormatMoney(r.repairs))
+          TextRow("Recorded gold less repairs: "..FormatMoney(r.gold-r.repairs).."  |  per hour: "..(r.seconds>=60 and FormatMoney((r.gold-r.repairs)*3600/r.seconds) or "-- (under 1 minute)"))
+          if r.otherNet~=0 then TextRow("Other cash changes: "..FormatMoney(r.otherNet).." (excluded from loot earnings)",C.muted) end
+          local rows,estimate,unknown=ns.DungeonLootRows(r)
+          TextRow("Unsold vendor estimate: "..FormatMoney(estimate)..(unknown>0 and ("; "..unknown.." items have no cached price") or ""),C.gold)
+          TextRow("Estimate is not earned gold. Later AH/vendor sales and repairs outside the dungeon are not assigned to this run. New run splits repeated resets; leaving pauses for up to 15 minutes.",C.muted)
+          if r.skipped>0 then TextRow(r.skipped.." additional items exceeded this run's detail limit.",C.muted) end
+          self.lootPage=math.max(1,math.min(self.lootPage or 1,math.max(1,math.ceil(#rows/12))))
+          Buttons({{"Previous loot",110,function() self.lootPage=math.max(1,self.lootPage-1) end},
+            {"Next loot",100,function() self.lootPage=self.lootPage+1 end}})
+          for i=(self.lootPage-1)*12+1,math.min(#rows,self.lootPage*12) do
+            local row=rows[i];local button=pool:Button(row.count.." x "..row.name.." - "..(row.value and FormatMoney(row.value) or "price unknown"),640,24,nil,"dungeon-loot")
+            button:SetPoint("TOPLEFT",0,y);y=y-30
+            button:SetScript("OnEnter",function(b) GameTooltip:SetOwner(b,"ANCHOR_RIGHT");GameTooltip:SetHyperlink(row.link);GameTooltip:Show() end)
+            button:SetScript("OnLeave",function() GameTooltip:Hide() end)
+          end
+        else TextRow("No active run. Enter a dungeon to start recording. Earlier drops cannot be recovered.",C.muted) end
+        TextRow("Recent runs (last 100; completed daily totals retained)",C.gold)
+        self.page=math.max(1,math.min(self.page,math.max(1,math.ceil(#runs/8))))
+        Buttons({{"Previous runs",110,function() self.page=math.max(1,self.page-1) end},
+          {"Next runs",100,function() self.page=self.page+1 end}})
+        for i=(self.page-1)*8+1,math.min(#runs,self.page*8) do
+          local saved=runs[i];local button=pool:Button(date("%m/%d %H:%M",saved.started).." "..saved.name.." - "..FormatMoney(saved.gold-saved.repairs),640,24,nil,"dungeon-run")
+          button:SetPoint("TOPLEFT",0,y);y=y-30
+          button:SetScript("OnClick",function() self.selected=saved;self.lootPage=1;self:Refresh() end)
+        end
+        child:SetHeight(math.max(550,-y+10));self.refreshing=false
+      end
+    end
+    runWin:Show();runWin:Refresh()
+  end
 end

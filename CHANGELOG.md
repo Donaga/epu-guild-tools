@@ -1,3 +1,8 @@
+## Unreleased
+
+- Add private dungeon run observations: personal drops, loot/quest cash, repairs recorded inside, run time and cash per hour; unsold vendor estimates stay separate.
+- Open Dungeon drops and gold from Member tools, the gold tracker or `/epu dungeonloot`. Recent run detail is bounded; completed daily totals are retained.
+
 ## 0.47.3
 
 - Correct the obsolete Alchemy guide beta label after reviewing the current full route; flag December 11 reagent-cost changes before bulk buying.
