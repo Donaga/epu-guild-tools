@@ -131,6 +131,109 @@ local function MyClass()
   return class
 end
 
+-- Base-stat estimates for comparing armor and jewelry. These weights
+-- encode playstyle preferences rather than measuring DPS, healing or survival.
+local statFields = {
+  str = {"ITEM_MOD_STRENGTH_SHORT"}, agi = {"ITEM_MOD_AGILITY_SHORT"},
+  sta = {"ITEM_MOD_STAMINA_SHORT"}, int = {"ITEM_MOD_INTELLECT_SHORT"},
+  spi = {"ITEM_MOD_SPIRIT_SHORT"}, ap = {"ITEM_MOD_ATTACK_POWER_SHORT"},
+  rap = {"ITEM_MOD_RANGED_ATTACK_POWER_SHORT"}, armor = {"RESISTANCE0_NAME"},
+  spell = {"ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT"},
+  heal = {"ITEM_MOD_HEALING_DONE_SHORT", "ITEM_MOD_SPELL_POWER_SHORT"},
+  mp5 = {"ITEM_MOD_MANA_REGENERATION_SHORT", "ITEM_MOD_MANA_REGENERATION"},
+  defense = {"ITEM_MOD_DEFENSE_SKILL_RATING_SHORT", "ITEM_MOD_DEFENSE_SKILL_RATING"},
+}
+local baseWeights = {
+  healer = {heal=1, int=.65, spi=.4, mp5=1.5, sta=.15},
+  caster = {spell=1, int=.5, spi=.2, mp5=.5, sta=.15},
+  melee = {str=1, agi=.8, ap=.5, sta=.15},
+  ranged = {agi=1, ap=.4, rap=.4, int=.35, sta=.15},
+  tank = {sta=1, armor=.03, defense=1.25, agi=.45, str=.4},
+}
+local specWeights = {
+  DRUID = {Balance={"caster"}, Feral={"melee", {agi=1.2, sta=.45, armor=.01}}, Restoration={"healer", {spi=.65}}},
+  HUNTER = {["Beast Mastery"]={"ranged", {sta=.3}}, Marksmanship={"ranged", {rap=.6}}, Survival={"ranged", {agi=1.3}}},
+  MAGE = {Arcane={"caster", {int=.8}}, Fire={"caster", {spell=1.2}}, Frost={"caster", {sta=.25}}},
+  PALADIN = {Holy={"healer", {int=1, spi=.1}}, Protection={"tank", {spell=.8, int=.45}}, Retribution={"melee", {str=1.2, spell=.35, int=.25}}},
+  PRIEST = {Discipline={"healer", {int=.85}}, Holy={"healer", {spi=.65}}, Shadow={"caster", {spi=.35}}},
+  ROGUE = {Assassination={"melee", {agi=1.15}}, Combat={"melee", {ap=.65}}, Subtlety={"melee", {agi=1.25}}},
+  SHAMAN = {Elemental={"caster", {spell=1.2}}, Enhancement={"melee", {str=1.15, int=.3}}, Restoration={"healer", {mp5=2, spi=.1}}},
+  WARLOCK = {Affliction={"caster", {spell=1.2}}, Demonology={"caster", {sta=.4}}, Destruction={"caster", {int=.65}}},
+  WARRIOR = {Arms={"melee", {str=1.15}}, Fury={"melee", {agi=1, ap=.6}}, Protection={"tank"}},
+}
+local EXCLUDED_SPEC_SLOTS = {
+  INVTYPE_TRINKET=true, INVTYPE_RELIC=true, INVTYPE_SHIELD=true, INVTYPE_HOLDABLE=true,
+}
+local function PublicNumber(value)
+  if issecretvalue and issecretvalue(value) then return end
+  if type(value) == "number" and value == value and math.abs(value) < math.huge then return value end
+end
+local function GearStatValues(link)
+  local get = C_Item and C_Item.GetItemStats or GetItemStats
+  if not get then return end
+  local ok, stats = pcall(get, link)
+  if not ok or (issecretvalue and issecretvalue(stats)) or type(stats) ~= "table" then return end
+  local values = {}
+  for stat, fields in pairs(statFields) do
+    for _, field in ipairs(fields) do
+      local value = stats[field]
+      if issecretvalue and issecretvalue(value) then return end
+      local number = PublicNumber(value)
+      if number and (values[stat] == nil or number > values[stat]) then
+        values[stat] = number
+      end
+    end
+  end
+  return values
+end
+local function SpecScore(stats, profile)
+  local total = 0
+  local overrides = profile[2] or {}
+  for stat, value in pairs(stats) do
+    local weight = overrides[stat] or baseWeights[profile[1]][stat] or 0
+    total = total + weight * value
+  end
+  return total
+end
+function ns.GearSpecComparisons(link)
+  if not ns.IsReadableString(link) or not GetInventoryItemLink or not UnitLevel then return end
+  local class, level = MyClass(), PublicNumber(UnitLevel("player"))
+  if not ns.IsReadableString(class) or not specWeights[class] or not level or level < 1 then return end
+  local ok, name, _, _, _, required, _, _, _, location, _, _, itemClass, armorClass = pcall(GetItemInfo, link)
+  if not ok or not ns.IsReadableString(name) or not ns.IsReadableString(location) then return end
+  local slot = SLOTS[location]
+  required, itemClass, armorClass = PublicNumber(required), PublicNumber(itemClass), PublicNumber(armorClass)
+  if not slot or EXCLUDED_SPEC_SLOTS[location] or itemClass ~= 4 or not required or required > level then return end
+  if not armorClass or armorClass < 0 or armorClass > ns.BankGearArmorType(class, level) then return end
+  local id = ns.ItemID(link)
+  if not id or (ns.BankGearRestrictions and not ns.BankGearRestrictions(id, class)) then return end
+  local candidate = GearStatValues(link)
+  if not candidate then return end
+  local equipped = {}
+  for _, index in ipairs(slot[1]) do
+    local current = GetInventoryItemLink("player", index)
+    if issecretvalue and issecretvalue(current) then return end
+    local stats = current == nil and {} or GearStatValues(current)
+    if not stats then return end
+    equipped[#equipped + 1] = {index=index, stats=stats, same=current == link, empty=current == nil}
+  end
+  local rows = {}
+  for _, spec in ipairs(ns.GUIDE_SPECS[class] or {}) do
+    local profile = specWeights[class][spec]
+    local score = SpecScore(candidate, profile)
+    local replacement, baseline
+    for _, worn in ipairs(equipped) do
+      local wornScore = SpecScore(worn.stats, profile)
+      if worn.same or baseline == nil or wornScore < baseline then
+        replacement, baseline = worn, wornScore
+      end
+      if worn.same then break end
+    end
+    rows[#rows + 1] = {spec=spec, delta=score-baseline, slot=replacement.index, empty=replacement.empty, equipped=replacement.same}
+  end
+  return rows
+end
+
 -- Every bank item id held right now (guild bank and bank alts).
 local function HeldIDs()
   local ids, g = {}, ns.G()

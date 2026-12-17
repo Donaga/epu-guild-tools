@@ -29,6 +29,7 @@ local function DB()
   -- marks it chosen.
   if not db.guildRepairChosen then db.guildRepair = false end
   if db.tooltipExtras == nil then db.tooltipExtras = true end
+  if db.specGearTooltips == nil then db.specGearTooltips = true end
   if db.neededMatsWarn == nil then db.neededMatsWarn = true end
   db.flightTimes = db.flightTimes or {}
   db.altItems = db.altItems or {}
@@ -1168,17 +1169,59 @@ local function AppendItemTooltip(tt, itemLinkOrID)
   tt:Show()
 end
 
+local function AppendGearSpecTooltip(tt, link)
+  if not DB().specGearTooltips or not ns.GearSpecComparisons or not SafeStr(link) then return end
+  local ok, rows = pcall(ns.GearSpecComparisons, link)
+  if not ok or not rows or #rows == 0 then return end
+  tt:AddLine("EPU base stat comparison", .95, .76, .31)
+  for _, row in ipairs(rows) do
+    local delta = row.delta
+    local verdict, r, g, b = "Even", .75, .78, .84
+    if row.equipped then
+      verdict = "Equipped"
+    elseif delta >= .05 then
+      verdict, r, g, b = string.format("Upgrade +%.1f", delta), .35, .9, .5
+    elseif delta <= -.05 then
+      verdict, r, g, b = string.format("Downgrade %.1f", delta), 1, .5, .5
+    end
+    if not row.equipped then
+      if row.slot == 11 then verdict = verdict .. " (Ring 1)"
+      elseif row.slot == 12 then verdict = verdict .. " (Ring 2)" end
+      if row.empty then verdict = verdict .. " · empty slot" end
+    end
+    tt:AddDoubleLine(row.spec, verdict, .9, .9, .9, r, g, b)
+  end
+  tt:AddLine("Estimates exclude effects, enchants and stat caps.", .65, .7, .78, true)
+  tt:Show()
+end
+
+local function TooltipItem(tt)
+  local function Read(get)
+    if type(get) ~= "function" then return end
+    local ok, first, second = pcall(get, tt)
+    if not ok then return end
+    if SafeStr(second) and ns.ItemID(second) then return second end
+    if SafeStr(first) and first:find("item:", 1, true) then return first end
+  end
+  return Read(TooltipUtil and TooltipUtil.GetDisplayedItem) or Read(tt.GetItem)
+end
+
 if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-    if tt == GameTooltip and data and data.id then
-      AppendItemTooltip(tt, data.id)
+    if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+    if tt == GameTooltip and data and SafeNum(data.id) then AppendItemTooltip(tt, data.id) end
+    AppendGearSpecTooltip(tt, TooltipItem(tt))
+  end)
+else
+  for _, tt in ipairs({GameTooltip, ItemRefTooltip}) do
+    if tt.HookScript then
+      tt:HookScript("OnTooltipSetItem", function(self)
+        local link = TooltipItem(self)
+        if self == GameTooltip and link then AppendItemTooltip(self, link) end
+        AppendGearSpecTooltip(self, link)
+      end)
     end
-  end)
-elseif GameTooltip and GameTooltip.HookScript then
-  GameTooltip:HookScript("OnTooltipSetItem", function(tt)
-    local _, link = tt:GetItem()
-    if link then AppendItemTooltip(tt, link) end
-  end)
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -1189,7 +1232,7 @@ function ns.OpenWorldQoLSettings()
   local K = ns.UIKit
   if not qolWin then
     local C = ns.InterfaceColors
-    qolWin = ns.InterfaceWindow("EPUGuildWorldQoLConfig", UIParent, "EPU Travel, Vendor & Tooltips", 410, 456)
+    qolWin = ns.InterfaceWindow("EPUGuildWorldQoLConfig", UIParent, "EPU Travel, Vendor & Tooltips", 410, 484)
     qolWin:SetFrameStrata("DIALOG")
     qolWin.pool = ns.NewWidgetPool(qolWin)
 
@@ -1257,6 +1300,7 @@ function ns.OpenWorldQoLSettings()
       AddToggle("Use Guild Bank Funds for Auto-Repair when allowed", "guildRepair", function() db.guildRepairChosen = true end)
       AddToggle("Warn Before Selling or Auctioning a Mat a Guildmate Needs", "neededMatsWarn")
       AddToggle("Item Tooltip Extras (Alt/Bank counts, Sell price, Stack)", "tooltipExtras")
+      AddToggle("Gear upgrade estimate for each spec", "specGearTooltips")
 
       local note = pool:Font(11, C.muted, "note")
       note:SetPoint("TOPLEFT", 18, y - 6)
