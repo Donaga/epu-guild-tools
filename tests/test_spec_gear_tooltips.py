@@ -73,6 +73,7 @@ local extra = {
   [30102]={loc="INVTYPE_SHIELD", class=4, sub=6, set=15},
   [30103]={loc="INVTYPE_CHEST", class=4, sub=4},
   [30104]={loc="INVTYPE_NECK", class=4, sub=0},
+  [13408]={loc="INVTYPE_WEAPONMAINHAND", class=2, sub=0, dps=37.5, effect="Chance on hit: Drains health and mana"},
 }
 local values = {
   [30100]={ITEM_MOD_SPELL_POWER_SHORT=68, ITEM_MOD_CRIT_RATING_SHORT=14},
@@ -80,6 +81,7 @@ local values = {
   [30102]={ITEM_MOD_STAMINA_SHORT=10},
   [30103]={ITEM_MOD_HIT_RATING_SHORT=30},
   [30104]={ITEM_MOD_HIT_RATING_SHORT=70},
+  [13408]={},
 }
 GetItemInfo = function(link)
   local id = __ns.ItemID(link)
@@ -107,6 +109,32 @@ check("Ret sees the exact two-mace stat trade with the target effect flagged",
       A.ev('__ret("item:30101").changes.mainDps') > 13.19
       and A.ev('__ret("item:30101").changes.spell') == -68
       and A.ev('__ret("item:30101").effectReview') is True)
+A.ex(r"""
+__worn = {[16]="item:30101"}
+GetLocale = function() return "enUS" end
+DPS_TEMPLATE = nil
+C_TooltipInfo.GetInventoryItem = function(_, slot)
+  if slot == 16 then return {lines={{rightText="(51.4 damage per second)"}}} end
+end
+local hyperlink = C_TooltipInfo.GetHyperlink
+C_TooltipInfo.GetHyperlink = function(link)
+  if link=="item:13408" then
+    return {lines={{leftText="(37.5 damage per second)"},{leftText="Chance on hit: Drains health and mana"}}}
+  end
+  return hyperlink(link)
+end
+__maceComparison=__ns.GearSpecComparisons("item:13408", {lines={{leftText="Soul Breaker"}}})
+""")
+check("Soul Breaker uses the DPS line even when the first tooltip payload omits it",
+      abs(A.ev('__maceComparison[3].changes.mainDps')+13.9)<.01
+      and A.ev('__maceComparison[3].opensOffhand')
+      and A.ev('__maceComparison[3].weaponWeightMissing')
+      and not A.ev('__maceComparison[3].weaponDPSUnknown'))
+tooltip = A.ev('__gearTooltip(GameTooltip, "item:13408")')
+check("the normal hover shows both weapon values and the open off-hand slot",
+      "-13.9" in tooltip and "51.4" in tooltip and "37.5" in tooltip
+      and "off-hand slot empty" in tooltip and "comparison unavailable" not in tooltip)
+A.ex('DPS_TEMPLATE="(%.1f damage per second)"; C_TooltipInfo.GetInventoryItem=nil; __worn={[16]="item:30100"}')
 A.ex(r"""__saved=__ns.SaveGearComparisonProfile("Retribution",
   '( Pawn: v1: "Melee build": Class=Paladin,MeleeDps=5,Ap=1,SpellPower=0.2,CritRating=0.5,HitRating=1 )', "80")""")
 check("imported weights value the weapon and count general spell power once",

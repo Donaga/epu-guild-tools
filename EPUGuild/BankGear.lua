@@ -260,16 +260,53 @@ local function Weight(stat, standard, custom)
 end
 
 local function DPSLine(text)
-  if not ns.IsReadableString(DPS_TEMPLATE) then return end
-  local prefix, suffix = DPS_TEMPLATE:match("^(.-)%%[%d%.]*f(.-)$")
-  if not prefix or text:sub(1, #prefix) ~= prefix then return end
-  if #suffix > 0 and text:sub(-#suffix) ~= suffix then return end
-  local number = text:sub(#prefix + 1, #text - #suffix)
-  if not number:match("^%s*%d+[.,]?%d*%s*$") then return end
-  return PublicNumber(tonumber((number:gsub(",", "."))))
+  local function FromFormat(format)
+    if not ns.IsReadableString(format) then return end
+    local prefix, suffix = format:match("^(.-)%%[%d.$]*[fsg](.-)$")
+    if not prefix or suffix == "" or text:sub(1, #prefix) ~= prefix or text:sub(-#suffix) ~= suffix then return end
+    local number = text:sub(#prefix + 1, #text - #suffix)
+    if not number:match("^%s*%d+[.,]?%d*%s*$") then return end
+    local dps = PublicNumber(tonumber((number:gsub(",", "."))))
+    if dps and dps > 0 then return dps end
+  end
+  local dps = FromFormat(DPS_TEMPLATE)
+  if dps then return dps end
+  local locale = GetLocale and GetLocale()
+  if locale == "enUS" or locale == "enGB" then
+    return FromFormat("(%s damage per second)")
+  end
 end
 
-local function ReadGear(link, index, displayed)
+local function TooltipText(value)
+  if ns.IsReadableString(value) then
+    return value:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
+  end
+end
+
+local function ReadGearTooltip(item, data)
+  if (issecretvalue and issecretvalue(data)) or type(data) ~= "table" then return end
+  local lines = data.lines
+  if (issecretvalue and issecretvalue(lines)) or type(lines) ~= "table" then return end
+  local prefixes = {ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:",
+    ITEM_SPELL_TRIGGER_ONUSE or "Use:", ITEM_SPELL_TRIGGER_ONPROC or "Chance on hit:"}
+  for _, line in ipairs(lines) do
+    local left, right = TooltipText(line.leftText), TooltipText(line.rightText)
+    if item.class == 2 and not item.dps then
+      item.dps = (left and DPSLine(left)) or (right and DPSLine(right))
+    end
+    if left then
+      for _, format in ipairs(prefixes) do
+        local prefix = format:match("^(.-)%%") or format
+        if prefix ~= "" and left:sub(1, #prefix) == prefix then
+          item.effects = true
+          break
+        end
+      end
+    end
+  end
+end
+
+local function ReadGear(link, index, displayed, equipped)
   if link == nil then return {stats={}, empty=true} end
   if not ns.IsReadableString(link) then return end
   local ok, name, _, _, _, req, _, _, _, loc, _, _, classID, subclass, _, _, setID = pcall(GetItemInfo, link)
@@ -283,31 +320,15 @@ local function ReadGear(link, index, displayed)
   end
   local item = {link=link, stats=stats, location=loc, class=PublicNumber(classID),
     subclass=PublicNumber(subclass), required=PublicNumber(req), set=setID}
-  local data = displayed
-  local read = C_TooltipInfo and C_TooltipInfo.GetHyperlink
-  if not data and type(read) == "function" then
-    local success, result = pcall(read, link)
-    if success then data = result end
-  end
-  local prefixes = {ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:",
-    ITEM_SPELL_TRIGGER_ONUSE or "Use:", ITEM_SPELL_TRIGGER_ONPROC or "Chance on hit:"}
-  if not (issecretvalue and issecretvalue(data)) and type(data) == "table" then
-    local lines = data.lines
-    if not (issecretvalue and issecretvalue(lines)) and type(lines) == "table" then
-      for _, line in ipairs(lines) do
-        local text = line.leftText
-        if ns.IsReadableString(text) then
-          text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
-          if item.class == 2 and not item.dps then item.dps = DPSLine(text) end
-          for _, format in ipairs(prefixes) do
-            local prefix = format:match("^(.-)%%") or format
-            if prefix ~= "" and text:sub(1, #prefix) == prefix then
-              item.effects = true
-              break
-            end
-          end
-        end
-      end
+  ReadGearTooltip(item, displayed)
+  if C_TooltipInfo and (not displayed or item.class == 2 and not item.dps) then
+    if equipped and type(C_TooltipInfo.GetInventoryItem) == "function" then
+      local success, data = pcall(C_TooltipInfo.GetInventoryItem, "player", index)
+      if success then ReadGearTooltip(item, data) end
+    end
+    if type(C_TooltipInfo.GetHyperlink) == "function" and (not equipped or not item.dps) then
+      local success, data = pcall(C_TooltipInfo.GetHyperlink, link)
+      if success then ReadGearTooltip(item, data) end
     end
   end
   if item.class == 2 then
@@ -368,7 +389,7 @@ function ns.GearSpecComparisons(link, displayed)
   local wornBySlot = {}
   local function Worn(index)
     if wornBySlot[index] == nil then
-      wornBySlot[index] = ReadGear(GetInventoryItemLink("player", index), index) or false
+      wornBySlot[index] = ReadGear(GetInventoryItemLink("player", index), index, nil, true) or false
     end
     return wornBySlot[index] or nil
   end
@@ -427,17 +448,23 @@ function ns.GearSpecComparisons(link, displayed)
         end
       end
       local delta = ScoreChange(swap.changes, standard, custom, hitDelta)
-      local weaponReview = false
+      local weaponDPSUnknown, weaponWeightMissing = false, false
       for _, piece in pairs({item, swap.worn, swap.offhand}) do
-        if piece.weaponStat and (not piece.dps or not custom or not custom.weights or custom.weights[piece.weaponStat] == nil) then
-          weaponReview = true
+        if piece.weaponStat then
+          if not piece.dps then weaponDPSUnknown = true end
+          if not custom or not custom.weights or custom.weights[piece.weaponStat] == nil then
+            weaponWeightMissing = true
+          end
         end
       end
       local row = {spec=spec, delta=delta, slot=swap.slot, empty=swap.worn.empty, equipped=swap.same,
         changes=swap.changes, source=custom and custom.name, weapon=item.class == 2,
-        effectReview=swap.effectReview, setReview=swap.setReview, weaponReview=weaponReview,
+        effectReview=swap.effectReview, setReview=swap.setReview,
+        weaponDPSUnknown=weaponDPSUnknown, weaponWeightMissing=weaponWeightMissing,
+        candidateDPS=item.dps, equippedDPS=swap.worn.dps,
+        opensOffhand=item.weaponStat == "mainDps" and not RemovesOffhand(item) and RemovesOffhand(swap.worn),
         hitDelta=hitDelta, hitUnknown=hitUnknown, offhand=swap.offhand ~= nil,
-        review=swap.effectReview or swap.setReview or weaponReview or hitUnknown}
+        review=swap.effectReview or swap.setReview or weaponDPSUnknown or weaponWeightMissing or hitUnknown}
       if swap.same then best = row; break end
       if not best or delta > best.delta then best = row end
     end

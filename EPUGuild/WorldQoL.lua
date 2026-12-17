@@ -1174,7 +1174,7 @@ local function AppendGearSpecTooltip(tt, link, data)
   local ok, rows = pcall(ns.GearSpecComparisons, link, data)
   if not ok or not rows or #rows == 0 then return end
   tt:AddLine("EPU gear comparison", .95, .76, .31)
-  local effects, sets, weapons, missingHit, losesOffhand
+  local effects, sets, missingDPS, missingWeight, missingHit, losesOffhand, opensOffhand
   local showDetail = IsShiftKeyDown and IsShiftKeyDown()
   local shownBreakdowns = {}
   local statLabels = {
@@ -1194,7 +1194,8 @@ local function AppendGearSpecTooltip(tt, link, data)
     if row.equipped then
       verdict = "Equipped"
     elseif row.review then
-      verdict, r, g, b = string.format("Review (%+.1f pts)", delta), 1, .8, .45
+      verdict, r, g, b = "Review", 1, .8, .45
+      if showDetail then verdict = string.format("Review (%+.1f scored pts)", delta) end
     elseif delta >= .05 then
       verdict, r, g, b = string.format("Upgrade +%.1f", delta), .35, .9, .5
     elseif delta <= -.05 then
@@ -1210,17 +1211,25 @@ local function AppendGearSpecTooltip(tt, link, data)
     if not row.equipped then
       effects = effects or row.effectReview
       sets = sets or row.setReview
-      weapons = weapons or row.weaponReview
+      missingDPS = missingDPS or row.weaponDPSUnknown
+      missingWeight = missingWeight or row.weaponWeightMissing
+      opensOffhand = opensOffhand or row.opensOffhand
       missingHit = missingHit or row.hitUnknown
       losesOffhand = losesOffhand or row.offhand
       if not shownBreakdowns[row.slot] then
         shownBreakdowns[row.slot] = true
         local detail = {}
+        local showWeaponPair = row.candidateDPS and row.equippedDPS
+        if showWeaponPair then
+          tt:AddLine(string.format("Weapon DPS %.1f → %.1f (%+.1f)", row.equippedDPS,
+            row.candidateDPS, row.candidateDPS - row.equippedDPS), .9, .9, .9)
+        end
         for i, column in ipairs(statLabels) do
           local stat = column[1]
           local change = row.changes[stat]
           local powerAlias = (stat == "spell" or stat == "heal") and change == row.changes.power
-          if change and not powerAlias and math.abs(change) >= .05 and (showDetail or row.weapon and i <= 10) then
+          local shownAbove = showWeaponPair and stat ~= "offDps" and i <= 3
+          if change and not powerAlias and not shownAbove and math.abs(change) >= .05 and (showDetail or row.weapon and i <= 10) then
             detail[#detail + 1] = string.format("%+.1f %s", change, column[2])
           end
         end
@@ -1232,9 +1241,11 @@ local function AppendGearSpecTooltip(tt, link, data)
     end
   end
   if losesOffhand then tt:AddLine("This swap also removes your off-hand item.", 1, .8, .45, true) end
+  if opensOffhand then tt:AddLine("This comparison leaves the new off-hand slot empty.", 1, .8, .45, true) end
   if sets then tt:AddLine("Set pieces change. Check the active bonuses.", 1, .8, .45, true) end
   if effects then tt:AddLine("Check Equip, Use and other effects for this swap.", 1, .8, .45, true) end
-  if weapons then tt:AddLine("Weapon DPS needs readable damage data and a weight for its slot.", 1, .8, .45, true) end
+  if missingDPS then tt:AddLine("Weapon DPS comparison unavailable.", 1, .8, .45, true)
+  elseif missingWeight then tt:AddLine("Weapon DPS is shown separately from the default score.", .68, .74, .84, true) end
   if missingHit then tt:AddLine("Equipped hit rating is unavailable.", 1, .8, .45, true) end
   tt:AddLine("Base gear estimates. Hold Shift on hover for stat changes.", .65, .7, .78, true)
   tt:Show()
