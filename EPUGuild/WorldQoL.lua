@@ -1177,6 +1177,7 @@ local function AppendGearSpecTooltip(tt, link, data)
   local effects, sets, missingDPS, missingWeight, missingHit, losesOffhand, opensOffhand
   local showDetail = IsShiftKeyDown and IsShiftKeyDown()
   local shownBreakdowns = {}
+  local procs = {}
   local statLabels = {
     {"mainDps", "Weapon DPS"}, {"offDps", "Off-hand DPS"}, {"rangedDps", "Ranged DPS"},
     {"ap", "AP"}, {"rap", "Ranged AP"}, {"power", "Spell power"}, {"spell", "Spell damage"}, {"heal", "Healing"},
@@ -1197,18 +1198,43 @@ local function AppendGearSpecTooltip(tt, link, data)
       verdict, r, g, b = "Review", 1, .8, .45
       if showDetail then verdict = string.format("Review (%+.1f scored pts)", delta) end
     elseif delta >= .05 then
-      verdict, r, g, b = string.format("Upgrade +%.1f", delta), .35, .9, .5
+      verdict = row.retWeapon and "Better base stats" or string.format("Upgrade +%.1f", delta)
+      r, g, b = .35, .9, .5
     elseif delta <= -.05 then
-      verdict, r, g, b = string.format("Downgrade %.1f", delta), 1, .5, .5
+      verdict = row.retWeapon and "Keep equipped" or string.format("Downgrade %.1f", delta)
+      r, g, b = 1, .5, .5
     end
     if not row.equipped then
       if row.slot == 11 then verdict = verdict .. " (Ring 1)"
       elseif row.slot == 12 then verdict = verdict .. " (Ring 2)" end
       if row.empty then verdict = verdict .. " · empty slot" end
     end
-    local label = row.spec .. (row.source and " (imported)" or "")
+    local label = row.spec .. (row.source and " (imported)" or row.retWeapon and " (melee)" or "")
     tt:AddDoubleLine(label, verdict, .9, .9, .9, r, g, b)
     if not row.equipped then
+      if row.retWeapon and not row.review and math.abs(delta) >= .05 then
+        local direction = delta > 0 and 1 or -1
+        local reasons = {}
+        for _, column in ipairs(statLabels) do
+          local part = row.contributions[column[1]]
+          if part and direction * part.points > 0 then
+            reasons[#reasons + 1] = {points=direction * part.points, value=direction * part.value, label=column[2]}
+          end
+        end
+        table.sort(reasons, function(a, b) return a.points > b.points or a.points == b.points and a.label < b.label end)
+        local details = {}
+        for i = 1, math.min(2, #reasons) do
+          local reason = reasons[i]
+          details[i] = string.format("%+.1f %s", reason.value, reason.label)
+        end
+        local winner = direction > 0 and row.candidateName or row.equippedName
+        if winner and #details > 0 then
+          tt:AddLine(winner .. " leads on stats with " .. table.concat(details, " and ") .. ".", .9, .9, .9, true)
+        end
+      end
+      procs.candidate = procs.candidate or row.candidateProc
+      procs.equipped = procs.equipped or row.equippedProc
+      procs.offhand = procs.offhand or row.offhandProc
       effects = effects or row.effectReview
       sets = sets or row.setReview
       missingDPS = missingDPS or row.weaponDPSUnknown
@@ -1243,9 +1269,12 @@ local function AppendGearSpecTooltip(tt, link, data)
   if losesOffhand then tt:AddLine("This swap also removes your off-hand item.", 1, .8, .45, true) end
   if opensOffhand then tt:AddLine("This comparison leaves the new off-hand slot empty.", 1, .8, .45, true) end
   if sets then tt:AddLine("Set pieces change. Check the active bonuses.", 1, .8, .45, true) end
-  if effects then tt:AddLine("Check Equip, Use and other effects for this swap.", 1, .8, .45, true) end
+  if procs.candidate then tt:AddLine("Candidate proc: " .. procs.candidate, 1, .8, .45, true) end
+  if procs.equipped then tt:AddLine("Equipped proc: " .. procs.equipped, 1, .8, .45, true) end
+  if procs.offhand then tt:AddLine("Removed off-hand proc: " .. procs.offhand, 1, .8, .45, true) end
+  if effects then tt:AddLine("Check additional Equip and Use effects for this swap.", 1, .8, .45, true) end
   if missingDPS then tt:AddLine("Weapon DPS comparison unavailable.", 1, .8, .45, true)
-  elseif missingWeight then tt:AddLine("Weapon DPS is shown separately from the default score.", .68, .74, .84, true) end
+  elseif missingWeight then tt:AddLine("Some specs have no weapon DPS weight for this slot.", .68, .74, .84, true) end
   if missingHit then tt:AddLine("Equipped hit rating is unavailable.", 1, .8, .45, true) end
   tt:AddLine("Base gear estimates. Hold Shift on hover for stat changes.", .65, .7, .78, true)
   tt:Show()

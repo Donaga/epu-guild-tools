@@ -156,11 +156,14 @@ local baseWeights = {
   ranged = {agi=1, ap=.4, rap=.4, int=.35, sta=.15, hit=.55, crit=.4, haste=.35},
   tank = {sta=1, armor=.03, defense=1.25, agi=.45, str=.4, hit=.3, dodge=.45, parry=.45, block=.3},
 }
+-- The default melee Ret scale expresses raw weapon DPS in the same units
+-- as AP: 14 AP per weapon DPS at .5 points per AP. It is a marginal stat
+-- comparison for a melee build. An imported scale overrides these weights.
 local specWeights = {
   DRUID = {Balance={"caster"}, Feral={"melee", {agi=1.2, sta=.45, armor=.01}}, Restoration={"healer", {spi=.65}}},
   HUNTER = {["Beast Mastery"]={"ranged", {sta=.3}}, Marksmanship={"ranged", {rap=.6}}, Survival={"ranged", {agi=1.3}}},
   MAGE = {Arcane={"caster", {int=.8}}, Fire={"caster", {spell=1.2}}, Frost={"caster", {sta=.25}}},
-  PALADIN = {Holy={"healer", {int=1, spi=.1}}, Protection={"tank", {spell=.8, int=.45}}, Retribution={"melee", {str=1.2, spell=.35, int=.25}}},
+  PALADIN = {Holy={"healer", {int=1, spi=.1}}, Protection={"tank", {spell=.8, int=.45}}, Retribution={"melee", {str=1.2, spell=.35, int=.25, mainDps=7}}},
   PRIEST = {Discipline={"healer", {int=.85}}, Holy={"healer", {spi=.65}}, Shadow={"caster", {spi=.35}}},
   ROGUE = {Assassination={"melee", {agi=1.15}}, Combat={"melee", {ap=.65}}, Subtlety={"melee", {agi=1.25}}},
   SHAMAN = {Elemental={"caster", {spell=1.2}}, Enhancement={"melee", {str=1.15, int=.3}}, Restoration={"healer", {mp5=2, spi=.1}}},
@@ -287,16 +290,21 @@ local function ReadGearTooltip(item, data)
   if (issecretvalue and issecretvalue(data)) or type(data) ~= "table" then return end
   local lines = data.lines
   if (issecretvalue and issecretvalue(lines)) or type(lines) ~= "table" then return end
-  local prefixes = {ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:",
-    ITEM_SPELL_TRIGGER_ONUSE or "Use:", ITEM_SPELL_TRIGGER_ONPROC or "Chance on hit:"}
+  local procFormat = ITEM_SPELL_TRIGGER_ONPROC or "Chance on hit:"
+  local procPrefix = (procFormat:match("^(.-)%%") or procFormat):match("^%s*(.-)%s*$")
+  local prefixes = {ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:", ITEM_SPELL_TRIGGER_ONUSE or "Use:"}
   for _, line in ipairs(lines) do
     local left, right = TooltipText(line.leftText), TooltipText(line.rightText)
     if item.class == 2 and not item.dps then
       item.dps = (left and DPSLine(left)) or (right and DPSLine(right))
     end
     if left then
+      if procPrefix ~= "" and left:sub(1, #procPrefix) == procPrefix then
+        local effect = left:sub(#procPrefix + 1):match("^%s*(.-)%s*$")
+        if effect ~= "" and not item.proc then item.proc = effect end
+      end
       for _, format in ipairs(prefixes) do
-        local prefix = format:match("^(.-)%%") or format
+        local prefix = (format:match("^(.-)%%") or format):match("^%s*(.-)%s*$")
         if prefix ~= "" and left:sub(1, #prefix) == prefix then
           item.effects = true
           break
@@ -318,10 +326,10 @@ local function ReadGear(link, index, displayed, equipped)
     if loc ~= "INVTYPE_TRINKET" then return end
     stats = {}
   end
-  local item = {link=link, stats=stats, location=loc, class=PublicNumber(classID),
+  local item = {link=link, name=name, stats=stats, location=loc, class=PublicNumber(classID),
     subclass=PublicNumber(subclass), required=PublicNumber(req), set=setID}
   ReadGearTooltip(item, displayed)
-  if C_TooltipInfo and (not displayed or item.class == 2 and not item.dps) then
+  if C_TooltipInfo and (not displayed or item.class == 2 and (not item.dps or not item.proc)) then
     if equipped and type(C_TooltipInfo.GetInventoryItem) == "function" then
       local success, data = pcall(C_TooltipInfo.GetInventoryItem, "player", index)
       if success then ReadGearTooltip(item, data) end
@@ -355,8 +363,9 @@ local function StatDelta(candidate, worn, offhand)
   return changes
 end
 
-local function ScoreChange(changes, standard, custom, hitLimitDelta)
+local function ScoreChange(changes, standard, custom, hitLimitDelta, explain)
   local total = 0
+  local contributions = explain and {} or nil
   for stat, value in pairs(changes) do
     if stat == "hit" and hitLimitDelta ~= nil then
       value = hitLimitDelta
@@ -365,9 +374,11 @@ local function ScoreChange(changes, standard, custom, hitLimitDelta)
       -- Score the general bonus once on a scale that explicitly weighs it.
       value = value - (changes.power or 0)
     end
-    total = total + Weight(stat, standard, custom) * value
+    local points = Weight(stat, standard, custom) * value
+    total = total + points
+    if contributions and points ~= 0 then contributions[stat] = {points=points, value=value} end
   end
-  return total
+  return total, contributions
 end
 
 function ns.GearSpecComparisons(link, displayed)
@@ -410,6 +421,7 @@ function ns.GearSpecComparisons(link, displayed)
     alternatives[#alternatives + 1] = {slot=index, worn=worn, same=same,
       changes=StatDelta(item, worn, offhand),
       effectReview=loc == "INVTYPE_TRINKET" or item.effects or worn.effects or offhand and offhand.effects,
+      procReview=item.proc or worn.proc or offhand and offhand.proc,
       setReview=setChanged and (item.set or worn.set or offhand and offhand.set) ~= nil,
       offhand=offhand}
   end
@@ -447,14 +459,17 @@ function ns.GearSpecComparisons(link, displayed)
           hitUnknown = true
         end
       end
-      local delta = ScoreChange(swap.changes, standard, custom, hitDelta)
+      local retWeapon = class == "PALADIN" and spec == "Retribution" and item.weaponStat == "mainDps"
+      local delta, contributions = ScoreChange(swap.changes, standard, custom, hitDelta, retWeapon)
       local weaponDPSUnknown, weaponWeightMissing = false, false
       for _, piece in pairs({item, swap.worn, swap.offhand}) do
         if piece.weaponStat then
           if not piece.dps then weaponDPSUnknown = true end
-          if not custom or not custom.weights or custom.weights[piece.weaponStat] == nil then
-            weaponWeightMissing = true
+          local hasWeight = custom and custom.weights and custom.weights[piece.weaponStat] ~= nil
+          if not (custom and custom.weights) then
+            hasWeight = Weight(piece.weaponStat, standard, nil) > 0
           end
+          if not hasWeight then weaponWeightMissing = true end
         end
       end
       local row = {spec=spec, delta=delta, slot=swap.slot, empty=swap.worn.empty, equipped=swap.same,
@@ -462,9 +477,13 @@ function ns.GearSpecComparisons(link, displayed)
         effectReview=swap.effectReview, setReview=swap.setReview,
         weaponDPSUnknown=weaponDPSUnknown, weaponWeightMissing=weaponWeightMissing,
         candidateDPS=item.dps, equippedDPS=swap.worn.dps,
+        candidateProc=item.proc, equippedProc=swap.worn.proc, offhandProc=swap.offhand and swap.offhand.proc,
+        retWeapon=retWeapon, contributions=contributions,
+        candidateName=item.name, equippedName=swap.worn.name,
         opensOffhand=item.weaponStat == "mainDps" and not RemovesOffhand(item) and RemovesOffhand(swap.worn),
         hitDelta=hitDelta, hitUnknown=hitUnknown, offhand=swap.offhand ~= nil,
-        review=swap.effectReview or swap.setReview or weaponDPSUnknown or weaponWeightMissing or hitUnknown}
+        review=weaponDPSUnknown or weaponWeightMissing or hitUnknown
+          or not retWeapon and (swap.effectReview or swap.procReview or swap.setReview)}
       if swap.same then best = row; break end
       if not best or delta > best.delta then best = row end
     end

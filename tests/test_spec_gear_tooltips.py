@@ -87,7 +87,8 @@ GetItemInfo = function(link)
   local id = __ns.ItemID(link)
   local e = extra[id]
   if not e then return previousInfo(link) end
-  return "Gear", link, 2, 60, 55, "Gear", "", 1, e.loc, "", 0, e.class, e.sub, 2, 0, e.set
+  local names = {[30100]="Hand of the Zealous", [30101]="Scarlet Bonebreaker", [13408]="Soul Breaker"}
+  return names[id] or "Gear", link, 2, 60, 55, "Gear", "", 1, e.loc, "", 0, e.class, e.sub, 2, 0, e.set
 end
 GetItemStats = function(link) return values[__ns.ItemID(link)] or previousStats(link) end
 DPS_TEMPLATE = "(%.1f damage per second)"
@@ -128,18 +129,27 @@ __maceComparison=__ns.GearSpecComparisons("item:13408", {lines={{leftText="Soul 
 check("Soul Breaker uses the DPS line even when the first tooltip payload omits it",
       abs(A.ev('__maceComparison[3].changes.mainDps')+13.9)<.01
       and A.ev('__maceComparison[3].opensOffhand')
-      and A.ev('__maceComparison[3].weaponWeightMissing')
+      and not A.ev('__maceComparison[3].weaponWeightMissing')
       and not A.ev('__maceComparison[3].weaponDPSUnknown'))
 tooltip = A.ev('__gearTooltip(GameTooltip, "item:13408")')
 check("the normal hover shows both weapon values and the open off-hand slot",
       "-13.9" in tooltip and "51.4" in tooltip and "37.5" in tooltip
       and "off-hand slot empty" in tooltip and "comparison unavailable" not in tooltip)
+check("Ret names the better base-stat weapon and the DPS and AP reasons",
+      "Retribution (melee) Keep equipped" in tooltip
+      and "Scarlet Bonebreaker leads on stats with +13.9 Weapon DPS and +22.0 AP" in tooltip)
+check("Soul Breaker's proc has a separate line while Ret keeps its verdict",
+      "Candidate proc: Drains health and mana" in tooltip and "Retribution (melee) Review" not in tooltip)
 A.ex('DPS_TEMPLATE="(%.1f damage per second)"; C_TooltipInfo.GetInventoryItem=nil; __worn={[16]="item:30100"}')
-A.ex(r"""__saved=__ns.SaveGearComparisonProfile("Retribution",
-  '( Pawn: v1: "Melee build": Class=Paladin,MeleeDps=5,Ap=1,SpellPower=0.2,CritRating=0.5,HitRating=1 )', "80")""")
+A.ex(r"""__meleeScale='( Pawn: v1: "Melee build": Class=Paladin,MeleeDps=5,Ap=1,SpellPower=0.2,CritRating=0.5,HitRating=1 )'
+__saved=__ns.SaveGearComparisonProfile("Retribution", __meleeScale, "80")""")
 check("imported weights value the weapon and count general spell power once",
       A.ev('__saved') and abs(A.ev('__ret("item:30101").delta') - 67.4) < .01)
-A.ex('__worn[17]="item:30102"')
+A.ex(r"""__ns.SaveGearComparisonProfile("Retribution",
+  '( Pawn: v1: "Spell-heavy": Class=Paladin,MeleeDps=0.5,SpellPower=3 )', "")""")
+check("a spell-heavy custom scale changes the winner",
+      "Hand of the Zealous leads on stats with +68.0 Spell power" in A.ev('__gearTooltip(GameTooltip, "item:30101")'))
+A.ex('__ns.SaveGearComparisonProfile("Retribution", __meleeScale, "80"); __worn[17]="item:30102"')
 check("two hand swap records removed shield stats and set piece",
       A.ev('__ret("item:30101").offhand') and A.ev('__ret("item:30101").setReview')
       and A.ev('__ret("item:30101").changes.sta') == -10)
