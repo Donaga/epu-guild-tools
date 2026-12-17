@@ -131,7 +131,7 @@ local function MyClass()
   return class
 end
 
--- Base-stat estimates for comparing armor and jewelry. These weights
+-- Default weights for quick gear comparisons. These weights
 -- encode playstyle preferences rather than measuring DPS, healing or survival.
 local statFields = {
   str = {"ITEM_MOD_STRENGTH_SHORT"}, agi = {"ITEM_MOD_AGILITY_SHORT"},
@@ -142,13 +142,19 @@ local statFields = {
   heal = {"ITEM_MOD_HEALING_DONE_SHORT", "ITEM_MOD_SPELL_POWER_SHORT"},
   mp5 = {"ITEM_MOD_MANA_REGENERATION_SHORT", "ITEM_MOD_MANA_REGENERATION"},
   defense = {"ITEM_MOD_DEFENSE_SKILL_RATING_SHORT", "ITEM_MOD_DEFENSE_SKILL_RATING"},
+  hit = {"ITEM_MOD_HIT_RATING_SHORT"}, crit = {"ITEM_MOD_CRIT_RATING_SHORT"},
+  haste = {"ITEM_MOD_HASTE_RATING_SHORT"}, expertise = {"ITEM_MOD_EXPERTISE_RATING_SHORT"},
+  dodge = {"ITEM_MOD_DODGE_RATING_SHORT"}, parry = {"ITEM_MOD_PARRY_RATING_SHORT"},
+  block = {"ITEM_MOD_BLOCK_RATING_SHORT"}, blockValue = {"ITEM_MOD_BLOCK_VALUE_SHORT"},
+  feral = {"ITEM_MOD_FERAL_ATTACK_POWER_SHORT"}, armorPen = {"ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT"},
+  spellPen = {"ITEM_MOD_SPELL_PENETRATION_SHORT"}, power = {"ITEM_MOD_SPELL_POWER_SHORT"},
 }
 local baseWeights = {
-  healer = {heal=1, int=.65, spi=.4, mp5=1.5, sta=.15},
-  caster = {spell=1, int=.5, spi=.2, mp5=.5, sta=.15},
-  melee = {str=1, agi=.8, ap=.5, sta=.15},
-  ranged = {agi=1, ap=.4, rap=.4, int=.35, sta=.15},
-  tank = {sta=1, armor=.03, defense=1.25, agi=.45, str=.4},
+  healer = {heal=1, int=.65, spi=.4, mp5=1.5, sta=.15, crit=.15, haste=.25},
+  caster = {spell=1, int=.5, spi=.2, mp5=.5, sta=.15, hit=.55, crit=.35, haste=.4},
+  melee = {str=1, agi=.8, ap=.5, sta=.15, hit=.55, crit=.4, haste=.35, expertise=.35},
+  ranged = {agi=1, ap=.4, rap=.4, int=.35, sta=.15, hit=.55, crit=.4, haste=.35},
+  tank = {sta=1, armor=.03, defense=1.25, agi=.45, str=.4, hit=.3, dodge=.45, parry=.45, block=.3},
 }
 local specWeights = {
   DRUID = {Balance={"caster"}, Feral={"melee", {agi=1.2, sta=.45, armor=.01}}, Restoration={"healer", {spi=.65}}},
@@ -161,13 +167,71 @@ local specWeights = {
   WARLOCK = {Affliction={"caster", {spell=1.2}}, Demonology={"caster", {sta=.4}}, Destruction={"caster", {int=.65}}},
   WARRIOR = {Arms={"melee", {str=1.15}}, Fury={"melee", {agi=1, ap=.6}}, Protection={"tank"}},
 }
-local EXCLUDED_SPEC_SLOTS = {
-  INVTYPE_TRINKET=true, INVTYPE_RELIC=true, INVTYPE_SHIELD=true, INVTYPE_HOLDABLE=true,
+local pawnStats = {
+  Strength="str", Agility="agi", Stamina="sta", Intellect="int", Spirit="spi",
+  Ap="ap", RangedAp="rap", Armor="armor", SpellPower="power", SpellDamage="spell",
+  Healing="heal", Mp5="mp5", DefenseRating="defense", HitRating="hit", CritRating="crit",
+  HasteRating="haste", ExpertiseRating="expertise", DodgeRating="dodge", ParryRating="parry",
+  BlockRating="block", BlockValue="blockValue", FeralAp="feral", ArmorPenetration="armorPen",
+  SpellPenetration="spellPen", MeleeDps="mainDps", OffHandDps="offDps", RangedDps="rangedDps",
 }
+local function CharacterSpecs()
+  local class = MyClass()
+  if ns.IsReadableString(class) and specWeights[class] then return class, ns.GUIDE_SPECS[class] end
+end
+function ns.GearComparisonSpecs()
+  local _, specs = CharacterSpecs()
+  return specs or {}
+end
+function ns.GearComparisonProfile(spec)
+  local class = CharacterSpecs()
+  if not ns.cdb or not class or not specWeights[class][spec] then return end
+  return (ns.cdb.gearComparisonProfiles or {})[spec]
+end
 local function PublicNumber(value)
   if issecretvalue and issecretvalue(value) then return end
   if type(value) == "number" and value == value and math.abs(value) < math.huge then return value end
 end
+-- Pawn exports are data. Their supported numeric fields are read directly
+-- and the text never enters a Lua evaluator or the guild database.
+function ns.SaveGearComparisonProfile(spec, export, capText)
+  local class = CharacterSpecs()
+  if not ns.cdb or not class or not specWeights[class][spec] then return false, "Choose a spec for your class." end
+  if not ns.IsReadableString(export) or #export > 4096 or not ns.IsReadableString(capText) then
+    return false, "Paste a Pawn v1 scale of up to 4096 characters."
+  end
+  local cap
+  if capText:find("%S") then
+    cap = PublicNumber(tonumber(capText))
+    if not cap or cap < 0 or cap > 10000 then return false, "Enter a gear hit rating limit from 0 to 10000." end
+  end
+  local profile = {hitCap=cap}
+  if export:find("%S") then
+    local title, fields = export:match('^%s*%(%s*Pawn:%s*v1:%s*"([^"%c]+)"%s*:%s*(.-)%s*%)%s*$')
+    if not fields then return false, "Paste the entire Pawn v1 export." end
+    local weights, seen, nonzero = {}, {}, false
+    for entry in (fields .. ","):gmatch("(.-),") do
+      local key, value = entry:match("^%s*([%a][%w]*)%s*=%s*(.-)%s*$")
+      if not key or seen[key] then return false, "Malformed or duplicate scale field." end
+      seen[key] = true
+      if key == "Class" then
+        if value:upper() ~= class then return false, "This scale is for a different class." end
+      elseif key ~= "Spec" then
+        local number = PublicNumber(tonumber(value))
+        if not number or math.abs(number) > 10000 then return false, "Invalid weight for " .. key .. "." end
+        local stat = pawnStats[key]
+        if not stat and number ~= 0 then return false, "Unsupported scale stat: " .. key .. "." end
+        if stat then weights[stat] = number; nonzero = nonzero or number ~= 0 end
+      end
+    end
+    if not nonzero then return false, "The scale has no usable nonzero weights." end
+    profile.weights, profile.export, profile.name = weights, export, title
+  end
+  ns.cdb.gearComparisonProfiles = ns.cdb.gearComparisonProfiles or {}
+  ns.cdb.gearComparisonProfiles[spec] = profile
+  return true
+end
+
 local function GearStatValues(link)
   local get = C_Item and C_Item.GetItemStats or GetItemStats
   if not get then return end
@@ -184,52 +248,200 @@ local function GearStatValues(link)
       end
     end
   end
+  if values.power == nil and values.spell and values.spell == values.heal then
+    values.power = values.spell
+  end
   return values
 end
-local function SpecScore(stats, profile)
+local function Weight(stat, standard, custom)
+  if custom and custom.weights then return custom.weights[stat] or 0 end
+  local overrides = standard[2] or {}
+  return overrides[stat] or baseWeights[standard[1]][stat] or 0
+end
+
+local function DPSLine(text)
+  if not ns.IsReadableString(DPS_TEMPLATE) then return end
+  local prefix, suffix = DPS_TEMPLATE:match("^(.-)%%[%d%.]*f(.-)$")
+  if not prefix or text:sub(1, #prefix) ~= prefix then return end
+  if #suffix > 0 and text:sub(-#suffix) ~= suffix then return end
+  local number = text:sub(#prefix + 1, #text - #suffix)
+  if not number:match("^%s*%d+[.,]?%d*%s*$") then return end
+  return PublicNumber(tonumber((number:gsub(",", "."))))
+end
+
+local function ReadGear(link, index, displayed)
+  if link == nil then return {stats={}, empty=true} end
+  if not ns.IsReadableString(link) then return end
+  local ok, name, _, _, _, req, _, _, _, loc, _, _, classID, subclass, _, _, setID = pcall(GetItemInfo, link)
+  if not ok or not ns.IsReadableString(name) or not ns.IsReadableString(loc) then return end
+  setID = PublicNumber(setID)
+  if setID == 0 then setID = nil end
+  local stats = GearStatValues(link)
+  if not stats then
+    if loc ~= "INVTYPE_TRINKET" then return end
+    stats = {}
+  end
+  local item = {link=link, stats=stats, location=loc, class=PublicNumber(classID),
+    subclass=PublicNumber(subclass), required=PublicNumber(req), set=setID}
+  local data = displayed
+  local read = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+  if not data and type(read) == "function" then
+    local success, result = pcall(read, link)
+    if success then data = result end
+  end
+  local prefixes = {ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:",
+    ITEM_SPELL_TRIGGER_ONUSE or "Use:", ITEM_SPELL_TRIGGER_ONPROC or "Chance on hit:"}
+  if not (issecretvalue and issecretvalue(data)) and type(data) == "table" then
+    local lines = data.lines
+    if not (issecretvalue and issecretvalue(lines)) and type(lines) == "table" then
+      for _, line in ipairs(lines) do
+        local text = line.leftText
+        if ns.IsReadableString(text) then
+          text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
+          if item.class == 2 and not item.dps then item.dps = DPSLine(text) end
+          for _, format in ipairs(prefixes) do
+            local prefix = format:match("^(.-)%%") or format
+            if prefix ~= "" and text:sub(1, #prefix) == prefix then
+              item.effects = true
+              break
+            end
+          end
+        end
+      end
+    end
+  end
+  if item.class == 2 then
+    item.weaponStat = index == 18 and "rangedDps" or index == 17 and "offDps" or "mainDps"
+    if item.dps then stats[item.weaponStat] = item.dps end
+  end
+  return item
+end
+
+local function RemovesOffhand(item)
+  return item.location == "INVTYPE_2HWEAPON"
+end
+
+local function StatDelta(candidate, worn, offhand)
+  local changes = {}
+  for stat, value in pairs(candidate.stats) do changes[stat] = value end
+  for stat, value in pairs(worn.stats) do changes[stat] = (changes[stat] or 0) - value end
+  if offhand then
+    for stat, value in pairs(offhand.stats) do changes[stat] = (changes[stat] or 0) - value end
+  end
+  for _, piece in pairs({candidate, worn, offhand}) do
+    if piece.weaponStat and not piece.dps then changes[piece.weaponStat] = nil end
+  end
+  return changes
+end
+
+local function ScoreChange(changes, standard, custom, hitLimitDelta)
   local total = 0
-  local overrides = profile[2] or {}
-  for stat, value in pairs(stats) do
-    local weight = overrides[stat] or baseWeights[profile[1]][stat] or 0
-    total = total + weight * value
+  for stat, value in pairs(changes) do
+    if stat == "hit" and hitLimitDelta ~= nil then
+      value = hitLimitDelta
+    elseif custom and custom.weights and custom.weights.power and (stat == "spell" or stat == "heal") then
+      -- The API can expose a general spell-power bonus under legacy aliases.
+      -- Score the general bonus once on a scale that explicitly weighs it.
+      value = value - (changes.power or 0)
+    end
+    total = total + Weight(stat, standard, custom) * value
   end
   return total
 end
-function ns.GearSpecComparisons(link)
+
+function ns.GearSpecComparisons(link, displayed)
   if not ns.IsReadableString(link) or not GetInventoryItemLink or not UnitLevel then return end
-  local class, level = MyClass(), PublicNumber(UnitLevel("player"))
-  if not ns.IsReadableString(class) or not specWeights[class] or not level or level < 1 then return end
-  local ok, name, _, _, _, required, _, _, _, location, _, _, itemClass, armorClass = pcall(GetItemInfo, link)
-  if not ok or not ns.IsReadableString(name) or not ns.IsReadableString(location) then return end
-  local slot = SLOTS[location]
-  required, itemClass, armorClass = PublicNumber(required), PublicNumber(itemClass), PublicNumber(armorClass)
-  if not slot or EXCLUDED_SPEC_SLOTS[location] or itemClass ~= 4 or not required or required > level then return end
-  if not armorClass or armorClass < 0 or armorClass > ns.BankGearArmorType(class, level) then return end
+  local class, specs = CharacterSpecs()
+  local level = PublicNumber(UnitLevel("player"))
+  if not class or not level or level < 1 then return end
+  local ok, _, _, _, _, _, _, _, _, loc = pcall(GetItemInfo, link)
+  if not ok or not ns.IsReadableString(loc) or not SLOTS[loc] or loc == "INVTYPE_RELIC" then return end
+  local slot = SLOTS[loc][1]
+  local item = ReadGear(link, slot[1], displayed)
+  if not item or not item.required or item.required > level then return end
   local id = ns.ItemID(link)
   if not id or (ns.BankGearRestrictions and not ns.BankGearRestrictions(id, class)) then return end
-  local candidate = GearStatValues(link)
-  if not candidate then return end
-  local equipped = {}
-  for _, index in ipairs(slot[1]) do
-    local current = GetInventoryItemLink("player", index)
-    if issecretvalue and issecretvalue(current) then return end
-    local stats = current == nil and {} or GearStatValues(current)
-    if not stats then return end
-    equipped[#equipped + 1] = {index=index, stats=stats, same=current == link, empty=current == nil}
+  if item.class == 4 then
+    if not item.subclass or item.subclass < 0 then return end
+    if item.subclass > ns.BankGearArmorType(class, level) and not (item.subclass == 6 and ARMOR_EXTRA[6][class]) then return end
+  elseif item.class ~= 2 or not WEAPONS[class][item.subclass] then return end
+  local wornBySlot = {}
+  local function Worn(index)
+    if wornBySlot[index] == nil then
+      wornBySlot[index] = ReadGear(GetInventoryItemLink("player", index), index) or false
+    end
+    return wornBySlot[index] or nil
+  end
+  if slot[1] == 17 then
+    local main = Worn(16)
+    if not main or RemovesOffhand(main) then return end
+  end
+  local offhand = RemovesOffhand(item) and Worn(17) or nil
+  if RemovesOffhand(item) and not offhand then return end
+  if offhand and offhand.empty then offhand = nil end
+
+  local alternatives = {}
+  for _, index in ipairs(slot) do
+    local worn = Worn(index)
+    if not worn then return end
+    local same = worn.link == link
+    local setChanged = item.set ~= worn.set or offhand and offhand.set
+    alternatives[#alternatives + 1] = {slot=index, worn=worn, same=same,
+      changes=StatDelta(item, worn, offhand),
+      effectReview=loc == "INVTYPE_TRINKET" or item.effects or worn.effects or offhand and offhand.effects,
+      setReview=setChanged and (item.set or worn.set or offhand and offhand.set) ~= nil,
+      offhand=offhand}
+  end
+  local totalHit
+  local function EquippedHit()
+    if totalHit ~= nil then return totalHit or nil end
+    local total = 0
+    for index = 1, 18 do
+      if index ~= 4 then
+        local wornLink = GetInventoryItemLink("player", index)
+        if issecretvalue and issecretvalue(wornLink) then totalHit = false; return end
+        if wornLink then
+          local stats = GearStatValues(wornLink)
+          if not stats then totalHit = false; return end
+          total = total + (stats.hit or 0)
+        end
+      end
+    end
+    totalHit = total
+    return totalHit
   end
   local rows = {}
-  for _, spec in ipairs(ns.GUIDE_SPECS[class] or {}) do
-    local profile = specWeights[class][spec]
-    local score = SpecScore(candidate, profile)
-    local replacement, baseline
-    for _, worn in ipairs(equipped) do
-      local wornScore = SpecScore(worn.stats, profile)
-      if worn.same or baseline == nil or wornScore < baseline then
-        replacement, baseline = worn, wornScore
+  for _, spec in ipairs(specs) do
+    local standard = specWeights[class][spec]
+    local custom = ns.GearComparisonProfile(spec)
+    local best
+    for _, swap in ipairs(alternatives) do
+      local hitDelta, hitUnknown
+      local rawHit = swap.changes.hit or 0
+      if custom and custom.hitCap and rawHit ~= 0 then
+        local currentHit = EquippedHit()
+        if currentHit then
+          hitDelta = math.min(currentHit + rawHit, custom.hitCap) - math.min(currentHit, custom.hitCap)
+        else
+          hitUnknown = true
+        end
       end
-      if worn.same then break end
+      local delta = ScoreChange(swap.changes, standard, custom, hitDelta)
+      local weaponReview = false
+      for _, piece in pairs({item, swap.worn, swap.offhand}) do
+        if piece.weaponStat and (not piece.dps or not custom or not custom.weights or custom.weights[piece.weaponStat] == nil) then
+          weaponReview = true
+        end
+      end
+      local row = {spec=spec, delta=delta, slot=swap.slot, empty=swap.worn.empty, equipped=swap.same,
+        changes=swap.changes, source=custom and custom.name, weapon=item.class == 2,
+        effectReview=swap.effectReview, setReview=swap.setReview, weaponReview=weaponReview,
+        hitDelta=hitDelta, hitUnknown=hitUnknown, offhand=swap.offhand ~= nil,
+        review=swap.effectReview or swap.setReview or weaponReview or hitUnknown}
+      if swap.same then best = row; break end
+      if not best or delta > best.delta then best = row end
     end
-    rows[#rows + 1] = {spec=spec, delta=score-baseline, slot=replacement.index, empty=replacement.empty, equipped=replacement.same}
+    rows[#rows + 1] = best
   end
   return rows
 end

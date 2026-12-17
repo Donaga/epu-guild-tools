@@ -1169,16 +1169,32 @@ local function AppendItemTooltip(tt, itemLinkOrID)
   tt:Show()
 end
 
-local function AppendGearSpecTooltip(tt, link)
+local function AppendGearSpecTooltip(tt, link, data)
   if not DB().specGearTooltips or not ns.GearSpecComparisons or not SafeStr(link) then return end
-  local ok, rows = pcall(ns.GearSpecComparisons, link)
+  local ok, rows = pcall(ns.GearSpecComparisons, link, data)
   if not ok or not rows or #rows == 0 then return end
-  tt:AddLine("EPU base stat comparison", .95, .76, .31)
+  tt:AddLine("EPU gear comparison", .95, .76, .31)
+  local effects, sets, weapons, missingHit, losesOffhand
+  local showDetail = IsShiftKeyDown and IsShiftKeyDown()
+  local shownBreakdowns = {}
+  local statLabels = {
+    {"mainDps", "Weapon DPS"}, {"offDps", "Off-hand DPS"}, {"rangedDps", "Ranged DPS"},
+    {"ap", "AP"}, {"rap", "Ranged AP"}, {"power", "Spell power"}, {"spell", "Spell damage"}, {"heal", "Healing"},
+    {"crit", "Crit rating"}, {"hit", "Hit rating"}, {"str", "Strength"},
+    {"agi", "Agility"}, {"int", "Intellect"}, {"sta", "Stamina"},
+    {"spi", "Spirit"}, {"armor", "Armor"}, {"defense", "Defense rating"},
+    {"haste", "Haste rating"}, {"expertise", "Expertise rating"}, {"mp5", "MP5"},
+    {"dodge", "Dodge rating"}, {"parry", "Parry rating"}, {"block", "Block rating"},
+    {"blockValue", "Block value"}, {"feral", "Feral AP"}, {"armorPen", "Armor penetration"},
+    {"spellPen", "Spell penetration"},
+  }
   for _, row in ipairs(rows) do
     local delta = row.delta
     local verdict, r, g, b = "Even", .75, .78, .84
     if row.equipped then
       verdict = "Equipped"
+    elseif row.review then
+      verdict, r, g, b = string.format("Review (%+.1f pts)", delta), 1, .8, .45
     elseif delta >= .05 then
       verdict, r, g, b = string.format("Upgrade +%.1f", delta), .35, .9, .5
     elseif delta <= -.05 then
@@ -1189,9 +1205,38 @@ local function AppendGearSpecTooltip(tt, link)
       elseif row.slot == 12 then verdict = verdict .. " (Ring 2)" end
       if row.empty then verdict = verdict .. " · empty slot" end
     end
-    tt:AddDoubleLine(row.spec, verdict, .9, .9, .9, r, g, b)
+    local label = row.spec .. (row.source and " (imported)" or "")
+    tt:AddDoubleLine(label, verdict, .9, .9, .9, r, g, b)
+    if not row.equipped then
+      effects = effects or row.effectReview
+      sets = sets or row.setReview
+      weapons = weapons or row.weaponReview
+      missingHit = missingHit or row.hitUnknown
+      losesOffhand = losesOffhand or row.offhand
+      if not shownBreakdowns[row.slot] then
+        shownBreakdowns[row.slot] = true
+        local detail = {}
+        for i, column in ipairs(statLabels) do
+          local stat = column[1]
+          local change = row.changes[stat]
+          local powerAlias = (stat == "spell" or stat == "heal") and change == row.changes.power
+          if change and not powerAlias and math.abs(change) >= .05 and (showDetail or row.weapon and i <= 10) then
+            detail[#detail + 1] = string.format("%+.1f %s", change, column[2])
+          end
+        end
+        if #detail > 0 then tt:AddLine(table.concat(detail, " · "), .68, .74, .84, true) end
+      end
+      if row.hitDelta ~= nil and row.hitDelta ~= row.changes.hit then
+        tt:AddLine(string.format("%s counts %+.1f hit rating at your limit", row.spec, row.hitDelta), .68, .74, .84, true)
+      end
+    end
   end
-  tt:AddLine("Estimates exclude effects, enchants and stat caps.", .65, .7, .78, true)
+  if losesOffhand then tt:AddLine("This swap also removes your off-hand item.", 1, .8, .45, true) end
+  if sets then tt:AddLine("Set pieces change. Check the active bonuses.", 1, .8, .45, true) end
+  if effects then tt:AddLine("Check Equip, Use and other effects for this swap.", 1, .8, .45, true) end
+  if weapons then tt:AddLine("Weapon DPS needs readable damage data and a weight for its slot.", 1, .8, .45, true) end
+  if missingHit then tt:AddLine("Equipped hit rating is unavailable.", 1, .8, .45, true) end
+  tt:AddLine("Base gear estimates. Hold Shift on hover for stat changes.", .65, .7, .78, true)
   tt:Show()
 end
 
@@ -1210,7 +1255,7 @@ if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataTy
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
     if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
     if tt == GameTooltip and data and SafeNum(data.id) then AppendItemTooltip(tt, data.id) end
-    AppendGearSpecTooltip(tt, TooltipItem(tt))
+    AppendGearSpecTooltip(tt, TooltipItem(tt), data)
   end)
 else
   for _, tt in ipairs({GameTooltip, ItemRefTooltip}) do
@@ -1227,12 +1272,70 @@ end
 ---------------------------------------------------------------------------
 -- 6. Settings UI (/epu qol)
 ---------------------------------------------------------------------------
+local gearWeightsWin
+local function OpenGearWeights()
+  local specs = ns.GearComparisonSpecs and ns.GearComparisonSpecs() or {}
+  if #specs == 0 then return end
+  if not gearWeightsWin then
+    local C = ns.InterfaceColors
+    local win = ns.InterfaceWindow("EPUGuildGearWeights", UIParent, "Gear comparison weights", 490, 234)
+    gearWeightsWin = win
+    win.specButtons = {}
+    for i = 1, 3 do
+      local button = ns.InterfaceButton(win, "", 148, 22)
+      button:SetPoint("TOPLEFT", 14 + (i - 1) * 154, -43)
+      win.specButtons[i] = button
+    end
+    win.scale = ns.InterfaceInput(win, 462, "Paste a WoWSims Pawn v1 scale")
+    win.scale:SetPoint("TOPLEFT", 14, -77)
+    win.scale:SetMaxLetters(4096)
+    win.cap = ns.InterfaceInput(win, 183, "Gear hit limit (rating)")
+    win.cap:SetPoint("TOPLEFT", 14, -110)
+    local function Label(text, y)
+      local label = ns.InterfaceFont(win, 11, C.muted)
+      label:SetPoint("TOPLEFT", 14, y)
+      label:SetWidth(460)
+      label:SetJustifyH("LEFT")
+      label:SetWordWrap(true)
+      label:SetText(text)
+      return label
+    end
+    Label("Enter the hit rating limit from gear alone for this build. Blank keeps the full stat value. Blank scale uses EPU defaults.", -141)
+    win.status = Label("", -178)
+    local save = ns.InterfaceButton(win, "Save spec weights", 128, 24, "accent")
+    save:SetPoint("BOTTOMRIGHT", -14, 9)
+    save:SetScript("OnClick", function()
+      local ok, reason = ns.SaveGearComparisonProfile(win.spec, win.scale:GetText(), win.cap:GetText())
+      win.status:SetText(ok and (win.spec .. " weights saved.") or reason)
+    end)
+  end
+  local win = gearWeightsWin
+  local function Select(spec)
+    win.spec = spec
+    local profile = ns.GearComparisonProfile(spec) or {}
+    win.scale:SetText(profile.export or "")
+    win.cap:SetText(profile.hitCap and tostring(profile.hitCap) or "")
+    win.status:SetText("Editing " .. spec)
+    for i, button in ipairs(win.specButtons) do button:SetOn(specs[i] == spec) end
+  end
+  for i, button in ipairs(win.specButtons) do
+    local spec = specs[i]
+    button:SetShown(spec ~= nil)
+    if spec then
+      button:SetText(spec)
+      button:SetScript("OnClick", function() Select(spec) end)
+    end
+  end
+  Select(specs[1])
+  win:Show()
+end
+
 local qolWin
 function ns.OpenWorldQoLSettings()
   local K = ns.UIKit
   if not qolWin then
     local C = ns.InterfaceColors
-    qolWin = ns.InterfaceWindow("EPUGuildWorldQoLConfig", UIParent, "EPU Travel, Vendor & Tooltips", 410, 484)
+    qolWin = ns.InterfaceWindow("EPUGuildWorldQoLConfig", UIParent, "EPU Travel, Vendor & Tooltips", 410, 512)
     qolWin:SetFrameStrata("DIALOG")
     qolWin.pool = ns.NewWidgetPool(qolWin)
 
@@ -1301,6 +1404,8 @@ function ns.OpenWorldQoLSettings()
       AddToggle("Warn Before Selling or Auctioning a Mat a Guildmate Needs", "neededMatsWarn")
       AddToggle("Item Tooltip Extras (Alt/Bank counts, Sell price, Stack)", "tooltipExtras")
       AddToggle("Gear upgrade estimate for each spec", "specGearTooltips")
+      AddButton("Gear comparison weights", 182, 18, OpenGearWeights)
+      y = y - 28
 
       local note = pool:Font(11, C.muted, "note")
       note:SetPoint("TOPLEFT", 18, y - 6)

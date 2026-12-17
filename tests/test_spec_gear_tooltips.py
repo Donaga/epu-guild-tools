@@ -56,12 +56,70 @@ check("each spec compares against its weaker ring",
       and tooltip.split("Retribution", 1)[1].startswith(" Upgrade +6.0 (Ring 2)"))
 check("equipped rings do not show an upgrade over the other ring",
       "Retribution Equipped" in A.ev('__gearTooltip(GameTooltip, "item:30003")'))
-check("effect-heavy trinkets do not get numeric predictions",
-      "EPU base stat comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30006")'))
+check("trinkets request review instead of an upgrade verdict",
+      "Holy Review" in A.ev('__gearTooltip(GameTooltip, "item:30006")'))
 A.ex('__worn[5]="item:99999"')
 check("uncached equipped stats do not become an empty slot",
-      "EPU base stat comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
+      "EPU gear comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
 A.ex('__worn[5]="item:30001"; __ns.db.worldQoL.specGearTooltips=false')
 check("tooltip control disables the calculation",
-      "EPU base stat comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
+      "EPU gear comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
+A.ex(r"""
+__ns.db.worldQoL.specGearTooltips = true
+local previousInfo, previousStats = GetItemInfo, GetItemStats
+local extra = {
+  [30100]={loc="INVTYPE_2HWEAPON", class=2, sub=5, dps=38.2, effect="Equip: Increases spell power"},
+  [30101]={loc="INVTYPE_2HWEAPON", class=2, sub=5, dps=51.4, effect="Equip: Attack Power against Undead"},
+  [30102]={loc="INVTYPE_SHIELD", class=4, sub=6, set=15},
+  [30103]={loc="INVTYPE_CHEST", class=4, sub=4},
+  [30104]={loc="INVTYPE_NECK", class=4, sub=0},
+}
+local values = {
+  [30100]={ITEM_MOD_SPELL_POWER_SHORT=68, ITEM_MOD_CRIT_RATING_SHORT=14},
+  [30101]={ITEM_MOD_ATTACK_POWER_SHORT=22},
+  [30102]={ITEM_MOD_STAMINA_SHORT=10},
+  [30103]={ITEM_MOD_HIT_RATING_SHORT=30},
+  [30104]={ITEM_MOD_HIT_RATING_SHORT=70},
+}
+GetItemInfo = function(link)
+  local id = __ns.ItemID(link)
+  local e = extra[id]
+  if not e then return previousInfo(link) end
+  return "Gear", link, 2, 60, 55, "Gear", "", 1, e.loc, "", 0, e.class, e.sub, 2, 0, e.set
+end
+GetItemStats = function(link) return values[__ns.ItemID(link)] or previousStats(link) end
+DPS_TEMPLATE = "(%.1f damage per second)"
+C_TooltipInfo = {GetHyperlink=function(link)
+  local e = extra[__ns.ItemID(link)] or {}
+  local lines = {}
+  if e.dps then lines[#lines+1] = {leftText=string.format(DPS_TEMPLATE,e.dps)} end
+  if e.effect then lines[#lines+1] = {leftText=e.effect} end
+  return {lines=lines}
+end}
+__worn = {[16]="item:30100"}
+function __ret(link)
+  for _, row in ipairs(__ns.GearSpecComparisons(link)) do
+    if row.spec=="Retribution" then return row end
+  end
+end
+""")
+check("Ret sees the exact two-mace stat trade with the target effect flagged",
+      A.ev('__ret("item:30101").changes.mainDps') > 13.19
+      and A.ev('__ret("item:30101").changes.spell') == -68
+      and A.ev('__ret("item:30101").effectReview') is True)
+A.ex(r"""__saved=__ns.SaveGearComparisonProfile("Retribution",
+  '( Pawn: v1: "Melee build": Class=Paladin,MeleeDps=5,Ap=1,SpellPower=0.2,CritRating=0.5,HitRating=1 )', "80")""")
+check("imported weights value the weapon and count general spell power once",
+      A.ev('__saved') and abs(A.ev('__ret("item:30101").delta') - 67.4) < .01)
+A.ex('__worn[17]="item:30102"')
+check("two hand swap records removed shield stats and set piece",
+      A.ev('__ret("item:30101").offhand') and A.ev('__ret("item:30101").setReview')
+      and A.ev('__ret("item:30101").changes.sta') == -10)
+A.ex('__worn={[5]="item:30001",[2]="item:30104"}')
+check("only the first 10 of 30 additional hit rating is credited with 70 of 80 equipped",
+      A.ev('__ret("item:30103").hitDelta') == 10)
+A.ex(r"""__rejected=__ns.SaveGearComparisonProfile("Retribution",
+  '( Pawn: v1: "Other class": Class=Mage,MeleeDps=4 )', "")""")
+check("misassigned scales leave existing weights intact",
+      A.ev('__rejected') is False and A.ev('__ns.GearComparisonProfile("Retribution").name') == "Melee build")
 sys.exit(1 if check.failed else 0)
