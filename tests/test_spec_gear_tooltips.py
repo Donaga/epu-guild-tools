@@ -14,7 +14,7 @@ A.ex(r"""
 __worn = {[5]="item:30001", [11]="item:30003", [12]="item:30004"}
 GetInventoryItemLink = function(_, slot) return __worn[slot] end
 local template = {
-  [30001] = {"INVTYPE_CHEST",4,1}, [30002] = {"INVTYPE_CHEST",4,1},
+  [30001] = {"INVTYPE_CHEST",1,1}, [30002] = {"INVTYPE_CHEST",1,1},
   [30003] = {"INVTYPE_FINGER",0,1}, [30004] = {"INVTYPE_FINGER",0,1},
   [30005] = {"INVTYPE_FINGER",0,1}, [30006] = {"INVTYPE_TRINKET",0,1},
 }
@@ -46,24 +46,24 @@ end
 """)
 tooltip = A.ev('__gearTooltip(GameTooltip, "item:30002:42")')
 check("hover uses the actual linked roll for all current-class specs",
-      "Holy Upgrade" in tooltip and "Protection Upgrade" in tooltip
-      and "Retribution Downgrade" in tooltip and "Fury" not in tooltip)
+      "Holy Better base stats" in tooltip and "Protection Better base stats" in tooltip
+      and "Retribution Keep equipped" in tooltip and "Fury" not in tooltip)
 check("linked items get the same breakdown",
-      "Holy Upgrade" in A.ev('__gearTooltip(ItemRefTooltip, "item:30002:42")'))
+      "Holy Better base stats" in A.ev('__gearTooltip(ItemRefTooltip, "item:30002:42")'))
 tooltip = A.ev('__gearTooltip(GameTooltip, "item:30005")')
 check("each spec compares against its weaker ring",
-      "Holy Upgrade +5.0 (Ring 1)" in tooltip and "Retribution Upgrade" in tooltip
-      and tooltip.split("Retribution", 1)[1].startswith(" Upgrade +6.0 (Ring 2)"))
+      "Holy Better base stats (Ring 1)" in tooltip and "Retribution Better base stats (Ring 2)" in tooltip)
 check("equipped rings do not show an upgrade over the other ring",
       "Retribution Equipped" in A.ev('__gearTooltip(GameTooltip, "item:30003")'))
-check("trinkets request review instead of an upgrade verdict",
-      "Holy Review" in A.ev('__gearTooltip(GameTooltip, "item:30006")'))
+check("effect-only trinkets show a base-stat tie alongside the effect notice",
+      "Holy Even on base stats" in A.ev('__gearTooltip(GameTooltip, "item:30006")')
+      and "Check additional Equip and Use effects" in A.ev('__gearTooltip(GameTooltip, "item:30006")'))
 A.ex('__worn[5]="item:99999"')
 check("uncached equipped stats do not become an empty slot",
-      "EPU gear comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
+      "EPU base stat comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
 A.ex('__worn[5]="item:30001"; __ns.db.worldQoL.specGearTooltips=false')
 check("tooltip control disables the calculation",
-      "EPU gear comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
+      "EPU base stat comparison" not in A.ev('__gearTooltip(GameTooltip, "item:30002:42")'))
 A.ex(r"""
 __ns.db.worldQoL.specGearTooltips = true
 local previousInfo, previousStats = GetItemInfo, GetItemStats
@@ -71,7 +71,7 @@ local extra = {
   [30100]={loc="INVTYPE_2HWEAPON", class=2, sub=5, dps=38.2, effect="Equip: Increases spell power"},
   [30101]={loc="INVTYPE_2HWEAPON", class=2, sub=5, dps=51.4, effect="Equip: Attack Power against Undead"},
   [30102]={loc="INVTYPE_SHIELD", class=4, sub=6, set=15},
-  [30103]={loc="INVTYPE_CHEST", class=4, sub=4},
+  [30103]={loc="INVTYPE_CHEST", class=4, sub=4, set=15},
   [30104]={loc="INVTYPE_NECK", class=4, sub=0},
   [13408]={loc="INVTYPE_WEAPONMAINHAND", class=2, sub=0, dps=37.5, effect="Chance on hit: Drains health and mana"},
 }
@@ -97,6 +97,7 @@ C_TooltipInfo = {GetHyperlink=function(link)
   local lines = {}
   if e.dps then lines[#lines+1] = {leftText=string.format(DPS_TEMPLATE,e.dps)} end
   if e.effect then lines[#lines+1] = {leftText=e.effect} end
+  if e.set then lines[#lines+1] = {leftText="(2) Set: Test set effect."} end
   return {lines=lines}
 end}
 __worn = {[16]="item:30100"}
@@ -153,6 +154,30 @@ A.ex('__ns.SaveGearComparisonProfile("Retribution", __meleeScale, "80"); __worn[
 check("two hand swap records removed shield stats and set piece",
       A.ev('__ret("item:30101").offhand') and A.ev('__ret("item:30101").setReview')
       and A.ev('__ret("item:30101").changes.sta') == -10)
+A.ex('GetItemSetInfo=function() return "Test Armor Set" end; __worn[5]="item:30103"')
+tooltip = A.ev('__gearTooltip(GameTooltip, "item:30101")')
+check("losing a two-piece threshold is shown separately from the verdict",
+      "Test Armor Set: 2 → 1 pieces" in tooltip and "Lose 2-piece: Test set effect." in tooltip)
+A.ex("__worn={[17]='item:30102'}")
+tooltip = A.ev('__gearTooltip(GameTooltip, "item:30103")')
+check("gaining a two-piece threshold is shown separately from the verdict",
+      "Test Armor Set: 1 → 2 pieces" in tooltip and "Gain 2-piece: Test set effect." in tooltip)
+A.ex(r"""
+__worn={[5]="item:30001"}
+__classRows=0
+for class in pairs(__ns.GUIDE_SPECS) do
+  UnitClass=function() return class, class end
+  local rows=__ns.GearSpecComparisons("item:30002:42")
+  for _, row in ipairs(rows or {}) do
+    if row.contributions and row.candidateName and row.equippedName and not row.review then
+      __classRows=__classRows+1
+    end
+  end
+end
+UnitClass=function() return "Paladin", "PALADIN" end
+""")
+check("all 27 current-class specs provide comparable armor stats and reasons",
+      A.ev('__classRows')==27)
 A.ex('__worn={[5]="item:30001",[2]="item:30104"}')
 check("only the first 10 of 30 additional hit rating is credited with 70 of 80 equipped",
       A.ev('__ret("item:30103").hitDelta') == 10)

@@ -150,17 +150,17 @@ local statFields = {
   spellPen = {"ITEM_MOD_SPELL_PENETRATION_SHORT"}, power = {"ITEM_MOD_SPELL_POWER_SHORT"},
 }
 local baseWeights = {
-  healer = {heal=1, int=.65, spi=.4, mp5=1.5, sta=.15, crit=.15, haste=.25},
-  caster = {spell=1, int=.5, spi=.2, mp5=.5, sta=.15, hit=.55, crit=.35, haste=.4},
-  melee = {str=1, agi=.8, ap=.5, sta=.15, hit=.55, crit=.4, haste=.35, expertise=.35},
-  ranged = {agi=1, ap=.4, rap=.4, int=.35, sta=.15, hit=.55, crit=.4, haste=.35},
-  tank = {sta=1, armor=.03, defense=1.25, agi=.45, str=.4, hit=.3, dodge=.45, parry=.45, block=.3},
+  healer = {heal=1, int=.65, spi=.4, mp5=1.5, sta=.15, crit=.15, haste=.25, rangedDps=.5},
+  caster = {spell=1, int=.5, spi=.2, mp5=.5, sta=.15, hit=.55, crit=.35, haste=.4, rangedDps=.75},
+  melee = {str=1, agi=.8, ap=.5, sta=.15, hit=.55, crit=.4, haste=.35, expertise=.35, mainDps=7, offDps=3.5},
+  ranged = {agi=1, ap=.4, rap=.4, int=.35, sta=.15, hit=.55, crit=.4, haste=.35, rangedDps=5.6},
+  tank = {sta=1, armor=.03, defense=1.25, agi=.45, str=.4, hit=.3, dodge=.45, parry=.45, block=.3, blockValue=.2, mainDps=2.8},
 }
 -- The default melee Ret scale expresses raw weapon DPS in the same units
 -- as AP: 14 AP per weapon DPS at .5 points per AP. It is a marginal stat
 -- comparison for a melee build. An imported scale overrides these weights.
 local specWeights = {
-  DRUID = {Balance={"caster"}, Feral={"melee", {agi=1.2, sta=.45, armor=.01}}, Restoration={"healer", {spi=.65}}},
+  DRUID = {Balance={"caster"}, Feral={"melee", {agi=1.2, sta=.45, armor=.01, feral=.5}}, Restoration={"healer", {spi=.65}}},
   HUNTER = {["Beast Mastery"]={"ranged", {sta=.3}}, Marksmanship={"ranged", {rap=.6}}, Survival={"ranged", {agi=1.3}}},
   MAGE = {Arcane={"caster", {int=.8}}, Fire={"caster", {spell=1.2}}, Frost={"caster", {sta=.25}}},
   PALADIN = {Holy={"healer", {int=1, spi=.1}}, Protection={"tank", {spell=.8, int=.45}}, Retribution={"melee", {str=1.2, spell=.35, int=.25, mainDps=7}}},
@@ -290,6 +290,8 @@ local function ReadGearTooltip(item, data)
   if (issecretvalue and issecretvalue(data)) or type(data) ~= "table" then return end
   local lines = data.lines
   if (issecretvalue and issecretvalue(lines)) or type(lines) ~= "table" then return end
+  local locale = GetLocale and GetLocale()
+  local english = locale == "enUS" or locale == "enGB"
   local procFormat = ITEM_SPELL_TRIGGER_ONPROC or "Chance on hit:"
   local procPrefix = (procFormat:match("^(.-)%%") or procFormat):match("^%s*(.-)%s*$")
   local prefixes = {ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:", ITEM_SPELL_TRIGGER_ONUSE or "Use:"}
@@ -301,7 +303,19 @@ local function ReadGearTooltip(item, data)
     if left then
       if procPrefix ~= "" and left:sub(1, #procPrefix) == procPrefix then
         local effect = left:sub(#procPrefix + 1):match("^%s*(.-)%s*$")
-        if effect ~= "" and not item.proc then item.proc = effect end
+        if effect ~= "" then
+          item.procs = item.procs or {}
+          local found = false
+          for _, proc in ipairs(item.procs) do if proc == effect then found = true; break end end
+          if not found then item.procs[#item.procs + 1] = effect end
+        end
+      end
+      if item.set and english then
+        local count, effect = left:match("^%((%d+)%)%s*Set%s*:%s*(.+)$")
+        if count then
+          item.setBonuses = item.setBonuses or {}
+          item.setBonuses[effect] = tonumber(count)
+        end
       end
       for _, format in ipairs(prefixes) do
         local prefix = (format:match("^(.-)%%") or format):match("^%s*(.-)%s*$")
@@ -323,13 +337,14 @@ local function ReadGear(link, index, displayed, equipped)
   if setID == 0 then setID = nil end
   local stats = GearStatValues(link)
   if not stats then
-    if loc ~= "INVTYPE_TRINKET" then return end
+    if loc ~= "INVTYPE_TRINKET" and loc ~= "INVTYPE_RELIC" then return end
     stats = {}
   end
   local item = {link=link, name=name, stats=stats, location=loc, class=PublicNumber(classID),
     subclass=PublicNumber(subclass), required=PublicNumber(req), set=setID}
   ReadGearTooltip(item, displayed)
-  if C_TooltipInfo and (not displayed or item.class == 2 and (not item.dps or not item.proc)) then
+  if C_TooltipInfo and (not displayed or item.class == 2 and (not item.dps or not item.procs)
+    or item.set and not item.setBonuses) then
     if equipped and type(C_TooltipInfo.GetInventoryItem) == "function" then
       local success, data = pcall(C_TooltipInfo.GetInventoryItem, "player", index)
       if success then ReadGearTooltip(item, data) end
@@ -363,9 +378,9 @@ local function StatDelta(candidate, worn, offhand)
   return changes
 end
 
-local function ScoreChange(changes, standard, custom, hitLimitDelta, explain)
+local function ScoreChange(changes, standard, custom, hitLimitDelta)
   local total = 0
-  local contributions = explain and {} or nil
+  local contributions = {}
   for stat, value in pairs(changes) do
     if stat == "hit" and hitLimitDelta ~= nil then
       value = hitLimitDelta
@@ -376,7 +391,7 @@ local function ScoreChange(changes, standard, custom, hitLimitDelta, explain)
     end
     local points = Weight(stat, standard, custom) * value
     total = total + points
-    if contributions and points ~= 0 then contributions[stat] = {points=points, value=value} end
+    if points ~= 0 then contributions[stat] = {points=points, value=value} end
   end
   return total, contributions
 end
@@ -387,7 +402,7 @@ function ns.GearSpecComparisons(link, displayed)
   local level = PublicNumber(UnitLevel("player"))
   if not class or not level or level < 1 then return end
   local ok, _, _, _, _, _, _, _, _, loc = pcall(GetItemInfo, link)
-  if not ok or not ns.IsReadableString(loc) or not SLOTS[loc] or loc == "INVTYPE_RELIC" then return end
+  if not ok or not ns.IsReadableString(loc) or not SLOTS[loc] then return end
   local slot = SLOTS[loc][1]
   local item = ReadGear(link, slot[1], displayed)
   if not item or not item.required or item.required > level then return end
@@ -395,7 +410,8 @@ function ns.GearSpecComparisons(link, displayed)
   if not id or (ns.BankGearRestrictions and not ns.BankGearRestrictions(id, class)) then return end
   if item.class == 4 then
     if not item.subclass or item.subclass < 0 then return end
-    if item.subclass > ns.BankGearArmorType(class, level) and not (item.subclass == 6 and ARMOR_EXTRA[6][class]) then return end
+    if item.subclass > ns.BankGearArmorType(class, level)
+      and not (ARMOR_EXTRA[item.subclass] and ARMOR_EXTRA[item.subclass][class]) then return end
   elseif item.class ~= 2 or not WEAPONS[class][item.subclass] then return end
   local wornBySlot = {}
   local function Worn(index)
@@ -406,23 +422,86 @@ function ns.GearSpecComparisons(link, displayed)
   end
   if slot[1] == 17 then
     local main = Worn(16)
-    if not main or RemovesOffhand(main) then return end
+    if not main then return nil, "Equipped main-hand data unavailable." end
+    if RemovesOffhand(main) then return nil, "Compare this off-hand item with a one-handed weapon equipped." end
   end
   local offhand = RemovesOffhand(item) and Worn(17) or nil
   if RemovesOffhand(item) and not offhand then return end
   if offhand and offhand.empty then offhand = nil end
 
+  local counts
+  local function EquippedSets()
+    if counts ~= nil then return counts or nil end
+    counts = {}
+    for index = 1, 19 do
+      local current = GetInventoryItemLink("player", index)
+      if issecretvalue and issecretvalue(current) then counts = false; return end
+      if current then
+        local ok, name, _, _, _, _, _, _, _, _, _, _, _, _, _, _, setID = pcall(GetItemInfo, current)
+        if not ok or not ns.IsReadableString(name) then counts = false; return end
+        setID = PublicNumber(setID)
+        if setID and setID > 0 then counts[setID] = (counts[setID] or 0) + 1 end
+      end
+    end
+    return counts
+  end
+
+  local function SetChanges(worn)
+    local changes = {}
+    local function Add(piece, delta)
+      if not piece or not piece.set then return end
+      local change = changes[piece.set]
+      if not change then
+        change = {id=piece.set, delta=0, bonuses={}}
+        changes[piece.set] = change
+      end
+      change.delta = change.delta + delta
+      for effect, needed in pairs(piece.setBonuses or {}) do change.bonuses[effect] = needed end
+    end
+    Add(item, 1)
+    Add(worn, -1)
+    Add(offhand, -1)
+    local result = {}
+    for id, change in pairs(changes) do
+      if change.delta ~= 0 then
+        local getName = C_Item and C_Item.GetItemSetInfo or GetItemSetInfo
+        if getName then
+          local ok, name = pcall(getName, id)
+          if ok and ns.IsReadableString(name) and name ~= "" then change.name = name end
+        end
+        local equippedSets = EquippedSets()
+        if equippedSets then
+          change.before = equippedSets[id] or 0
+          change.after = change.before + change.delta
+        end
+        result[#result + 1] = change
+      end
+    end
+    table.sort(result, function(a, b) return a.id < b.id end)
+    return result
+  end
+
   local alternatives = {}
+  local offhandWeapon = loc == "INVTYPE_WEAPON" and Worn(17)
+  if offhandWeapon and offhandWeapon.class == 2 then slot = {16, 17} end
   for _, index in ipairs(slot) do
     local worn = Worn(index)
     if not worn then return end
     local same = worn.link == link
-    local setChanged = item.set ~= worn.set or offhand and offhand.set
-    alternatives[#alternatives + 1] = {slot=index, worn=worn, same=same,
-      changes=StatDelta(item, worn, offhand),
+    local sets = same and {} or SetChanges(worn)
+    local candidate = item
+    if loc == "INVTYPE_WEAPON" and index == 17 then
+      candidate = {}
+      for key, value in pairs(item) do candidate[key] = value end
+      candidate.stats = {}
+      for key, value in pairs(item.stats) do candidate.stats[key] = value end
+      candidate.weaponStat = "offDps"
+      candidate.stats.offDps, candidate.stats.mainDps = item.dps, nil
+    end
+    alternatives[#alternatives + 1] = {slot=index, candidate=candidate, worn=worn, same=same,
+      changes=StatDelta(candidate, worn, offhand),
       effectReview=loc == "INVTYPE_TRINKET" or item.effects or worn.effects or offhand and offhand.effects,
-      procReview=item.proc or worn.proc or offhand and offhand.proc,
-      setReview=setChanged and (item.set or worn.set or offhand and offhand.set) ~= nil,
+      sets=sets, setReview=#sets > 0,
       offhand=offhand}
   end
   local totalHit
@@ -459,31 +538,31 @@ function ns.GearSpecComparisons(link, displayed)
           hitUnknown = true
         end
       end
-      local retWeapon = class == "PALADIN" and spec == "Retribution" and item.weaponStat == "mainDps"
-      local delta, contributions = ScoreChange(swap.changes, standard, custom, hitDelta, retWeapon)
+      local retWeapon = class == "PALADIN" and spec == "Retribution" and swap.candidate.weaponStat == "mainDps"
+      local delta, contributions = ScoreChange(swap.changes, standard, custom, hitDelta)
       local weaponDPSUnknown, weaponWeightMissing = false, false
-      for _, piece in pairs({item, swap.worn, swap.offhand}) do
-        if piece.weaponStat then
-          if not piece.dps then weaponDPSUnknown = true end
-          local hasWeight = custom and custom.weights and custom.weights[piece.weaponStat] ~= nil
-          if not (custom and custom.weights) then
-            hasWeight = Weight(piece.weaponStat, standard, nil) > 0
+      for _, piece in pairs({swap.candidate, swap.worn, swap.offhand}) do
+        local stat = piece.weaponStat
+        if stat then
+          local weight = Weight(stat, standard, custom)
+          if weight ~= 0 and not piece.dps then weaponDPSUnknown = true end
+          if custom and custom.weights and custom.weights[stat] == nil and Weight(stat, standard, nil) ~= 0
+            and (not piece.dps or math.abs(swap.changes[stat] or 0) >= .05) then
+            weaponWeightMissing = true
           end
-          if not hasWeight then weaponWeightMissing = true end
         end
       end
       local row = {spec=spec, delta=delta, slot=swap.slot, empty=swap.worn.empty, equipped=swap.same,
         changes=swap.changes, source=custom and custom.name, weapon=item.class == 2,
-        effectReview=swap.effectReview, setReview=swap.setReview,
+        effectReview=swap.effectReview, setReview=swap.setReview, sets=swap.sets,
         weaponDPSUnknown=weaponDPSUnknown, weaponWeightMissing=weaponWeightMissing,
         candidateDPS=item.dps, equippedDPS=swap.worn.dps,
-        candidateProc=item.proc, equippedProc=swap.worn.proc, offhandProc=swap.offhand and swap.offhand.proc,
+        candidateProcs=item.procs, equippedProcs=swap.worn.procs, offhandProcs=swap.offhand and swap.offhand.procs,
         retWeapon=retWeapon, contributions=contributions,
         candidateName=item.name, equippedName=swap.worn.name,
-        opensOffhand=item.weaponStat == "mainDps" and not RemovesOffhand(item) and RemovesOffhand(swap.worn),
+        opensOffhand=swap.candidate.weaponStat == "mainDps" and not RemovesOffhand(item) and RemovesOffhand(swap.worn),
         hitDelta=hitDelta, hitUnknown=hitUnknown, offhand=swap.offhand ~= nil,
-        review=weaponDPSUnknown or weaponWeightMissing or hitUnknown
-          or not retWeapon and (swap.effectReview or swap.procReview or swap.setReview)}
+        review=weaponDPSUnknown or weaponWeightMissing or hitUnknown}
       if swap.same then best = row; break end
       if not best or delta > best.delta then best = row end
     end

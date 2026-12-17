@@ -1171,13 +1171,59 @@ end
 
 local function AppendGearSpecTooltip(tt, link, data)
   if not DB().specGearTooltips or not ns.GearSpecComparisons or not SafeStr(link) then return end
-  local ok, rows = pcall(ns.GearSpecComparisons, link, data)
-  if not ok or not rows or #rows == 0 then return end
-  tt:AddLine("EPU gear comparison", .95, .76, .31)
-  local effects, sets, missingDPS, missingWeight, missingHit, losesOffhand, opensOffhand
+  local ok, rows, reason = pcall(ns.GearSpecComparisons, link, data)
+  if not ok then return end
+  if not rows or #rows == 0 then
+    if reason then
+      tt:AddLine("EPU gear comparison", .95, .76, .31)
+      tt:AddLine(reason, .75, .78, .84, true)
+      tt:Show()
+    end
+    return
+  end
+  tt:AddLine("EPU base stat comparison", .95, .76, .31)
+  local effects, missingDPS, missingWeight, missingHit, losesOffhand, opensOffhand
   local showDetail = IsShiftKeyDown and IsShiftKeyDown()
   local shownBreakdowns = {}
-  local procs = {}
+  local procLines, seenProcs, setLines, seenSets = {}, {}, {}, {}
+  local slotNames = {[11]="Ring 1", [12]="Ring 2", [13]="Trinket 1", [14]="Trinket 2", [17]="Off hand"}
+  local function AddProcs(label, list)
+    for _, proc in ipairs(list or {}) do
+      local line = label .. proc
+      if not seenProcs[line] then
+        seenProcs[line] = true
+        procLines[#procLines + 1] = line
+      end
+    end
+  end
+  local function AddSetLines(rows, slot)
+    for _, change in ipairs(rows or {}) do
+      local name = change.name or ("Set #" .. change.id)
+      local location = slotNames[slot] and " · " .. slotNames[slot] or ""
+      local text
+      if change.before then
+        text = string.format("%s%s: %d → %d pieces", name, location, change.before, change.after)
+      else
+        text = string.format("%s%s: %+.0f piece change", name, location, change.delta)
+      end
+      if not seenSets[text] then
+        seenSets[text] = true
+        setLines[#setLines + 1] = text
+        if change.before then
+          local crossed = {}
+          for effect, needed in pairs(change.bonuses) do
+            local before, after = change.before >= needed, change.after >= needed
+            if before ~= after then
+              local action = after and "Gain" or "Lose"
+              crossed[#crossed + 1] = string.format("%s %d-piece: %s", action, needed, effect)
+            end
+          end
+          table.sort(crossed)
+          for _, bonus in ipairs(crossed) do setLines[#setLines + 1] = bonus end
+        end
+      end
+    end
+  end
   local statLabels = {
     {"mainDps", "Weapon DPS"}, {"offDps", "Off-hand DPS"}, {"rangedDps", "Ranged DPS"},
     {"ap", "AP"}, {"rap", "Ranged AP"}, {"power", "Spell power"}, {"spell", "Spell damage"}, {"heal", "Healing"},
@@ -1191,34 +1237,36 @@ local function AppendGearSpecTooltip(tt, link, data)
   }
   for _, row in ipairs(rows) do
     local delta = row.delta
-    local verdict, r, g, b = "Even", .75, .78, .84
+    local verdict, r, g, b = "Even on base stats", .75, .78, .84
     if row.equipped then
       verdict = "Equipped"
     elseif row.review then
-      verdict, r, g, b = "Review", 1, .8, .45
-      if showDetail then verdict = string.format("Review (%+.1f scored pts)", delta) end
+      verdict, r, g, b = "Incomplete stats", 1, .8, .45
     elseif delta >= .05 then
-      verdict = row.retWeapon and "Better base stats" or string.format("Upgrade +%.1f", delta)
+      verdict = "Better base stats"
       r, g, b = .35, .9, .5
     elseif delta <= -.05 then
-      verdict = row.retWeapon and "Keep equipped" or string.format("Downgrade %.1f", delta)
+      verdict = "Keep equipped"
       r, g, b = 1, .5, .5
     end
     if not row.equipped then
-      if row.slot == 11 then verdict = verdict .. " (Ring 1)"
-      elseif row.slot == 12 then verdict = verdict .. " (Ring 2)" end
+      if slotNames[row.slot] then verdict = verdict .. " (" .. slotNames[row.slot] .. ")" end
       if row.empty then verdict = verdict .. " · empty slot" end
     end
     local label = row.spec .. (row.source and " (imported)" or row.retWeapon and " (melee)" or "")
     tt:AddDoubleLine(label, verdict, .9, .9, .9, r, g, b)
     if not row.equipped then
-      if row.retWeapon and not row.review and math.abs(delta) >= .05 then
+      if not row.review and math.abs(delta) >= .05 then
         local direction = delta > 0 and 1 or -1
         local reasons = {}
         for _, column in ipairs(statLabels) do
           local part = row.contributions[column[1]]
           if part and direction * part.points > 0 then
-            reasons[#reasons + 1] = {points=direction * part.points, value=direction * part.value, label=column[2]}
+            local label = column[2]
+            if (column[1] == "spell" or column[1] == "heal") and part.value == row.changes.power then
+              label = "Spell power"
+            end
+            reasons[#reasons + 1] = {points=direction * part.points, value=direction * part.value, label=label}
           end
         end
         table.sort(reasons, function(a, b) return a.points > b.points or a.points == b.points and a.label < b.label end)
@@ -1232,11 +1280,11 @@ local function AppendGearSpecTooltip(tt, link, data)
           tt:AddLine(winner .. " leads on stats with " .. table.concat(details, " and ") .. ".", .9, .9, .9, true)
         end
       end
-      procs.candidate = procs.candidate or row.candidateProc
-      procs.equipped = procs.equipped or row.equippedProc
-      procs.offhand = procs.offhand or row.offhandProc
+      AddProcs("Candidate proc: ", row.candidateProcs)
+      AddProcs("Equipped proc" .. (slotNames[row.slot] and " (" .. slotNames[row.slot] .. ")" or "") .. ": ", row.equippedProcs)
+      AddProcs("Removed off-hand proc: ", row.offhandProcs)
+      AddSetLines(row.sets, row.slot)
       effects = effects or row.effectReview
-      sets = sets or row.setReview
       missingDPS = missingDPS or row.weaponDPSUnknown
       missingWeight = missingWeight or row.weaponWeightMissing
       opensOffhand = opensOffhand or row.opensOffhand
@@ -1268,10 +1316,11 @@ local function AppendGearSpecTooltip(tt, link, data)
   end
   if losesOffhand then tt:AddLine("This swap also removes your off-hand item.", 1, .8, .45, true) end
   if opensOffhand then tt:AddLine("This comparison leaves the new off-hand slot empty.", 1, .8, .45, true) end
-  if sets then tt:AddLine("Set pieces change. Check the active bonuses.", 1, .8, .45, true) end
-  if procs.candidate then tt:AddLine("Candidate proc: " .. procs.candidate, 1, .8, .45, true) end
-  if procs.equipped then tt:AddLine("Equipped proc: " .. procs.equipped, 1, .8, .45, true) end
-  if procs.offhand then tt:AddLine("Removed off-hand proc: " .. procs.offhand, 1, .8, .45, true) end
+  if #setLines > 0 then
+    tt:AddLine("Set bonuses", .95, .76, .31)
+    for _, line in ipairs(setLines) do tt:AddLine(line, 1, .8, .45, true) end
+  end
+  for _, line in ipairs(procLines) do tt:AddLine(line, 1, .8, .45, true) end
   if effects then tt:AddLine("Check additional Equip and Use effects for this swap.", 1, .8, .45, true) end
   if missingDPS then tt:AddLine("Weapon DPS comparison unavailable.", 1, .8, .45, true)
   elseif missingWeight then tt:AddLine("Some specs have no weapon DPS weight for this slot.", .68, .74, .84, true) end
