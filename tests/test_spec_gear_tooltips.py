@@ -122,4 +122,18 @@ A.ex(r"""__rejected=__ns.SaveGearComparisonProfile("Retribution",
   '( Pawn: v1: "Other class": Class=Mage,MeleeDps=4 )', "")""")
 check("misassigned scales leave existing weights intact",
       A.ev('__rejected') is False and A.ev('__ns.GearComparisonProfile("Retribution").name') == "Melee build")
+A.ex("""
+__ns.OpenWorldQoLSettings()
+for _, widget in ipairs(EPUGuildWorldQoLConfig.pool.used) do
+  if widget.text and widget.text:GetText() == "Gear comparison weights" then
+    widget:Click()
+    break
+  end
+end
+""")
+check("settings navigation shows the editor by itself",
+      A.ev('EPUGuildGearWeights:IsShown() and not EPUGuildWorldQoLConfig:IsShown()'))
+A.ex('__ns.OpenWorldQoLSettings()')
+check("returning to settings closes the editor",
+      A.ev('EPUGuildWorldQoLConfig:IsShown() and not EPUGuildGearWeights:IsShown()'))
 sys.exit(1 if check.failed else 0)

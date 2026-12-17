@@ -1272,7 +1272,7 @@ end
 ---------------------------------------------------------------------------
 -- 6. Settings UI (/epu qol)
 ---------------------------------------------------------------------------
-local gearWeightsWin
+local gearWeightsWin, qolWin
 local function OpenGearWeights()
   local specs = ns.GearComparisonSpecs and ns.GearComparisonSpecs() or {}
   if #specs == 0 then return end
@@ -1302,6 +1302,9 @@ local function OpenGearWeights()
     end
     Label("Enter the hit rating limit from gear alone for this build. Blank keeps the full stat value. Blank scale uses EPU defaults.", -141)
     win.status = Label("", -178)
+    local back = ns.InterfaceButton(win, "Back", 80, 24)
+    back:SetPoint("BOTTOMLEFT", 14, 9)
+    back:SetScript("OnClick", function() ns.OpenWorldQoLSettings() end)
     local save = ns.InterfaceButton(win, "Save spec weights", 128, 24, "accent")
     save:SetPoint("BOTTOMRIGHT", -14, 9)
     save:SetScript("OnClick", function()
@@ -1326,13 +1329,17 @@ local function OpenGearWeights()
       button:SetScript("OnClick", function() Select(spec) end)
     end
   end
-  Select(specs[1])
+  local selected = specs[1]
+  for _, spec in ipairs(specs) do
+    if win.spec == spec then selected = spec; break end
+  end
+  Select(selected)
+  if qolWin then qolWin:Hide() end
   win:Show()
 end
 
-local qolWin
 function ns.OpenWorldQoLSettings()
-  local K = ns.UIKit
+  if gearWeightsWin then gearWeightsWin:Hide() end
   if not qolWin then
     local C = ns.InterfaceColors
     qolWin = ns.InterfaceWindow("EPUGuildWorldQoLConfig", UIParent, "EPU Travel, Vendor & Tooltips", 410, 512)
