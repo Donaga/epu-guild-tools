@@ -277,7 +277,6 @@ local function CanInvite()
   return true
 end
 
-local function Whisper(name) if ChatFrame_SendTell then ChatFrame_SendTell(name) end end
 local function Invite(name)
   local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
   if invite then invite(name) end
@@ -344,14 +343,14 @@ local function Row(owner)
     GameTooltip:AddLine(ListedFor(r), 0.95, 0.76, 0.31, true)
     if r.comment then GameTooltip:AddLine(r.comment, 0.64, 0.69, 0.76, true) end
     if r.guildmate then GameTooltip:AddLine("Guildmate", 0.29, 0.87, 0.5) end
-    GameTooltip:AddLine(r.solo and "Click to whisper, right-click to invite." or "Click to whisper.", 0.64, 0.69, 0.76)
+    GameTooltip:AddLine("Click to write a whisper in EPU. Right-click for player options.", 0.64, 0.69, 0.76)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip_Hide() end)
   b:SetScript("OnClick", function(self, button)
     local r = self.row
     if not r or r.self then return end
-    if button == "RightButton" then ns.PlayerMenu(self, r.name) else Whisper(r.name) end
+    if button == "RightButton" then ns.PlayerMenu(self, r.name) else ns.OpenPlayerWhisper(r.name) end
   end)
   return b
 end
