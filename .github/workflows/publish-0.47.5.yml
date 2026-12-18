@@ -1,0 +1,144 @@
+name: Publish EPU 0.47.5 pilot
+on:
+  push:
+    branches: [build/publish-0.47.5]
+permissions:
+  contents: read
+concurrency:
+  group: release-v0.47.5
+  cancel-in-progress: false
+env:
+  RELEASE_TAG: v0.47.5
+  RELEASE_SOURCE: 'e4d7a95c6d4a502ad1785cff2e1a35439d3f38ba'
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SOURCE }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify the merged source and reviewed gate inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$RELEASE_SOURCE"
+          PYTHONPATH=tools python - <<'PY'
+          import os
+          from pathlib import Path
+          from pilot_release import profile_binding, source_version
+          tag = os.environ["RELEASE_TAG"]
+          profile_binding(tag, verify_inventory=True)
+          source_version(Path("EPUGuild/EPUGuild.toc").read_text(), tag, os.environ["RELEASE_SOURCE"])
+          PY
+  updater:
+    needs: preflight
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SOURCE }}
+      - name: Staged updater and inbox preservation
+        shell: pwsh
+        run: ./tests/test_updater.ps1 -ScratchRoot $env:RUNNER_TEMP
+  helper:
+    needs: preflight
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SOURCE }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "pyinstaller>=6,<7"
+      - name: Build standalone Windows helper
+        shell: pwsh
+        run: ./tools/build_sync_helper.ps1 -Version ($env:RELEASE_TAG.TrimStart('v'))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sync-helper
+          path: dist/EPU-Sync-Helper-*.zip
+  release:
+    needs: [preflight,updater,helper]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SOURCE }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install lupa -r epu-discord/requirements.txt
+      - name: Reviewed guide catalog
+        run: python tools/build_guide_catalog.py --check
+      - name: Every test suite
+        run: python tests/run_all.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: sync-helper
+          path: dist
+      - name: Build source-version-consistent zips
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          sed -i '/^## X-CurseForge-Version:/d' EPUGuild/EPUGuild.toc
+          sed -i "/^## Version:/a ## X-CurseForge-Version: ${VERSION}" EPUGuild/EPUGuild.toc
+          mkdir -p dist
+          zip -r "dist/EPUGuild-${VERSION}.zip" EPUGuild
+          python tools/check_addon_zip.py "dist/EPUGuild-${VERSION}.zip" "${VERSION}"
+          python tools/source_package.py build --component bot --archive "dist/epu-discord-${VERSION}.zip" --version "$VERSION"
+          python tools/source_package.py check --component bot --archive "dist/epu-discord-${VERSION}.zip" --version "$VERSION"
+          python tools/source_package.py build --component updater --archive "dist/EPU-Updater-${VERSION}.zip" --version "$VERSION"
+          python tools/source_package.py check --component updater --archive "dist/EPU-Updater-${VERSION}.zip" --version "$VERSION"
+          cat > dist/release.json <<JSON
+          {"releases":[{"name":"EPU Guild Tools","version":"${VERSION}","filename":"EPUGuild-${VERSION}.zip","nolib":false,
+            "metadata":[{"flavor":"forever","interface":16001}]}]}
+          JSON
+      - name: Publish verified pilot and record asset identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$RELEASE_SOURCE"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Refusing to overwrite it."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SOURCE" --prerelease --latest=false --title "EPU Guild Tools 0.47.5 pilot" --notes-file release-notes-0.47.5.md
+          python tools/pilot_release.py attach --tag "$RELEASE_TAG" --source "$RELEASE_SOURCE" --directory dist --execute
+      - name: Verify the public downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/verified-release"
+          python - <<'PY'
+          from hashlib import sha256
+          import json
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+          path = Path(os.environ["RUNNER_TEMP"]) / "verified-release"
+          manifests = list(path.glob("*manifest*.json"))
+          assert len(manifests) == 1, list(path.iterdir())
+          manifest = json.loads(manifests[0].read_text())
+          assert manifest["source_commit"] == os.environ["RELEASE_SOURCE"]
+          assert len(manifest["assets"]) == 5
+          for asset in manifest["assets"]:
+              data = (path / asset["name"]).read_bytes()
+              assert len(data) == asset["bytes"]
+              assert sha256(data).hexdigest() == asset["sha256"]
+              print(asset["name"], asset["sha256"])
+          with ZipFile(path / "EPUGuild-0.47.5.zip") as archive:
+              catalog = archive.read("EPUGuild/WoWSimsGear.lua")
+              assert catalog == Path("EPUGuild/WoWSimsGear.lua").read_bytes()
+              assert b"ns.WoWSimsGear.retTrident" in catalog
+          PY
+      # No CurseForge step here: even a published pilot remains prerelease-only.
