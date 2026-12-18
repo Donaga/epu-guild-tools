@@ -1,3 +1,8 @@
+## 0.47.5
+
+- Use melee hit and hostile target type and level in the Retribution comparison of Beastslayer’s Trident and Scarlet Bonebreaker.
+- Explain gear swaps per spec and list observed procs and set bonuses independently. Add WoWSims reference estimates for supported gear and separate healing from spell damage.
+
 ## 0.47.4
 
 - Move the Visitor's Guide button to the lower-left corner of the world map canvas so it clears the quest search and count in layouts such as EllesmereUI.
