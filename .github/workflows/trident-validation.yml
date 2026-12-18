@@ -1,0 +1,49 @@
+name: Trident cloud validation
+on:
+  push:
+    branches: [build/trident-0.47.5]
+permissions:
+  contents: read
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Get pinned WoWSims source and CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/wowsims"
+          git -C "$RUNNER_TEMP/wowsims" fetch --depth=1 https://github.com/wowsims/forever.git 088c8f15b4858fff1f8041418f317dccf2816850
+          git -C "$RUNNER_TEMP/wowsims" checkout --detach FETCH_HEAD
+          gh release view v1.0.85 --repo wowsims/forever --json assets --jq '.assets[].name'
+          gh release download v1.0.85 --repo wowsims/forever --pattern '*linux*' --dir "$RUNNER_TEMP/wowsims-cli"
+          mkdir "$RUNNER_TEMP/wowsims-unpacked"
+          for archive in "$RUNNER_TEMP/wowsims-cli"/*; do
+            case "$archive" in
+              *.tar.gz|*.tgz) tar -xzf "$archive" -C "$RUNNER_TEMP/wowsims-unpacked" ;;
+              *.zip) unzip -oq "$archive" -d "$RUNNER_TEMP/wowsims-unpacked" ;;
+              *) cp "$archive" "$RUNNER_TEMP/wowsims-unpacked/" ;;
+            esac
+          done
+          cli=''
+          while IFS= read -r candidate; do
+            chmod +x "$candidate"
+            if [[ "$("$candidate" version 2>/dev/null || true)" == 'v1.0.85' ]]; then cli="$candidate"; break; fi
+          done < <(find "$RUNNER_TEMP/wowsims-unpacked" -type f \( -iname '*sim*' -o -iname '*forever*' \))
+          test -n "$cli"
+          python tools/build_wowsims_catalog.py --ret-only --cli "$cli" --upstream "$RUNNER_TEMP/wowsims" --output EPUGuild/WoWSimsGear.lua
+      - name: Run focused gear tests
+        run: |
+          python -m pip install lupa
+          python tests/test_spec_gear_tooltips.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trident-catalog
+          path: EPUGuild/WoWSimsGear.lua
+          if-no-files-found: error

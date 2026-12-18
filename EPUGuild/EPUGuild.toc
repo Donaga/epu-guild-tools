@@ -79,6 +79,7 @@ UI.lua
 ActivityPollsUI.lua
 NeededMatsUI.lua
 NeededMatsBank.lua
+WoWSimsGear.lua
 BankGear.lua
 GuildVault.lua
 Extras.lua
