@@ -1,3 +1,8 @@
+## 0.47.4
+
+- Move the Visitor's Guide button to the lower-left corner of the world map canvas so it clears the quest search and count in layouts such as EllesmereUI.
+- Publish as a pilot for the live EllesmereUI check.
+
 ## 0.47.3
 
 - Correct the obsolete Alchemy guide beta label after reviewing the current full route; flag December 11 reagent-cost changes before bulk buying.

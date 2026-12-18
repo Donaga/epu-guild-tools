@@ -656,7 +656,10 @@ local function AttachToWorldMap()
     if WorldMapFrame:IsShown() then
       if not (InCombatLockdown and InCombatLockdown()) or not btn:GetPoint() then
         btn:ClearAllPoints()
-        btn:SetPoint("TOPRIGHT", WorldMapFrame, "TOPRIGHT", -64, -30)
+        -- The quest log can fill the map frame's right side and add its
+        -- own toolbar. Keep the button inside the map canvas.
+        local canvas = WorldMapFrame.ScrollContainer or WorldMapFrame
+        btn:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", 12, 12)
       end
       btn:Show()
     else
