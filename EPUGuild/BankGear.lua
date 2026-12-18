@@ -139,8 +139,14 @@ local statFields = {
   spi = {"ITEM_MOD_SPIRIT_SHORT"}, ap = {"ITEM_MOD_ATTACK_POWER_SHORT"},
   rap = {"ITEM_MOD_RANGED_ATTACK_POWER_SHORT"}, armor = {"RESISTANCE0_NAME"},
   spell = {"ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT"},
-  heal = {"ITEM_MOD_HEALING_DONE_SHORT", "ITEM_MOD_SPELL_POWER_SHORT"},
-  mp5 = {"ITEM_MOD_MANA_REGENERATION_SHORT", "ITEM_MOD_MANA_REGENERATION"},
+  heal = {"ITEM_MOD_HEALING_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT", "ITEM_MOD_SPELL_POWER_SHORT"},
+  mp5 = {"ITEM_MOD_MANA_REGENERATION_SHORT", "ITEM_MOD_MANA_REGENERATION", "ITEM_MOD_POWER_REGEN0_SHORT"},
+  hp5 = {"ITEM_MOD_HEALTH_REGEN_SHORT"}, health = {"ITEM_MOD_HEALTH_SHORT"}, mana = {"ITEM_MOD_MANA_SHORT"},
+  fireResist = {"RESISTANCE2_NAME"}, natureResist = {"RESISTANCE3_NAME"}, frostResist = {"RESISTANCE4_NAME"},
+  shadowResist = {"RESISTANCE5_NAME"}, arcaneResist = {"RESISTANCE6_NAME"},
+  fireSpell = {"ITEM_MOD_FIRE_DAMAGE_DONE_SHORT"}, natureSpell = {"ITEM_MOD_NATURE_DAMAGE_DONE_SHORT"},
+  frostSpell = {"ITEM_MOD_FROST_DAMAGE_DONE_SHORT"}, shadowSpell = {"ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT"},
+  arcaneSpell = {"ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT"}, holySpell = {"ITEM_MOD_HOLY_DAMAGE_DONE_SHORT"},
   defense = {"ITEM_MOD_DEFENSE_SKILL_RATING_SHORT", "ITEM_MOD_DEFENSE_SKILL_RATING"},
   hit = {"ITEM_MOD_HIT_RATING_SHORT"}, crit = {"ITEM_MOD_CRIT_RATING_SHORT"},
   haste = {"ITEM_MOD_HASTE_RATING_SHORT"}, expertise = {"ITEM_MOD_EXPERTISE_RATING_SHORT"},
@@ -177,6 +183,12 @@ local pawnStats = {
   HasteRating="haste", ExpertiseRating="expertise", DodgeRating="dodge", ParryRating="parry",
   BlockRating="block", BlockValue="blockValue", FeralAp="feral", ArmorPenetration="armorPen",
   SpellPenetration="spellPen", MeleeDps="mainDps", OffHandDps="offDps", RangedDps="rangedDps",
+  Hp5="hp5", Health="health", Mana="mana", FireResist="fireResist", NatureResist="natureResist",
+  FrostResist="frostResist", ShadowResist="shadowResist", ArcaneResist="arcaneResist",
+  FireSpellDamage="fireSpell", NatureSpellDamage="natureSpell", FrostSpellDamage="frostSpell",
+  ShadowSpellDamage="shadowSpell", ArcaneSpellDamage="arcaneSpell", HolySpellDamage="holySpell",
+  Speed="speed", MainHandSpeed="mainSpeed", OffHandSpeed="offSpeed", RangedSpeed="rangedSpeed",
+  MeleeSpeed="meleeSpeed", OneHandSpeed="oneHandSpeed", TwoHandSpeed="twoHandSpeed",
 }
 local function CharacterSpecs()
   local class = MyClass()
@@ -195,6 +207,47 @@ local function PublicNumber(value)
   if issecretvalue and issecretvalue(value) then return end
   if type(value) == "number" and value == value and math.abs(value) < math.huge then return value end
 end
+-- Follow the active Forever loadout used by Blizzard's class talent frame.
+-- A tied or empty tree does not identify one spec.
+local function ReadDominantTree(specs)
+  local specialization, traits = C_SpecializationInfo, C_Traits
+  if not (specialization and specialization.GetActiveSpecGroup and specialization.GetCombatConfigIDForSpecGroup
+    and traits and traits.GetConfigInfo and traits.GetGroupDisplayInfoByTreeID and traits.GetGroupCurrencyInfo) then return end
+  local active = PublicNumber(specialization.GetActiveSpecGroup())
+  local configID = active and PublicNumber(specialization.GetCombatConfigIDForSpecGroup(active))
+  local config = configID and traits.GetConfigInfo(configID)
+  local tree = config and config.treeIDs and PublicNumber(config.treeIDs[1])
+  if not tree then return end
+  local groups, ids, names = traits.GetGroupDisplayInfoByTreeID(tree), {}, {}
+  for _, group in ipairs(groups or {}) do
+    local id = PublicNumber(group.groupID)
+    if id and ns.IsReadableString(group.displayName) then
+      ids[#ids + 1], names[id] = id, group.displayName
+    end
+  end
+  if #ids ~= #specs then return end
+  local top, highest, seen = nil, 0, {}
+  for _, group in ipairs(traits.GetGroupCurrencyInfo(configID, ids) or {}) do
+    local id = PublicNumber(group.traitNodeGroupID)
+    local currency = group.currencyInfos and group.currencyInfos[1]
+    local spent = currency and (PublicNumber(currency.spent) or PublicNumber(currency.spentInTree))
+    if not id or not names[id] or seen[id] or not spent then return end
+    seen[id] = true
+    if spent > highest then top, highest = names[id], spent
+    elseif spent == highest then top = nil end
+  end
+  for _, id in ipairs(ids) do if not seen[id] then return end end
+  for _, spec in ipairs(specs) do if spec == top then return spec end end
+end
+
+function ns.GearActiveSpec()
+  local _, specs = CharacterSpecs()
+  if specs then
+    local ok, spec = pcall(ReadDominantTree, specs)
+    if ok then return spec end
+  end
+end
+
 -- Pawn exports are data. Their supported numeric fields are read directly
 -- and the text never enters a Lua evaluator or the guild database.
 function ns.SaveGearComparisonProfile(spec, export, capText)
@@ -223,8 +276,14 @@ function ns.SaveGearComparisonProfile(spec, export, capText)
         local number = PublicNumber(tonumber(value))
         if not number or math.abs(number) > 10000 then return false, "Invalid weight for " .. key .. "." end
         local stat = pawnStats[key]
-        if not stat and number ~= 0 then return false, "Unsupported scale stat: " .. key .. "." end
-        if stat then weights[stat] = number; nonzero = nonzero or number ~= 0 end
+        if key == "SpeedBaseline" then
+          profile.speedBaseline = number
+        elseif stat then
+          weights[stat] = number
+          nonzero = nonzero or number ~= 0
+        elseif number ~= 0 then
+          return false, "Unsupported scale stat: " .. key .. "."
+        end
       end
     end
     if not nonzero then return false, "The scale has no usable nonzero weights." end
@@ -280,11 +339,34 @@ local function DPSLine(text)
   end
 end
 
+local function SpeedLine(text, english)
+  if not text then return end
+  local label = ns.IsReadableString(WEAPON_SPEED) and WEAPON_SPEED or (english and "Speed")
+  if not label or text:sub(1, #label) ~= label then return end
+  local raw = text:sub(#label + 1):match("^%s*:?%s*(%d+[.,]?%d*)%s*$")
+  local speed = raw and PublicNumber(tonumber((raw:gsub(",", "."))))
+  if speed and speed > 0 then return speed end
+end
+
 local function TooltipText(value)
   if ns.IsReadableString(value) then
     return value:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
   end
 end
+
+-- Forever can display separate healing and damage bonuses in one Equip
+-- line even when the item stat API doesn't include both amounts.
+local function ReadSpellBonus(text)
+  local healing, damage = text:match("^Increases healing done by up to (%d+) and damage done by up to (%d+) for all magical spells and effects%.?$")
+  if healing then return tonumber(healing), tonumber(damage) end
+  local shared = tonumber(text:match("^Increases damage and healing done by magical spells and effects by up to (%d+)%.?$"))
+  if shared then return shared, shared, shared end
+end
+
+local schoolSpells = {
+  Arcane="arcaneSpell", Fire="fireSpell", Frost="frostSpell",
+  Holy="holySpell", Nature="natureSpell", Shadow="shadowSpell",
+}
 
 local function ReadGearTooltip(item, data)
   if (issecretvalue and issecretvalue(data)) or type(data) ~= "table" then return end
@@ -297,8 +379,9 @@ local function ReadGearTooltip(item, data)
   local prefixes = {ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:", ITEM_SPELL_TRIGGER_ONUSE or "Use:"}
   for _, line in ipairs(lines) do
     local left, right = TooltipText(line.leftText), TooltipText(line.rightText)
-    if item.class == 2 and not item.dps then
-      item.dps = (left and DPSLine(left)) or (right and DPSLine(right))
+    if item.class == 2 then
+      if not item.dps then item.dps = (left and DPSLine(left)) or (right and DPSLine(right)) end
+      if not item.speed then item.speed = SpeedLine(right, english) or SpeedLine(left, english) end
     end
     if left then
       if procPrefix ~= "" and left:sub(1, #procPrefix) == procPrefix then
@@ -317,10 +400,30 @@ local function ReadGearTooltip(item, data)
           item.setBonuses[effect] = tonumber(count)
         end
       end
-      for _, format in ipairs(prefixes) do
+      for index, format in ipairs(prefixes) do
         local prefix = (format:match("^(.-)%%") or format):match("^%s*(.-)%s*$")
         if prefix ~= "" and left:sub(1, #prefix) == prefix then
-          item.effects = true
+          if english and index == 1 then
+            local text = left:sub(#prefix + 1):match("^%s*(.-)%s*$")
+            local healing, damage, shared = ReadSpellBonus(text)
+            if healing then
+              -- These values can appear in multiple tooltip payloads and in
+              -- the stat API. Use them to fill gaps without adding them twice.
+              local stats = item.stats
+              stats.heal = math.max(stats.heal or 0, healing)
+              stats.spell = math.max(stats.spell or 0, damage)
+              if shared then stats.power = math.max(stats.power or 0, shared) end
+            else
+              local school, amount = text:match("^Increases damage done by (%a+) spells and effects by up to (%d+)%.?$")
+              local stat = schoolSpells[school]
+              if stat then item.stats[stat] = math.max(item.stats[stat] or 0, tonumber(amount)) end
+            end
+          end
+          item.effects = item.effects or {}
+          -- Keep the original text so the tooltip can explain effects the
+          -- stat API does not model, such as attack power against Undead.
+          local conditional = english and left:lower():find(" against ", 1, true) ~= nil
+          item.effects[left] = index == 2 or conditional
           break
         end
       end
@@ -343,13 +446,14 @@ local function ReadGear(link, index, displayed, equipped)
   local item = {link=link, name=name, stats=stats, location=loc, class=PublicNumber(classID),
     subclass=PublicNumber(subclass), required=PublicNumber(req), set=setID}
   ReadGearTooltip(item, displayed)
-  if C_TooltipInfo and (not displayed or item.class == 2 and (not item.dps or not item.procs)
+  if C_TooltipInfo and (not displayed or item.class == 2 and (not item.dps or not item.speed or not item.procs)
     or item.set and not item.setBonuses) then
     if equipped and type(C_TooltipInfo.GetInventoryItem) == "function" then
       local success, data = pcall(C_TooltipInfo.GetInventoryItem, "player", index)
       if success then ReadGearTooltip(item, data) end
     end
-    if type(C_TooltipInfo.GetHyperlink) == "function" and (not equipped or not item.dps) then
+    if type(C_TooltipInfo.GetHyperlink) == "function"
+      and (not equipped or not item.dps or not item.speed or not item.procs or not item.effects or item.set and not item.setBonuses) then
       local success, data = pcall(C_TooltipInfo.GetHyperlink, link)
       if success then ReadGearTooltip(item, data) end
     end
@@ -359,6 +463,96 @@ local function ReadGear(link, index, displayed, equipped)
     if item.dps then stats[item.weaponStat] = item.dps end
   end
   return item
+end
+
+local function EnchantID(link)
+  return link and tonumber(link:match("item:%d+:(%d+)")) or 0
+end
+
+local function HasRandomSuffix(link)
+  local suffix = link and tonumber(link:match("item:%d+:[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:(%-?%d+)"))
+  return suffix and suffix ~= 0
+end
+
+local function ReadTridentContext(level)
+  if not (UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target")
+    and UnitIsPlayer and not UnitIsPlayer("target") and UnitCreatureType) then return end
+  local name, id = UnitCreatureType("target")
+  id = PublicNumber(id)
+  name = ns.IsReadableString(name) and name
+  if not id and not name then return end
+  local target = id == 1 or name == "Beast"
+  local undead = id == 6 or name == "Undead"
+  local targetLevel = PublicNumber(UnitLevel("target"))
+  if not targetLevel or targetLevel == 0 then return end
+  -- A skull NPC uses the standard boss advantage. The table is run on a
+  -- level-60 reference build at the same level difference as the live pair.
+  local modelLevel = targetLevel == -1 and 63 or 60 + targetLevel - level
+  local bonus = GetCombatRatingBonus and CR_HIT_MELEE and PublicNumber(GetCombatRatingBonus(CR_HIT_MELEE))
+  local modifier = GetHitModifier and PublicNumber(GetHitModifier())
+  if not bonus or not modifier or bonus + modifier < 0 then return end
+  return {hit=bonus + modifier, target=target and "beast" or undead and "undead" or "other",
+    targetName=target and "Beast" or undead and "Undead" or "Other NPC", modelLevel=modelLevel}
+end
+
+local function TridentReference(data, level, swap)
+  if not data or swap.slot ~= 16 or swap.same or swap.offhand or HasRandomSuffix(swap.candidate.link)
+    or HasRandomSuffix(swap.worn.link) then return end
+  local candidate, equipped = ns.ItemID(swap.candidate.link), ns.ItemID(swap.worn.link)
+  local forward = candidate == data.trident and equipped == data.scarlet
+  local reverse = candidate == data.scarlet and equipped == data.trident
+  if not (forward or reverse) then return end
+  local ok, context = pcall(ReadTridentContext, level)
+  if not ok or not context then return nil, true end
+  local rows = data.targets[context.target][context.modelLevel]
+  if not rows then return nil, true end
+  local scarletHit = math.max(0, context.hit - (reverse and data.tridentHit or 0))
+  local bands = data.hitBands
+  local last = #bands
+  if scarletHit > bands[last] then return nil, true end
+  local value, margin = rows[last][1], rows[last][2]
+  -- Interpolate between neighboring hit bands. Use the larger simulated
+  -- comparison margin when judging a result between two samples.
+  for i = 2, last do
+    if scarletHit <= bands[i] then
+      local earlier, later = rows[i - 1], rows[i]
+      local portion = (scarletHit - bands[i - 1]) / (bands[i] - bands[i - 1])
+      value = earlier[1] + (later[1] - earlier[1]) * portion
+      margin = math.max(earlier[2], later[2])
+      break
+    end
+  end
+  return {metric="dps", delta=forward and value or -value, close=math.abs(value) <= margin,
+    liveTarget=context.targetName, modelLevel=context.modelLevel,
+    hitBefore=context.hit, hitAfter=forward and (scarletHit + data.tridentHit) or scarletHit}
+end
+
+local function ReferenceGearSwap(profile, swap)
+  if not profile or swap.same or swap.offhand or HasRandomSuffix(swap.candidate.link)
+    or HasRandomSuffix(swap.worn.link) then return end
+  local candidate, equipped = ns.ItemID(swap.candidate.link), ns.ItemID(swap.worn.link)
+  if not candidate or not equipped or candidate == equipped then return end
+  for _, group in ipairs(profile.groups) do
+    local nextItem, currentItem = group.items[candidate], group.items[equipped]
+    if group.slot == swap.slot and nextItem and currentItem then
+      local set = swap.sets[1]
+      local compatible
+      if group.setID == 0 then
+        compatible = not set
+      elseif #swap.sets == 1 and set.id == group.setID and set.before then
+        local otherPieces = set.before - (swap.worn.set == group.setID and 1 or 0)
+        compatible = otherPieces == group.otherPieces
+      end
+      if compatible then
+        local delta = nextItem[1] - currentItem[1]
+        local margin = 2 * math.sqrt(nextItem[2]^2 + currentItem[2]^2)
+        return {metric=profile.metric, delta=delta, close=math.abs(delta) <= margin,
+          secondary=nextItem[3] and nextItem[3] - currentItem[3], label=profile.label,
+          candidateEffect=nextItem.effect, equippedEffect=currentItem.effect, partner=group.partner,
+          setName=set and (set.name or group.setName), setBefore=set and set.before, setAfter=set and set.after}
+      end
+    end
+  end
 end
 
 local function RemovesOffhand(item)
@@ -376,6 +570,44 @@ local function StatDelta(candidate, worn, offhand)
     if piece.weaponStat and not piece.dps then changes[piece.weaponStat] = nil end
   end
   return changes
+end
+
+-- Raw swing time has no universal value. Apply it only when the imported
+-- scale gives that weapon/hand an explicit speed weight.
+local function SpeedChange(swap, custom, contributions)
+  if not custom or not custom.weights then return 0, false end
+  local delta, missing = 0, false
+  local function Add(piece, direction)
+    if not piece or not piece.weaponStat then return end
+    local hand = piece.weaponStat
+    local fields = {"speed"}
+    if hand == "rangedDps" then
+      fields[#fields + 1] = "rangedSpeed"
+    else
+      fields[#fields + 1] = "meleeSpeed"
+      fields[#fields + 1] = hand == "offDps" and "offSpeed" or "mainSpeed"
+      fields[#fields + 1] = RemovesOffhand(piece) and "twoHandSpeed" or "oneHandSpeed"
+    end
+    for _, field in ipairs(fields) do
+      local weight = custom.weights[field]
+      if weight and weight ~= 0 then
+        if piece.speed then
+          local value = direction * (piece.speed - (custom.speedBaseline or 0))
+          local contribution = contributions[field] or {value=0, points=0}
+          contribution.value = contribution.value + value
+          contribution.points = contribution.points + value * weight
+          contributions[field] = contribution
+          delta = delta + value * weight
+        else
+          missing = true
+        end
+      end
+    end
+  end
+  Add(swap.candidate, 1)
+  Add(swap.worn, -1)
+  Add(swap.offhand, -1)
+  return delta, missing
 end
 
 local function ScoreChange(changes, standard, custom, hitLimitDelta)
@@ -500,7 +732,7 @@ function ns.GearSpecComparisons(link, displayed)
     end
     alternatives[#alternatives + 1] = {slot=index, candidate=candidate, worn=worn, same=same,
       changes=StatDelta(candidate, worn, offhand),
-      effectReview=loc == "INVTYPE_TRINKET" or item.effects or worn.effects or offhand and offhand.effects,
+      effectReview=loc == "INVTYPE_TRINKET" or item.effects ~= nil or worn.effects ~= nil or offhand and offhand.effects ~= nil,
       sets=sets, setReview=#sets > 0,
       offhand=offhand}
   end
@@ -523,7 +755,11 @@ function ns.GearSpecComparisons(link, displayed)
     return totalHit
   end
   local rows = {}
+  local active = ns.GearActiveSpec()
+  local catalog = ns.WoWSimsGear
   for _, spec in ipairs(specs) do
+    local canPreview = class == "PALADIN" and spec == "Retribution" and level < 60
+    local profile = catalog and (level == 60 or canPreview) and catalog.profiles[class .. ":" .. spec]
     local standard = specWeights[class][spec]
     local custom = ns.GearComparisonProfile(spec)
     local best
@@ -540,6 +776,8 @@ function ns.GearSpecComparisons(link, displayed)
       end
       local retWeapon = class == "PALADIN" and spec == "Retribution" and swap.candidate.weaponStat == "mainDps"
       local delta, contributions = ScoreChange(swap.changes, standard, custom, hitDelta)
+      local speedDelta, speedUnknown = SpeedChange(swap, custom, contributions)
+      delta = delta + speedDelta
       local weaponDPSUnknown, weaponWeightMissing = false, false
       for _, piece in pairs({swap.candidate, swap.worn, swap.offhand}) do
         local stat = piece.weaponStat
@@ -552,21 +790,40 @@ function ns.GearSpecComparisons(link, displayed)
           end
         end
       end
+      local liveReference, missingContext
+      if retWeapon and catalog then
+        liveReference, missingContext = TridentReference(catalog.retTrident, level, swap)
+      end
       local row = {spec=spec, delta=delta, slot=swap.slot, empty=swap.worn.empty, equipped=swap.same,
         changes=swap.changes, source=custom and custom.name, weapon=item.class == 2,
         effectReview=swap.effectReview, setReview=swap.setReview, sets=swap.sets,
         weaponDPSUnknown=weaponDPSUnknown, weaponWeightMissing=weaponWeightMissing,
         candidateDPS=item.dps, equippedDPS=swap.worn.dps,
+        candidateSpeed=item.speed, equippedSpeed=swap.worn.speed,
+        removedOffhandSpeed=swap.offhand and swap.offhand.speed, speedUnknown=speedUnknown,
+        differentEnchant=EnchantID(item.link) ~= EnchantID(swap.worn.link)
+          or swap.offhand and EnchantID(swap.offhand.link) ~= 0,
         candidateProcs=item.procs, equippedProcs=swap.worn.procs, offhandProcs=swap.offhand and swap.offhand.procs,
+        candidateEffects=item.effects, equippedEffects=swap.worn.effects, offhandEffects=swap.offhand and swap.offhand.effects,
         retWeapon=retWeapon, contributions=contributions,
-        candidateName=item.name, equippedName=swap.worn.name,
+        healingBefore=(swap.worn.stats.heal or 0) + (swap.offhand and swap.offhand.stats.heal or 0),
+        healingAfter=item.stats.heal or 0,
+        spellBefore=(swap.worn.stats.spell or 0) + (swap.offhand and swap.offhand.stats.spell or 0),
+        spellAfter=item.stats.spell or 0,
+        candidateName=item.name, equippedName=swap.worn.name, active=active == spec,
+        reference=liveReference or ReferenceGearSwap(profile, swap), referencePreview=canPreview,
+        missingReferenceContext=missingContext,
         opensOffhand=swap.candidate.weaponStat == "mainDps" and not RemovesOffhand(item) and RemovesOffhand(swap.worn),
         hitDelta=hitDelta, hitUnknown=hitUnknown, offhand=swap.offhand ~= nil,
-        review=weaponDPSUnknown or weaponWeightMissing or hitUnknown}
+        review=weaponDPSUnknown or weaponWeightMissing or hitUnknown or speedUnknown}
       if swap.same then best = row; break end
-      if not best or delta > best.delta then best = row end
+      if best and row.reference and best.reference and row.reference.metric == "dps" then
+        if row.reference.delta > best.reference.delta then best = row end
+      elseif not best or best.review and not row.review or best.review == row.review and delta > best.delta then
+        best = row
+      end
     end
-    rows[#rows + 1] = best
+    if active == spec then table.insert(rows, 1, best) else rows[#rows + 1] = best end
   end
   return rows
 end

@@ -1182,10 +1182,12 @@ local function AppendGearSpecTooltip(tt, link, data)
     return
   end
   tt:AddLine("EPU base stat comparison", .95, .76, .31)
-  local effects, missingDPS, missingWeight, missingHit, losesOffhand, opensOffhand
+  local effects, missingDPS, missingWeight, missingHit, missingSpeed, showsSpeed, losesOffhand, opensOffhand
+  local differentEnchant, hasReference
   local showDetail = IsShiftKeyDown and IsShiftKeyDown()
-  local shownBreakdowns = {}
+  local shownBreakdowns, shownSpellBonuses = {}, {}
   local procLines, seenProcs, setLines, seenSets = {}, {}, {}, {}
+  local shownEffects, hasEffectText, moreEffects = {}, false, false
   local slotNames = {[11]="Ring 1", [12]="Ring 2", [13]="Trinket 1", [14]="Trinket 2", [17]="Off hand"}
   local function AddProcs(label, list)
     for _, proc in ipairs(list or {}) do
@@ -1193,6 +1195,16 @@ local function AppendGearSpecTooltip(tt, link, data)
       if not seenProcs[line] then
         seenProcs[line] = true
         procLines[#procLines + 1] = line
+      end
+    end
+  end
+  local function AddEffects(label, list)
+    for effect, important in pairs(list or {}) do
+      hasEffectText = true
+      if important or showDetail then
+        shownEffects[label .. effect] = true
+      else
+        moreEffects = true
       end
     end
   end
@@ -1233,8 +1245,20 @@ local function AppendGearSpecTooltip(tt, link, data)
     {"haste", "Haste rating"}, {"expertise", "Expertise rating"}, {"mp5", "MP5"},
     {"dodge", "Dodge rating"}, {"parry", "Parry rating"}, {"block", "Block rating"},
     {"blockValue", "Block value"}, {"feral", "Feral AP"}, {"armorPen", "Armor penetration"},
-    {"spellPen", "Spell penetration"},
+    {"spellPen", "Spell penetration"}, {"hp5", "HP5"}, {"health", "Health"}, {"mana", "Mana"},
+    {"fireResist", "Fire resistance"}, {"natureResist", "Nature resistance"}, {"frostResist", "Frost resistance"},
+    {"shadowResist", "Shadow resistance"}, {"arcaneResist", "Arcane resistance"},
+    {"fireSpell", "Fire spell damage"}, {"natureSpell", "Nature spell damage"}, {"frostSpell", "Frost spell damage"},
+    {"shadowSpell", "Shadow spell damage"}, {"arcaneSpell", "Arcane spell damage"}, {"holySpell", "Holy spell damage"},
+    {"speed", "s swing time"}, {"mainSpeed", "s main-hand swing time"}, {"offSpeed", "s off-hand swing time"},
+    {"rangedSpeed", "s ranged swing time"}, {"meleeSpeed", "s melee swing time"},
+    {"oneHandSpeed", "s one-hand swing time"}, {"twoHandSpeed", "s two-hand swing time"},
   }
+  local function BonusDelta(label, before, after)
+    local change = after - before
+    local difference = change == 0 and "unchanged" or string.format("%+g", change)
+    return string.format("%s %g → %g (%s)", label, before, after, difference)
+  end
   for _, row in ipairs(rows) do
     local delta = row.delta
     local verdict, r, g, b = "Even on base stats", .75, .78, .84
@@ -1254,8 +1278,59 @@ local function AppendGearSpecTooltip(tt, link, data)
       if row.empty then verdict = verdict .. " · empty slot" end
     end
     local label = row.spec .. (row.source and " (imported)" or row.retWeapon and " (melee)" or "")
+    if row.active then label = label .. " · Active" end
     tt:AddDoubleLine(label, verdict, .9, .9, .9, r, g, b)
+    local reference = row.reference
+    if reference then
+      hasReference = true
+      local heading = row.referencePreview and "WoWSims level 60 preview" or "WoWSims reference"
+      if reference.liveTarget then
+        heading = "WoWSims vs " .. reference.liveTarget
+        tt:AddLine(string.format("Your melee hit %.1f%% → %.1f%% · level %d target model",
+          reference.hitBefore, reference.hitAfter, reference.modelLevel), .70, .85, 1, true)
+      elseif reference.label then
+        heading = heading .. " (" .. reference.label .. ")"
+      end
+      if reference.metric == "tps" then
+        tt:AddLine(string.format("%s: %+.1f threat/s · %+.1f damage taken/s",
+          heading, reference.delta, reference.secondary), .70, .85, 1, true)
+      else
+        local unit = reference.metric == "hps" and "HPS" or "DPS"
+        local winner = reference.delta > 0 and row.candidateName or row.equippedName
+        if reference.close then
+          tt:AddLine(string.format("%s: too close to call (%+.1f %s)", heading, reference.delta, unit), .70, .85, 1, true)
+        else
+          tt:AddLine(string.format("%s favors %s (%+.1f %s on swap)",
+            heading, winner, reference.delta, unit), .70, .85, 1, true)
+        end
+        if reference.metric == "hps" then
+          tt:AddLine(string.format("10-player raid healing · %+.1f s out of mana on swap", reference.secondary), .70, .85, 1, true)
+        end
+      end
+      if reference.candidateEffect then
+        tt:AddLine("Simulated candidate proc: " .. reference.candidateEffect, .70, .85, 1, true)
+      end
+      if reference.equippedEffect then
+        tt:AddLine("Simulated equipped proc: " .. reference.equippedEffect, .70, .85, 1, true)
+      end
+      if showDetail and reference.partner then
+        tt:AddLine("Other reference trinket: " .. reference.partner, .65, .7, .78, true)
+      end
+      if reference.setBefore then
+        tt:AddLine(string.format("Modeled %s: %d → %d pieces",
+          reference.setName or "set", reference.setBefore, reference.setAfter), .70, .85, 1, true)
+      end
+    end
+    if row.missingReferenceContext then
+      tt:AddLine("Hit-adjusted estimate needs readable melee hit and a supported enemy target.", .65, .7, .78, true)
+    end
     if not row.equipped then
+      local showSpellBonuses = row.healingBefore ~= 0 or row.healingAfter ~= 0 or row.spellBefore ~= 0 or row.spellAfter ~= 0
+      if showSpellBonuses and not shownSpellBonuses[row.slot] then
+        shownSpellBonuses[row.slot] = true
+        tt:AddLine(BonusDelta("Healing bonus", row.healingBefore, row.healingAfter), .9, .9, .9)
+        tt:AddLine(BonusDelta("Spell damage", row.spellBefore, row.spellAfter), .9, .9, .9)
+      end
       if not row.review and math.abs(delta) >= .05 then
         local direction = delta > 0 and 1 or -1
         local reasons = {}
@@ -1263,7 +1338,8 @@ local function AppendGearSpecTooltip(tt, link, data)
           local part = row.contributions[column[1]]
           if part and direction * part.points > 0 then
             local label = column[2]
-            if (column[1] == "spell" or column[1] == "heal") and part.value == row.changes.power then
+            if (column[1] == "spell" or column[1] == "heal") and part.value == row.changes.power
+              and row.changes.spell == row.changes.heal then
               label = "Spell power"
             end
             reasons[#reasons + 1] = {points=direction * part.points, value=direction * part.value, label=label}
@@ -1281,14 +1357,32 @@ local function AppendGearSpecTooltip(tt, link, data)
         end
       end
       AddProcs("Candidate proc: ", row.candidateProcs)
-      AddProcs("Equipped proc" .. (slotNames[row.slot] and " (" .. slotNames[row.slot] .. ")" or "") .. ": ", row.equippedProcs)
+      local equippedSlot = slotNames[row.slot] and " (" .. slotNames[row.slot] .. ")" or ""
+      AddProcs("Equipped proc" .. equippedSlot .. ": ", row.equippedProcs)
       AddProcs("Removed off-hand proc: ", row.offhandProcs)
+      AddEffects("Candidate · ", row.candidateEffects)
+      AddEffects("Equipped" .. equippedSlot .. " · ", row.equippedEffects)
+      AddEffects("Removed off hand · ", row.offhandEffects)
       AddSetLines(row.sets, row.slot)
+      if showDetail and not row.review then
+        local factors = {}
+        for _, column in ipairs(statLabels) do
+          local part = row.contributions[column[1]]
+          if part and math.abs(part.points) >= .05 then
+            factors[#factors + 1] = string.format("%s %+.1f", column[2], part.points)
+          end
+        end
+        if #factors > 0 then
+          tt:AddLine(string.format("%s score %+.1f pts (%s)", row.spec, row.delta, table.concat(factors, " · ")), .68, .74, .84, true)
+        end
+      end
       effects = effects or row.effectReview
+      differentEnchant = differentEnchant or row.differentEnchant
       missingDPS = missingDPS or row.weaponDPSUnknown
       missingWeight = missingWeight or row.weaponWeightMissing
       opensOffhand = opensOffhand or row.opensOffhand
       missingHit = missingHit or row.hitUnknown
+      missingSpeed = missingSpeed or row.speedUnknown
       losesOffhand = losesOffhand or row.offhand
       if not shownBreakdowns[row.slot] then
         shownBreakdowns[row.slot] = true
@@ -1298,10 +1392,25 @@ local function AppendGearSpecTooltip(tt, link, data)
           tt:AddLine(string.format("Weapon DPS %.1f → %.1f (%+.1f)", row.equippedDPS,
             row.candidateDPS, row.candidateDPS - row.equippedDPS), .9, .9, .9)
         end
+        if row.candidateSpeed and row.equippedSpeed then
+          showsSpeed = true
+          tt:AddLine(string.format("Weapon speed %.2f → %.2f s", row.equippedSpeed, row.candidateSpeed), .9, .9, .9)
+          if showDetail and showWeaponPair then
+            tt:AddLine(string.format("Avg. base damage per swing ≈ %.1f → %.1f",
+              row.equippedDPS * row.equippedSpeed, row.candidateDPS * row.candidateSpeed), .68, .74, .84)
+          end
+        elseif row.candidateSpeed or row.equippedSpeed then
+          showsSpeed = true
+          local label = row.candidateSpeed and "Candidate weapon speed" or "Equipped weapon speed"
+          tt:AddLine(string.format("%s %.2f s", label, row.candidateSpeed or row.equippedSpeed), .9, .9, .9)
+        end
+        if row.removedOffhandSpeed then
+          tt:AddLine(string.format("Removed off-hand weapon speed %.2f s", row.removedOffhandSpeed), .68, .74, .84)
+        end
         for i, column in ipairs(statLabels) do
           local stat = column[1]
           local change = row.changes[stat]
-          local powerAlias = (stat == "spell" or stat == "heal") and change == row.changes.power
+          local powerAlias = stat == "spell" or stat == "heal" or stat == "power"
           local shownAbove = showWeaponPair and stat ~= "offDps" and i <= 3
           if change and not powerAlias and not shownAbove and math.abs(change) >= .05 and (showDetail or row.weapon and i <= 10) then
             detail[#detail + 1] = string.format("%+.1f %s", change, column[2])
@@ -1321,11 +1430,30 @@ local function AppendGearSpecTooltip(tt, link, data)
     for _, line in ipairs(setLines) do tt:AddLine(line, 1, .8, .45, true) end
   end
   for _, line in ipairs(procLines) do tt:AddLine(line, 1, .8, .45, true) end
-  if effects then tt:AddLine("Check additional Equip and Use effects for this swap.", 1, .8, .45, true) end
+  local effectLines = {}
+  for line in pairs(shownEffects) do effectLines[#effectLines + 1] = line end
+  if #effectLines > 0 then
+    tt:AddLine("Equip and Use effects", .95, .76, .31)
+    table.sort(effectLines)
+    for _, line in ipairs(effectLines) do tt:AddLine(line, 1, .8, .45, true) end
+  elseif effects and not hasEffectText and #procLines == 0 then
+    tt:AddLine("Equip and Use effect details unavailable.", 1, .8, .45, true)
+  end
   if missingDPS then tt:AddLine("Weapon DPS comparison unavailable.", 1, .8, .45, true)
   elseif missingWeight then tt:AddLine("Some specs have no weapon DPS weight for this slot.", .68, .74, .84, true) end
+  if differentEnchant then tt:AddLine("Enchants differ on this swap. Compare their effects separately.", 1, .8, .45, true) end
   if missingHit then tt:AddLine("Equipped hit rating is unavailable.", 1, .8, .45, true) end
-  tt:AddLine("Base gear estimates. Hold Shift on hover for stat changes.", .65, .7, .78, true)
+  if missingSpeed then
+    tt:AddLine("Weapon speed required by an imported scale is unavailable.", 1, .8, .45, true)
+  elseif showsSpeed then
+    tt:AddLine("Weapon speed affects the score when your imported scale weights it.", .65, .7, .78, true)
+  end
+  if hasReference then
+    tt:AddLine("Level 60 reference build. Compared slots use no enchants.", .65, .7, .78, true)
+    tt:AddLine("Source: wowsims.com/forever · " .. ns.WoWSimsGear.version, .65, .7, .78, true)
+  end
+  local hint = moreEffects and "stat changes and Equip effects." or "stat changes."
+  tt:AddLine("Base gear estimates. Hold Shift on hover for " .. hint, .65, .7, .78, true)
   tt:Show()
 end
 
