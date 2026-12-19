@@ -1,6 +1,7 @@
 name: Tests
 on:
   push:
+    branches-ignore: [build/publish-0.47.6]
   pull_request:
 jobs:
   updater:
