@@ -1,3 +1,7 @@
+## 0.47.6
+
+- Recover missing guild level milestones from recent officer roster observations, with duplicate suppression before they reach the guild feed or Discord.
+
 ## 0.47.5
 
 - Use melee hit and hostile target type and level in the Retribution comparison of Beastslayer’s Trident and Scarlet Bonebreaker.
