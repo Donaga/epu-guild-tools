@@ -225,6 +225,39 @@ check("bot sees the new announcement", len(ch3["news"]) == 1 and ch3["news"][0][
 nid3 = ch3["news"][0][0]
 st.data.setdefault("news_posted", {})[nid3] = {"message_id": 5, "u": ch3["news"][0][1]["u"]}
 check("posted milestones and announcements aren't repeated", core.diff(gd3, st)["new_feed"] == [] and core.diff(gd3, st)["news"] == [])
+# A roster-confirmed crossing repairs a missing addon event on the officer's PC.
+A.ex("""
+local ns=__ns
+local now=ns.Now()
+local g=ns.GuildStore()
+g.lvlLog["Tyler Baker"]={now-3600,49,now-60,50}
+ns.TrackRoster({["Tyler Baker"]={level=50}})
+ns.TrackRoster({["Tyler Baker"]={level=50}})
+""")
+tick(3)
+A.ex(f'__dumpSV("{WOW}/WTF/Account/ACCT/SavedVariables/EPUGuild.lua")')
+recovered_guild = core.load_guild_data(paths[0], "E Pluribus Unum")
+recovered = core.diff(recovered_guild, st)["new_feed"]
+check("roster history restores a missing level-50 milestone for Discord",
+      len(recovered) == 1 and recovered[0]["who"] == "Tyler Baker" and recovered[0]["text"] == "reached level 50")
+check("roster milestone keeps its observed time and syncs to the member",
+      A.ev('__ns.G().feed["level:Tyler Baker:50"].t < __ns.Now()')
+      and B.ev('__ns.G().feed["level:Tyler Baker:50"].text') == "reached level 50")
+B.ex('__fire("PLAYER_LEVEL_UP", 50)')
+A.ex("""
+local ns=__ns
+ns.MergeGuild("Tyler Baker", {feed={legacy50={who="Tyler Baker",kind="level",text="reached level 50",t=ns.Now()}}}, false)
+ns.G().lvlLog["Newbie Stone"]=nil
+ns.TrackRoster({["Newbie Stone"]={level=50}})
+local now=ns.Now()
+ns.G().lvlLog["Chris Stone"]={now-4*86400,49,now-3*86400,50}
+ns.TrackRoster({["Chris Stone"]={level=50}})
+""")
+tick(3)
+A.ex(f'__dumpSV("{WOW}/WTF/Account/ACCT/SavedVariables/EPUGuild.lua")')
+check("duplicate, first-seen and expired milestones do not announce",
+      A.ev('__ns.G().feed.legacy50') is None
+      and core.diff(core.load_guild_data(paths[0], "E Pluribus Unum"), st)["new_feed"] == [])
 A.ex('__ns.RemoveNews("%s")' % nid3); tick(2)
 A.ex(f'__dumpSV("{WOW}/WTF/Account/ACCT/SavedVariables/EPUGuild.lua")')
 gd4 = core.load_guild_data(paths[0], "E Pluribus Unum")

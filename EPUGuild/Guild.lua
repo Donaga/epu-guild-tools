@@ -101,13 +101,13 @@ end
 ---------------------------------------------------------------------------
 -- Milestones feed
 ---------------------------------------------------------------------------
-function ns.AddFeed(kind, text, who, id)
+function ns.AddFeed(kind, text, who, id, observedAt)
   local g = ns.GuildStore()
   if not g or not text then return end
   who = who or ns.me
   id = id or NewID("F")
   if g.feed[id] then return end
-  local e = { t = ns.Now(), who = who, kind = kind, text = text:sub(1, 120) }
+  local e = { t = observedAt or ns.Now(), who = who, kind = kind, text = text:sub(1, 120) }
   g.feed[id] = e
   ns.Send("D", { feed = { [id] = e } })
   ns.Changed()
@@ -130,16 +130,54 @@ function ns.FeedEntries(days)
   return list
 end
 
-local function LevelMilestone(level)
-  level = tonumber(level)
-  if not level then return false end
-  local max = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
-  return level % 10 == 0 or level == max
+local function LevelFeedID(who, level)
+  return "level:" .. who .. ":" .. level
+end
+
+local function EntryLevelID(e)
+  if type(e) ~= "table" or e.kind ~= "level" or type(e.who) ~= "string" or type(e.text) ~= "string" then return end
+  local level = tonumber(e.text:match("^reached level (%d+)$"))
+  if level then return LevelFeedID(e.who, level) end
+end
+
+local function KnownLevelMilestones(g)
+  local known = {}
+  for id, entry in pairs(g.feed) do
+    local key = EntryLevelID(entry)
+    if key and ns.Real(g, "feed", id, entry) then known[key] = true end
+  end
+  return known
+end
+
+local function RecordLevelMilestone(who, level, at, known)
+  local id = LevelFeedID(who, level)
+  if known[id] then return end
+  known[id] = true
+  ns.AddFeed("level", "reached level " .. level, who, id, at)
+end
+
+local function MaxMilestoneLevel()
+  return (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
 end
 
 ns.On("PLAYER_LEVEL_UP", function(level)
-  if LevelMilestone(level) then ns.AddFeed("level", "reached level " .. level) end
+  level = tonumber(level)
+  if not level or (level % 10 ~= 0 and level ~= MaxMilestoneLevel()) then return end
+  local g = ns.GuildStore()
+  if g and ns.me then RecordLevelMilestone(ns.me, level, nil, KnownLevelMilestones(g)) end
 end)
+
+local function RecordRosterMilestones(name, log, now, known, max)
+  local count = #log
+  if count < 4 then return end
+  local before, at, after = log[count - 2], log[count - 1], log[count]
+  if type(before) ~= "number" or type(after) ~= "number" or type(at) ~= "number"
+    or before < 1 or after <= before or after > max or at > now or now - at >= 2 * DAY then return end
+  for level = (math.floor(before / 10) + 1) * 10, after, 10 do
+    RecordLevelMilestone(name, level, at, known)
+  end
+  if after == max and max % 10 ~= 0 then RecordLevelMilestone(name, max, at, known) end
+end
 
 -- Called by ScanProfessions with the old and new skill tables.
 local PROF_STEPS = { 75, 150, 225, 300 }
@@ -330,6 +368,9 @@ function ns.TrackRoster(entries)
   local now = ns.Now()
   local seeding = not g.joinedSeeded
   local newJoins = {}
+  local trusted = ns.IsTrusted(ns.me)
+  local knownLevels = trusted and KnownLevelMilestones(g)
+  local maxLevel = trusted and MaxMilestoneLevel()
   for name, r in pairs(entries) do
     -- level history (local)
     local log = g.lvlLog[name]
@@ -344,13 +385,16 @@ function ns.TrackRoster(entries)
         table.remove(log, 1); table.remove(log, 1)
       end
     end
+    if knownLevels and log and r.level == log[#log] then
+      RecordRosterMilestones(name, log, now, knownLevels, maxLevel)
+    end
     -- join date (officers record and share it)
-    if not g.joined[name] and ns.IsTrusted(ns.me) then
+    if not g.joined[name] and trusted then
       g.joined[name] = { t = now, r = now, seed = seeding or nil }
       newJoins[name] = g.joined[name]
     end
   end
-  if ns.IsTrusted(ns.me) then
+  if trusted then
     if seeding then g.joinedSeeded = now end
     if next(newJoins) then
       ns.Send("D", { joined = newJoins })
@@ -447,9 +491,13 @@ function ns.MergeGuild(sender, b, trusted, catchingUp)
   end
 
   if type(b.feed) == "table" then
+    local knownLevels
     for id, e in pairs(b.feed) do
+      local levelID = EntryLevelID(e)
+      if levelID and not knownLevels then knownLevels = KnownLevelMilestones(g) end
       if type(e) == "table" and type(e.t) == "number" and type(e.text) == "string" and not ns.Real(g, "feed", id, g.feed[id])
-        and (trusted or e.who == sender) then
+        and (trusted or e.who == sender) and (not levelID or not knownLevels[levelID]) then
+        if levelID then knownLevels[levelID] = true end
         ns.Confirm(g, "feed", id)
         g.feed[id] = { t = e.t, who = e.who, kind = e.kind, text = e.text:sub(1, 120) }
         changed = true
