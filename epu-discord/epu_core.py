@@ -14,6 +14,7 @@ import glob
 import hashlib
 import io
 import json
+import logging
 import math
 import os
 import re
@@ -1144,24 +1145,46 @@ class State:
     def __init__(self, path: str):
         self.path = path
         self.data = {"links_version": 2, "link_requests": {}, "link_audit": [], "links": {}, "posted": {}, "donations_seen": [], "inbox": [], "primed": False}
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                loaded = json.load(f)
-                if loaded.get("links_version", 0) < 2:
-                    loaded["legacy_links"] = loaded.pop("links", {})
-                    loaded["links"] = {}
-                    loaded["links_version"] = 2
-                self.data.update(loaded)
+        self._loaded_backup = False
+        try:
+            loaded = self._read(path)
+        except (FileNotFoundError, ValueError) as primary_error:
+            try:
+                loaded = self._read(path + ".bak")
+            except FileNotFoundError:
+                if isinstance(primary_error, FileNotFoundError):
+                    return
+                raise ValueError(f"Bot state {path} is invalid and no backup exists") from primary_error
+            except ValueError as backup_error:
+                raise ValueError(f"Bot state {path} and its backup are unusable") from backup_error
+            self._loaded_backup = True
+            logging.getLogger(__name__).warning("Loaded bot state from the backup of %s", path)
+        if loaded.get("links_version", 0) < 2:
+            loaded["legacy_links"] = loaded.pop("links", {})
+            loaded["links"] = {}
+            loaded["links_version"] = 2
+        self.data.update(loaded)
+
+    @staticmethod
+    def _read(path: str) -> dict:
+        with open(path, encoding="utf-8-sig") as f:
+            loaded = json.load(f)
+        if not isinstance(loaded, dict):
+            raise ValueError("Bot state must be a JSON object")
+        return loaded
 
     def save(self):
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.data, f, indent=2)
-        if os.path.exists(self.path):
+        # During recovery the backup is the last readable copy. Keep it
+        # until the restored state has replaced the unreadable primary.
+        if not self._loaded_backup and os.path.exists(self.path):
             backup = self.path + ".bak.tmp"
             shutil.copy2(self.path, backup)
             safe_replace(backup, self.path + ".bak")
         safe_replace(tmp, self.path)
+        self._loaded_backup = False
 
     # Discord user -> WoW characters (first one is their main)
     def characters_for(self, discord_id: int) -> list[str]:
