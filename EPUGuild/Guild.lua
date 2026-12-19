@@ -111,7 +111,7 @@ function ns.AddFeed(kind, text, who, id, observedAt)
   g.feed[id] = e
   ns.Send("D", { feed = { [id] = e } })
   ns.Changed()
-  if who == ns.me and ns.db and ns.db.settings.milestoneChat and IsInGuild() then
+  if not observedAt and who == ns.me and ns.db and ns.db.settings.milestoneChat and IsInGuild() then
     ns.SendGuildChat("[EPU] " .. who .. " " .. e.text .. "!")
   end
 end
@@ -153,7 +153,7 @@ local function RecordLevelMilestone(who, level, at, known)
   local id = LevelFeedID(who, level)
   if known[id] then return end
   known[id] = true
-  ns.AddFeed("level", "reached level " .. level, who, id, at)
+  ns.AddFeed("level", "reached level " .. level, who, at and id or nil, at)
 end
 
 local function MaxMilestoneLevel()

@@ -242,7 +242,7 @@ check("roster history restores a missing level-50 milestone for Discord",
       len(recovered) == 1 and recovered[0]["who"] == "Tyler Baker" and recovered[0]["text"] == "reached level 50")
 check("roster milestone keeps its observed time and syncs to the member",
       A.ev('__ns.G().feed["level:Tyler Baker:50"].t < __ns.Now()')
-      and B.ev('__ns.G().feed["level:Tyler Baker:50"].text') == "reached level 50")
+      and tick_until(lambda: B.ev('(__ns.G().feed["level:Tyler Baker:50"] or {}).text') == "reached level 50"))
 B.ex('__fire("PLAYER_LEVEL_UP", 50)')
 A.ex("""
 local ns=__ns
