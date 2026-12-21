@@ -1,0 +1,24 @@
+name: Forever guide source audit
+on:
+  push:
+    branches: [build/guide-audit-2026-12-21]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c2dc5f806a0e2322bbc1024932ac72281953db24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check curated guide reachability
+        run: |
+          set +e
+          python tools/check_guide_sources.py --output "$RUNNER_TEMP/sources.json"
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/sources.json"
+          exit "$status"
