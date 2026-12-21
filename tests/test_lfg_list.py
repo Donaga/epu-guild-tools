@@ -44,7 +44,7 @@ C_LFGList = {
   GetActivityInfoTable = function(id) return ({ [7] = { fullName = 'The Deadmines' }, [8] = { fullName = 'Wailing Caverns' } })[id] end,
 }
 __whispered, __invited = nil, nil
-function ChatFrame_SendTell(n) __whispered = n end
+function ChatFrame_SendTell() error("Blizzard chat must not take focus from this click") end
 C_PartyInfo = { InviteUnit = function(n) __invited = n end }
 function IsInGroup() return false end
 function __names(rows) local t = {} for _, r in ipairs(rows) do t[#t + 1] = r.name end return table.concat(t, ',') end
@@ -127,10 +127,20 @@ A.ex("EPUGuildLFGList.whoButton:Click(); EPUGuildLFGList.whoButton:Click()")
 check('and round to everyone', A.ev("__ns.db.lfgList.who") is None)
 
 A.ex("""function __line(n) for _, b in ipairs(EPUGuildLFGList.rowPool.used) do if b.row and b.row.name == n then return b end end end""")
-A.ex("__ns.PlayerMenu=function(_,name) __menuName=name end; __line('Ana Moss'):GetScript('OnClick')(__line('Ana Moss'), 'LeftButton')")
-check('clicking a line whispers them', A.ev("__whispered") == 'Ana Moss')
+A.ex("__ns.PlayerMenu=function(anchor,name) __menuName=name; __menuAnchor=anchor end; __line('Ana Moss'):GetScript('OnClick')(__line('Ana Moss'), 'LeftButton')")
+check('clicking a row opens a draft for the exact player', A.ev("EPUGuildMessenger:IsShown() and EPUGuildMessenger:Key()") == 'w:Ana Moss')
+A.ex("EPUGuildMessenger.box:SetText('Unsent draft'); __line('Dan Ox'):GetScript('OnClick')(__line('Dan Ox'), 'LeftButton')")
+check('a different player cannot inherit an unsent draft', A.ev("EPUGuildMessenger:Key()") == 'w:Ana Moss' and A.ev("EPUGuildMessenger.box:GetText()") == 'Unsent draft')
+A.ex("EPUGuildMessenger.box:SetText(''); __line('Dan Ox'):GetScript('OnClick')(__line('Dan Ox'), 'LeftButton')")
+check('an empty draft can switch to a different player', A.ev("EPUGuildMessenger:Key()") == 'w:Dan Ox')
 A.ex("__line('Ana Moss'):GetScript('OnClick')(__line('Ana Moss'), 'RightButton')")
 check('right-clicking a solo player opens the shared menu without inviting', A.ev("__invited") is None and A.ev("__menuName")=='Ana Moss')
+check('the menu anchors at the pointer instead of taking the full row width', A.ev("__menuAnchor") is None)
+A.ex("""local row=__line('Ana Moss')
+row:GetScript('OnEnter')(row)
+row:GetScript('OnClick')(row,'RightButton')""")
+check('opening the menu dismisses the player hover tooltip',
+      A.ev('EPUGuildLFGTooltip and not EPUGuildLFGTooltip:IsShown()'))
 A.ex("__invited=nil; __line('Dan Ox'):GetScript('OnClick')(__line('Dan Ox'), 'RightButton')")
 check('group members open the same menu', A.ev("__invited") is None and A.ev("__menuName")=='Dan Ox')
 check('the zone column says when it came from the roster', '(roster)' in A.ev("__line('Tyler Baker').cells[5]:GetText()"))

@@ -277,7 +277,6 @@ local function CanInvite()
   return true
 end
 
-local function Whisper(name) if ChatFrame_SendTell then ChatFrame_SendTell(name) end end
 local function Invite(name)
   local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
   if invite then invite(name) end
@@ -313,6 +312,19 @@ local function UpdateBlizzButton()
   if b then b:SetShown(not (win and win:IsShown())) end
 end
 
+local rowTooltip
+local function PlayerTooltip()
+  if not rowTooltip then
+    rowTooltip = CreateFrame("GameTooltip", "EPUGuildLFGTooltip", UIParent, "GameTooltipTemplate")
+    rowTooltip:SetFrameStrata("TOOLTIP")
+    rowTooltip:SetClampedToScreen(true)
+  end
+  return rowTooltip
+end
+local function HidePlayerTooltip()
+  if rowTooltip then rowTooltip:Hide() end
+end
+
 local function Row(owner)
   local b = CreateFrame("Button", nil, owner)
   b:SetHeight(20)
@@ -332,26 +344,32 @@ local function Row(owner)
     self.hl:Show()
     local r = self.row
     if not r then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(ClassHex(r.classFile) .. r.name .. "|r", 1, 1, 1)
-    GameTooltip:AddLine("Level " .. r.level .. " " .. (r.className or ""), 1, 1, 1)
-    GameTooltip:AddLine((r.solo and "Listed as: " or "Role in the group: ") .. ns.LFGRoleText(r), 1, 1, 1)
+    local tip = PlayerTooltip()
+    tip:SetOwner(self, "ANCHOR_CURSOR")
+    tip:SetText(ClassHex(r.classFile) .. r.name .. "|r", 1, 1, 1)
+    tip:AddLine("Level " .. r.level .. " " .. (r.className or ""), 1, 1, 1)
+    tip:AddLine((r.solo and "Listed as: " or "Role in the group: ") .. ns.LFGRoleText(r), 1, 1, 1)
     if r.zone then
-      GameTooltip:AddLine("Zone: " .. r.zone .. (r.zoneFrom == "roster" and " (from the guild roster)" or ""), 1, 1, 1)
+      tip:AddLine("Zone: " .. r.zone .. (r.zoneFrom == "roster" and " (from the guild roster)" or ""), 1, 1, 1)
     else
-      GameTooltip:AddLine("Zone: the game didn't say", 0.64, 0.69, 0.76)
+      tip:AddLine("Zone: the game didn't say", 0.64, 0.69, 0.76)
     end
-    GameTooltip:AddLine(ListedFor(r), 0.95, 0.76, 0.31, true)
-    if r.comment then GameTooltip:AddLine(r.comment, 0.64, 0.69, 0.76, true) end
-    if r.guildmate then GameTooltip:AddLine("Guildmate", 0.29, 0.87, 0.5) end
-    GameTooltip:AddLine(r.solo and "Click to whisper, right-click to invite." or "Click to whisper.", 0.64, 0.69, 0.76)
-    GameTooltip:Show()
+    tip:AddLine(ListedFor(r), 0.95, 0.76, 0.31, true)
+    if r.comment then tip:AddLine(r.comment, 0.64, 0.69, 0.76, true) end
+    if r.guildmate then tip:AddLine("Guildmate", 0.29, 0.87, 0.5) end
+    tip:AddLine("Click to write a whisper in EPU. Right-click for player options.", 0.64, 0.69, 0.76)
+    tip:Show()
   end)
-  b:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip_Hide() end)
+  b:SetScript("OnLeave", function(self) self.hl:Hide(); HidePlayerTooltip() end)
   b:SetScript("OnClick", function(self, button)
     local r = self.row
     if not r or r.self then return end
-    if button == "RightButton" then ns.PlayerMenu(self, r.name) else Whisper(r.name) end
+    HidePlayerTooltip()
+    if button == "RightButton" then
+      ns.PlayerMenu(nil, r.name)
+    else
+      ns.OpenPlayerWhisper(r.name)
+    end
   end)
   return b
 end
@@ -554,7 +572,10 @@ function ns.OpenLFGList()
     zones:SetScript("OnClick", function() ns.SetLFGListZones(Opt().zones == false) end)
     win.zones = zones
     win:HookScript("OnShow", UpdateBlizzButton)
-    win:HookScript("OnHide", UpdateBlizzButton)
+    win:HookScript("OnHide", function()
+      HidePlayerTooltip()
+      UpdateBlizzButton()
+    end)
   end
   win.zones:SetText(Opt().zones == false and "Zones on the game's list: off" or "Zones on the game's list: on")
   win:Show()
