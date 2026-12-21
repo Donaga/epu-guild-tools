@@ -164,3 +164,18 @@ confirms that the remaining previously announced tuning went live; the November
 confirmation of historical rollout, not a new talent recommendation. Remaining
 class/spec pages and their exact post-hotfix rotations require further editorial
 reading; their old review dates are retained.
+
+## December 21 review
+
+The read-only health check reached 98 of 107 sources. Nine Mobalytics URLs
+returned 403. The remaining 94 changed hashes and four identical hashes do
+not certify changes to the guide text. The Mobalytics advice remains unverified.
+
+Read the leveling and relevant combat sections of Icy Veins' [Holy Paladin](https://www.icy-veins.com/wow-forever/holy-paladin-leveling),
+[Discipline Priest](https://www.icy-veins.com/wow-forever/discipline-priest-leveling),
+[Restoration Shaman](https://www.icy-veins.com/wow-forever/restoration-shaman-leveling)
+and [Fury Warrior](https://www.icy-veins.com/wow-forever/fury-warrior-leveling) guides.
+All four show a November 16 publisher update. The [Blizzard hotfix log](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-18-2026/2403040/1)
+confirms the later healing changes and the Fury Enrage fix. It also reconfirms
+November 12 for the delayed Enhancement changes. The four spec entries have
+dated cautions, updated publisher dates and the hashes of the reviewed pages.

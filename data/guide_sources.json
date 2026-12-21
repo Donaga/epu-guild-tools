@@ -11,7 +11,8 @@
     "Official tuning announced for November 10 requires renewed content checks after it lands.",
     "2026-11-09: Rechecked source text and official tuning. Corrected focused class-path labels, partial Skinning/Herbalism coverage and Leatherworking beta status. November 10 tuning remains announced, not confirmed live. Nine automated Mobalytics requests returned 403; relevant pages were read through the web tool instead. Icy Veins text remained unchanged despite raw hash changes.",
     "2026-12-07: Read official hotfixes through December 4 and the December 4/7 announcement. Hunter changes are confirmed live; other announced December 7 tuning is not yet confirmed in the hotfix log. Added Hunter and Balance cautions, corrected Method Hunter focus and Survival authorship, and replaced the obsolete WoW-Professions Tailoring beta label after reading the expanded live route. Health report: 106 accessible, one Mobalytics Druid 403 (read with the web tool). Hash changes alone did not advance other review dates. Reconfirmed the delayed November tuning landed November 12; Method Herbalism 205+ and Tailoring 225+ remain explicitly untested.",
-    "2026-12-14: Health report: 98 accessible (95 changed hashes, 3 unchanged), nine Mobalytics HTTP 403 access limitations; no dead link confirmed. Read WoW-Professions Alchemy through its Artisan sections: beta disclaimer removed, live 1-300 route and perk-dependent estimates now described. Read Icy Veins Frost Mage defensive/leveling sections and verified its November 17 publisher date. Added short December 11 Alchemy and Mage cautions against confirmed hotfixes. Official log confirms remaining December 4/7 tuning went live December 7 and delayed November tuning landed November 12. No other guide review dates advanced from hash changes; blocked class pages and untouched changed pages are not certified current."
+    "2026-12-14: Health report: 98 accessible (95 changed hashes, 3 unchanged), nine Mobalytics HTTP 403 access limitations; no dead link confirmed. Read WoW-Professions Alchemy through its Artisan sections: beta disclaimer removed, live 1-300 route and perk-dependent estimates now described. Read Icy Veins Frost Mage defensive/leveling sections and verified its November 17 publisher date. Added short December 11 Alchemy and Mage cautions against confirmed hotfixes. Official log confirms remaining December 4/7 tuning went live December 7 and delayed November tuning landed November 12. No other guide review dates advanced from hash changes; blocked class pages and untouched changed pages are not certified current.",
+    "2026-12-21: Read Icy Veins Holy Paladin, Discipline Priest, Restoration Shaman and Fury Warrior leveling sections against confirmed December 15–16 hotfixes. Added spec-specific notices and corrected publisher dates."
   ],
   "patchSources": [
     "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-november-10/2404092",
@@ -22,7 +23,8 @@
     "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-20-2026/2403040/1",
     "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-4-2026/2403040/1",
     "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-december-4-7/2438971",
-    "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-11-2026/2403040/1"
+    "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-11-2026/2403040/1",
+    "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-18-2026/2403040/1"
   ],
   "guides": [
     {
@@ -589,14 +591,14 @@
       "group": "paladin-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-21",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "PALADIN",
       "spec": "Holy",
-      "updated": "2026-11-04",
-      "pageHash": "b2da5d0c49796e3053fad6f4ed3be26c9722ecf80d667f80be98c095e431a694",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-16",
+      "pageHash": "9ef763585bcfb0578afbc90a1891c79f423cb93ac1ed1d9d0daed6b1be58a730",
+      "notice": "Dec 15: Holy Shock's baseline healing doubled. Light's Vigil costs less mana and Illumination refunds more. The guide's healing-efficiency advice predates these changes. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "spec-paladin-protection",
@@ -742,14 +744,14 @@
       "group": "priest-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-21",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "PRIEST",
       "spec": "Discipline",
-      "updated": "2026-11-04",
-      "pageHash": "0d8d14a205493d36048a9fb14a8ae4eb124c96bf9dac103c2855aedee23e019c",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-16",
+      "pageHash": "87e7b52f095f7b7867e85352ffcb42efc06e5ee00e6a4129e6b678ded1d9103b",
+      "notice": "Dec 15: Penance's base healing doubled, Soul Warding reduces shield mana costs further, and Power Infusion now also affects the caster. The guide predates this tuning. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "spec-priest-holy",
@@ -1093,14 +1095,14 @@
       "group": "shaman-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-21",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "SHAMAN",
       "spec": "Restoration",
-      "updated": "2026-11-04",
-      "pageHash": "260df27c926bed0141b7e52e444cccf14fd39722393082918c23ab19ee5e2ef8",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-16",
+      "pageHash": "98714daac4f1dd4062db8bc5992b675939ff92681387c77a6f69cdf6f4649e68",
+      "notice": "Dec 15: Riptide heals on application, has an 8-second cooldown, and boosts Chain Heal more. The guide predates the revised healing costs and cast times. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "moba-warlock",
@@ -1375,14 +1377,14 @@
       "group": "warrior-focus",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-07",
+      "reviewed": "2026-12-21",
       "minLevel": 1,
       "maxLevel": 59,
       "class": "WARRIOR",
       "spec": "Fury",
-      "updated": "2026-11-04",
-      "pageHash": "8dbf137f54f5e371c967244d596025baa5af02aa1509f1eddb245086ba353070",
-      "notice": "Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
+      "updated": "2026-11-16",
+      "pageHash": "012e97f0370c2f543c398de0c46462885f9e97f3a4e18491b30b8e953de03c4e",
+      "notice": "Dec 16: Blizzard corrected Enrage's damage bonus when an incoming hit critically strikes. The guide's broader Enrage wording predates that fix. Dungeon kills give +50% XP; zero XP if trivial to any party member (Nov 13). Since Nov 20, each dungeon allows 5 entries/hour."
     },
     {
       "id": "spec-warrior-protection",

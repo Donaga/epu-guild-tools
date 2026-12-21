@@ -1,3 +1,7 @@
+## 0.47.7
+
+- Flag live December healing and Fury Warrior hotfixes in the four affected personalized leveling guides.
+
 ## 0.47.6
 
 - Recover missing guild level milestones from recent officer roster observations, with duplicate suppression before they reach the guild feed or Discord.
