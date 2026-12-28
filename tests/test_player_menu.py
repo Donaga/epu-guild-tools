@@ -17,7 +17,7 @@ C_FriendList={GetFriendInfo=function(n) return __friends[n] end,
   AddIgnore=function(n) __calls[#__calls+1]="ignore "..n end,
   DelIgnore=function(n) __calls[#__calls+1]="unignore "..n end,
   SendWho=function(q) __calls[#__calls+1]="who "..q end}
-ChatFrame_SendTell=function(n) __calls[#__calls+1]="tell "..n end
+ChatFrame_SendTell=function() error("Blizzard chat must not take focus from this click") end
 GetCursorPosition=function() return 400, 300 end''')
 
 # a guildmate: online status with zone, whisper, invite, friend, ignore, who
@@ -47,8 +47,11 @@ check('an ignored player offers Stop ignoring', '\nunignore:' in A.ev('__labels(
 A.ex('GetNumGroupMembers=function() return 2 end; IsInRaid=function() return false end; UnitName=function(u) if u=="party1" then return "Moxie" end return "Chris Baker" end; UnitIsConnected=function(u) return u~="party1" end')
 check('a party member who disconnected shows offline', 'Offline' in A.ev('__labels("Moxie")').split('\n')[0])
 
-# picks do what the game's menu does
-for v, want in [('whisper', 'tell Tyler Baker'), ('invite', 'invite Tyler Baker'), ('friend', 'friend Tyler Baker'), ('ignore', 'ignore Tyler Baker'), ('who', 'who n-"Tyler Baker"')]:
+A.ex('__ns.PlayerMenuPick("Tyler Baker", "whisper")')
+check('the menu opens an EPU whisper to the full name', A.ev('EPUGuildMessenger:IsShown() and EPUGuildMessenger:Key()') == 'w:Tyler Baker')
+
+# Other picks still use the original game actions.
+for v, want in [('invite', 'invite Tyler Baker'), ('friend', 'friend Tyler Baker'), ('ignore', 'ignore Tyler Baker'), ('who', 'who n-"Tyler Baker"')]:
     A.ex('__calls={}; __ns.PlayerMenuPick("Tyler Baker", "%s")' % v)
     check('%s does the same as the game menu' % v, A.ev('__calls[1]') == want)
 

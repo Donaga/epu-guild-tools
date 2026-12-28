@@ -462,7 +462,7 @@ end
 function ns.PlayerMenuPick(name, v)
   local short = ns.Short and ns.Short(name) or name
   local r = ns.roster and ns.roster[short] or {}
-  if v == "whisper" then if ChatFrame_SendTell then ChatFrame_SendTell(name) end
+  if v == "whisper" then ns.OpenPlayerWhisper(name)
   elseif v == "invite" then
     if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end
   elseif v == "friend" then
@@ -2596,6 +2596,30 @@ function ns.OpenMessenger(key, minimized)
   f:Update()
   return f
 end
+-- Open a draft in EPU's own edit box. Activating Blizzard's chat edit
+-- box from an addon click can read restricted values in UpdateHeader.
+function ns.OpenPlayerWhisper(name)
+  if not ns.IsReadableString(name) or not name:find("%S") or name:find("%c") then return end
+  local key = "w:" .. name
+  local id = Opt().windows == "separate" and key or "main"
+  local window = Windows[id]
+  if window and window:Key() ~= key then
+    local draft = window.box:GetText()
+    if not ns.IsReadableString(draft) or draft:find("%S") then
+      ns.Print("Finish or clear your current EPU chat draft before switching conversations.")
+      return
+    end
+  end
+  window = ns.OpenMessenger(key)
+  if not window then return end
+  if window.searching then
+    window.searching, window.focus = nil, nil
+    window:Update()
+  end
+  if window.box:IsShown() then window.box:SetFocus() end
+  return window
+end
+
 function ns.CloseMessenger(id)
   if id then
     WState(id).open = false

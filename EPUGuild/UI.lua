@@ -402,7 +402,7 @@ local Menu
 local function OpenMenu(anchor, items, current, onPick)
   if not Menu then
     Menu = CreateFrame("Frame", "EPUGuildMenu", UIParent)
-    Menu:SetFrameStrata("DIALOG")
+    Menu:SetFrameStrata("FULLSCREEN_DIALOG")
     Menu:SetClampedToScreen(true)
     Menu:EnableMouse(true)
     Menu.bg = Tex(Menu, "BACKGROUND", C.panel); Menu.bg:SetAllPoints()
@@ -410,7 +410,7 @@ local function OpenMenu(anchor, items, current, onPick)
     Menu.rows = {}
     -- a clear frame behind the menu: clicking anywhere else closes it
     Menu.catch = CreateFrame("Button", nil, UIParent)
-    Menu.catch:SetFrameStrata("DIALOG")
+    Menu.catch:SetFrameStrata("FULLSCREEN_DIALOG")
     Menu.catch:SetAllPoints(UIParent)
     Menu.catch:RegisterForClicks("AnyUp")
     Menu.catch:SetScript("OnClick", function() Menu:Hide() end)
