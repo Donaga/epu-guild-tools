@@ -153,5 +153,6 @@ check('Balance route warns before using old talent names','Starlight Wrath and D
 F.ex("C_SkillInfo={GetSkillLineInfoByID=function(id) if id==197 then return {skillID=id,name='Tailoring',rank=280} end end}")
 check('updated Tailoring alternative remains available at late skill',F.ev('__ns.PersonalGuide("beta-tailoring").status')=='reviewed')
 check('Tailoring disclosure retains late route dependencies','Loom' in F.ev('__ns.PersonalGuide("beta-tailoring").notice'))
+check('reviewed Method Tailoring route covers Artisan skill',F.ev('__ns.PersonalGuide("method-prof-tailoring")') is not None)
 print('Guide checks:',check.failed,'failed')
 sys.exit(bool(check.failed))

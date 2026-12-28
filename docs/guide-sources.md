@@ -179,3 +179,19 @@ All four show a November 16 publisher update. The [Blizzard hotfix log](https://
 confirms the later healing changes and the Fury Enrage fix. It also reconfirms
 November 12 for the delayed Enhancement changes. The four spec entries have
 dated cautions, updated publisher dates and the hashes of the reviewed pages.
+
+## December 28 review
+
+Read [Method Tailoring](https://www.method.gg/wow-forever/tailoring-in-wow-forever-1-300-leveling-guide-and-trainers), including its December 9 author date,
+225-300 route and pattern-dependent alternatives. The earlier untested
+disclosure is absent, so the entry now covers skill 1-299. The source ID,
+profession filter and bookmarks keep their existing meanings. Recipe quantities
+and route tables remain in the original article.
+
+The read-only health report reached 98 of 107 URLs, with nine Mobalytics 403
+responses. Ninety-four changed hashes and four identical hashes are health
+signals. The Holy Paladin and Restoration Shaman articles still predate the
+December 15 healing changes. Existing dated cautions remain applicable.
+Method Herbalism still describes 205+ advice as speculative. Blizzard's
+[official hotfix log](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-18-2026/2403040/1)
+continues to confirm November 12 for the delayed Enhancement tuning.
