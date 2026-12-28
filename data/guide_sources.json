@@ -12,7 +12,8 @@
     "2026-11-09: Rechecked source text and official tuning. Corrected focused class-path labels, partial Skinning/Herbalism coverage and Leatherworking beta status. November 10 tuning remains announced, not confirmed live. Nine automated Mobalytics requests returned 403; relevant pages were read through the web tool instead. Icy Veins text remained unchanged despite raw hash changes.",
     "2026-12-07: Read official hotfixes through December 4 and the December 4/7 announcement. Hunter changes are confirmed live; other announced December 7 tuning is not yet confirmed in the hotfix log. Added Hunter and Balance cautions, corrected Method Hunter focus and Survival authorship, and replaced the obsolete WoW-Professions Tailoring beta label after reading the expanded live route. Health report: 106 accessible, one Mobalytics Druid 403 (read with the web tool). Hash changes alone did not advance other review dates. Reconfirmed the delayed November tuning landed November 12; Method Herbalism 205+ and Tailoring 225+ remain explicitly untested.",
     "2026-12-14: Health report: 98 accessible (95 changed hashes, 3 unchanged), nine Mobalytics HTTP 403 access limitations; no dead link confirmed. Read WoW-Professions Alchemy through its Artisan sections: beta disclaimer removed, live 1-300 route and perk-dependent estimates now described. Read Icy Veins Frost Mage defensive/leveling sections and verified its November 17 publisher date. Added short December 11 Alchemy and Mage cautions against confirmed hotfixes. Official log confirms remaining December 4/7 tuning went live December 7 and delayed November tuning landed November 12. No other guide review dates advanced from hash changes; blocked class pages and untouched changed pages are not certified current.",
-    "2026-12-21: Read Icy Veins Holy Paladin, Discipline Priest, Restoration Shaman and Fury Warrior leveling sections against confirmed December 15–16 hotfixes. Added spec-specific notices and corrected publisher dates."
+    "2026-12-21: Read Icy Veins Holy Paladin, Discipline Priest, Restoration Shaman and Fury Warrior leveling sections against confirmed December 15–16 hotfixes. Added spec-specific notices and corrected publisher dates.",
+    "2026-12-28: Read Method Tailoring's December 9 article through its Artisan and alternative recipe sections. Expanded the reviewed skill coverage to 299. Rechecked the December 15 healing cautions, Method Herbalism's speculative 205+ section, and Blizzard's November 12 rollout confirmation. The health report reached 98 sources; nine Mobalytics responses were blocked. Other guide review dates are unchanged."
   ],
   "patchSources": [
     "https://us.forums.blizzard.com/en/wow/t/class-tuning-incoming-november-10/2404092",
@@ -2266,20 +2267,20 @@
       "url": "https://www.method.gg/wow-forever/tailoring-in-wow-forever-1-300-leveling-guide-and-trainers",
       "publisher": "Method",
       "author": "Roguery",
-      "summary": "An authored route with trainer and material sections. This entry is limited to the early skill range covered by the reviewed article.",
+      "summary": "Roguery's full Tailoring route includes Artisan progression, trainer locations and alternatives that depend on pattern access. Check local material prices before choosing a late-skill recipe.",
       "topics": [
         "professions"
       ],
       "group": "tailoring-route",
       "priority": 1,
       "status": "reviewed",
-      "reviewed": "2026-11-09",
+      "reviewed": "2026-12-28",
       "minLevel": 1,
       "maxLevel": 60,
       "profession": 197,
-      "updated": "2026-11-09",
-      "pageHash": "55a03daab031b88cc26aac7bed942a3908088e15f05e05deffd0b4a7406d4baf",
-      "maxSkill": 224
+      "updated": "2026-12-09",
+      "pageHash": "991e5630b348fe1ba0014942b8bed92085efe45786fb0a360569dd89e8976d0e",
+      "maxSkill": 299
     },
     {
       "id": "reference-tailoring",

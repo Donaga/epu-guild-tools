@@ -1,3 +1,7 @@
+## 0.47.8
+
+- Extend the reviewed Method Tailoring guide through skill 299 after reading its published Artisan route.
+
 ## 0.47.7
 
 - Flag live December healing and Fury Warrior hotfixes in the four affected personalized leveling guides.
